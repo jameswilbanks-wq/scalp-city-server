@@ -220,3 +220,11 @@ In `rec:YYYY-MM-DD` -> `cskreal.list[]`: `pc` (taken once per spread at the 15:4
 - Data: Alpaca `/v2/stocks/trades`, `feed=iex`. One cache per symbol, memory only (empty after a restart). Limits in `orderflow.js`: refresh at most every 15 s per symbol, 4 pages per refresh, 30 requests a minute in total (free plan: 200 historical calls a minute), 60 s pause after a 429, 8 s timeout.
 - Guests: off unless Render env `FLOW_GUESTS=1` (setting it restarts the server). Read the Alpaca terms note in DECISIONS first.
 - Tests: `node test/order_flow.test.js`. Checked on a local mock with real IEX SPY trades from 2026-11-27 10:30-11:00 ET. NOT yet checked live during market hours (first chance Monday 2026-11-30).
+
+## 2026-11-28 — AUTO toggle (James's page only)
+- Use: tap "Auto off" at the top of the main page. It lasts for that day only. Close any auto trade with its own Close position button; "Close all manual" leaves auto trades alone.
+- Routes: `POST /api/autoday?on=1|0` and `POST /api/closebook?book=auto&sym=&t0=` (admin key only).
+- Server switch: env `AUTO_ON=0` blocks new auto entries (default on; the page switch is still off each day).
+- Records: `rec:YYYY-MM-DD` → `autoOn`, `autok.open`, `autok.trades`, `autok.pnl`, `autok.notes` (last 12 skip/buy reasons), `autok.last` (last signal direction per ticker).
+- Monitoring: heartbeat `open.autok`; health summary `books.auto`; log events `auto_day`, `auto_error`, `auto_calendar_error`, `signal` with trig `auto`.
+- Before any market-hours push, `autok.open` must be checked with the other books (also `sonk` and `gfk`).

@@ -248,3 +248,17 @@ Seven display signals (VWAP, 30-min ORB, RSI14 5-min, EMA 9/21, first-half-hour,
 
 ## 2026-11-27 — CSK per-day default now OFF
 CSK itself is unchanged (entries, exits, sizing). Only its daily switch default changed: every new day record starts with `cskOff: true`; turning it on for the day is a deliberate act (deck CSK switch or `POST /api/cskday?on=1`). James's explicit yes, 2026-11-27. Consequence: forward-paper evidence for CSK Phase 1 accrues only on days it is switched on.
+
+## 2026-11-28 — AUTO (signals plus levels, 0DTE) — `bt39` Stage 1 FAILED, not live, not built into the server
+Rules: `docs/auto-trade-spec.md`; pure code `auto_rules.js` (research use only so far). Result in EXPERIMENT_LOG `bt39`: lost per trading day after assumed cost in 2016-2023 and 2024-2026 and did not beat random entries with the same exits.
+
+## 2026-11-28 — AUTO version 2 — LIVE paper book `autok` on James's page. NOT VALIDATED
+Supersedes the "not live, not built into the server" status of version 1 above. Version 1 FAILED `bt39` Stage 1. Version 2 reuses its signals, levels and exits with wider hours and tickers; it has no test of its own, so there is no evidence it makes money. Code: `auto_live.js` (rules reused from `auto_rules.js`, which is unchanged, as is the frozen spec `docs/auto-trade-spec.md`). Fills are simulated (buy ask, sell bid); no broker order is sent.
+- Switch: on James's page, OFF unless turned on that day (`rec.autoOn === true`). OFF blocks new entries; open trades keep every exit.
+- Tickers: SPY, QQQ, AAPL, MSFT, GOOGL, AMZN, NVDA, META, TSLA, PLTR. 1 contract. Nearest listed expiry (same day when there is one).
+- Entry: 3 or more of VWAP, opening range, EMA 9/21, MACD point one way, NEWLY on the latest finished minute (the first reading of the day only sets the start); skipped if RSI or Bollinger says the move is already stretched; signal no older than 150 s. Before 10:00 ET the opening range is blank, so the other three must all agree. Room to the next level at least 1.5 stop distances (levels: prior day/week/month, prior-day volume POC and value area, 9:30-10:00 range after 10:00). No entry without today's higher-timeframe levels and the prior-day volume profile.
+- Order when several qualify in the same minute: most of all seven signals in the trade's direction, then trend count, then room, then list order. The first-half-hour signal exists for SPY and QQQ only, which gives them one extra possible vote.
+- Hours: from the first signal change after 9:30 ET to 5 minutes before the close; sell all 1 minute before the close (Alpaca calendar; no entries if it cannot be read).
+- Exits, first one: James's Close button; bid at +100% of the price paid; end of day; option -30%; after +50%, half the best gain given back; stock stop (0.10%-0.35% behind the nearest level, ratcheting); trend flip; no progress after 30 minutes.
+- Limits: premium at most $400, 4 entries a day, 2 open, 1 per ticker, no new entry after 2 losing trades, 15-minute wait per ticker, $500 SPY/QQQ combined cap. Many stock options cost more than $400, so some tickers will rarely or never be bought; the page shows the latest skip reason.
+- Records: trades tagged `trig:"auto"` in `rec.autok`. Forward paper trades are the first evidence for this version; report them over all days the switch was on, separately from `bt39`.

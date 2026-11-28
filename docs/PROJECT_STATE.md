@@ -197,3 +197,12 @@ New `public/deck.html` replaces the main page at `/`; old page at `/city`; son's
 - 2026-11-28: James set both guest keys and reports both pages work. Trading guide button and guide pages added for the son and gf pages; pushed.
 - 2026-11-28: nine annotated pictures added to each guide (made-up numbers); pushed and live (9e8b5e1).
 - 2026-11-28: order-flow chart on open trade cards. On for James; son and gf charts built but off (`FLOW_GUESTS`), pending James's call on Alpaca's data terms (see DECISIONS). To check Monday 2026-11-30: the chart with live data.
+
+## 2026-11-28 — AUTO trade toggle: stock-history test failed
+bt39 Stage 1 FAILED (EXPERIMENT_LOG). Stage 2 (real option prices) not run; it needs a data fetch with a paper-account key typed by James, and cannot rescue the fail. Nothing in server.js or the page. Files are local, not committed or pushed.
+
+## 2026-11-28 — AUTO version 2 built for James's page (paper, simulated)
+- On James's explicit request, after version 1 failed `bt39`. This supersedes "nothing in server.js" above. Version 2 is untested.
+- Checked offline: all 40 test files passed (new `test/auto_live.test.js`, 20 cases); the page was drawn locally with made-up data (switch, two auto cards, close button, son and gf show nothing). NOT yet seen with live market data.
+- Watch on the first live session (Monday 2026-11-30): switch it on; read the auto line for skip reasons (levels not loaded, over $400, stale); confirm entries come from finished minutes, exits fill and no `auto_error` appears; look for Alpaca rate-limit (429) errors.
+- Open: Stage 2 option-price test never run; James to confirm the build choices listed in DECISIONS.

@@ -1,0 +1,153 @@
+/* AUTO book, live version 2 (James 2026-11-28). Offline: the engine (auto_live.js) runs with stubbed quotes, prices and option picker; the server wiring and the page are read from server.js and public/deck.html; the real request handler is run with stubs for the access tests. No network, broker or database. */
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const A = require('../auto_live.js');
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8').replace(/\r\n/g, '\n'), HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'deck.html'), 'utf8').replace(/\r\n/g, '\n');
+const tests = []; const t = (n, f) => tests.push([n, f]);
+function fn(name) { let i = SRC.indexOf('async function ' + name + '('); if (i < 0) i = SRC.indexOf('function ' + name + '('); assert.ok(i >= 0, 'missing ' + name); let d = 0; for (let k = SRC.indexOf('{', i); k < SRC.length; k++) { if (SRC[k] === '{') d++; else if (SRC[k] === '}') { d--; if (d === 0) return SRC.slice(i, k + 1); } } throw new Error('unbalanced ' + name); }
+const line = start => { const i = SRC.indexOf(start); assert.ok(i >= 0, 'missing ' + start); return SRC.slice(i, SRC.indexOf('\n', i)); };
+
+/* ---- engine harness: time is "minute of the day" ---- */
+const DAY = '2026-11-30', T0 = Date.parse(DAY + 'T05:00:00Z'); // 00:00 New York
+const at = (min, sec) => T0 + min * 60000 + (sec || 0) * 1000;
+function harness(o) {
+  o = o || {};
+  const h = { now: at(600), saves: 0, logs: [], picks: [], quote: {}, px: {}, open: true, close: 960, levels: [], ask: 2, corr: null, onPick: null };
+  h.rec = Object.assign({ day: DAY, shut: '' }, o.rec || {});
+  h.d = { master: o.master !== false, now: () => h.now, rec: () => h.rec, save: () => { h.saves++; }, logSignal: (...a) => h.logs.push(a), marketOpen: () => h.open, minOf: ms => Math.floor((ms - T0) / 60000), dayOf: ms => new Date(ms - 5 * 3600000).toISOString().slice(0, 10),
+    closeMin: async () => h.close, levels: () => h.levels, latest: async syms => { const out = {}; syms.forEach(s => { if (h.px[s]) out[s] = { p: h.px[s], t: h.now }; }); return out; },
+    quotes: async ids => { const by = {}; ids.forEach(i => { if (h.quote[i]) by[i] = h.quote[i]; }); return by; },
+    pick: async (sym, dir, px, cap) => { h.picks.push([sym, dir, px, cap]); if (h.onPick) h.onPick(); return { inst: 'id-' + sym, strike: 100, exp: DAY, type: dir > 0 ? 'call' : 'put', ask: h.ask, bid: h.ask - 0.02, qAge: 1000 }; }, corrBlocks: () => h.corr };
+  h.engine = A.create(h.d);
+  h.setQuote = (sym, bid, ageMs) => { h.quote['id-' + sym] = { bid_price: String(bid), ask_price: String(bid + 0.02), updated_at: new Date(h.now - (ageMs || 0)).toISOString() }; };
+  /* one pass of the board for bar `min` (finished one minute later) */
+  h.pass = async (min, rows) => { h.now = at(min + 1, 10); const out = {}; Object.keys(rows).forEach(s => { const r = rows[s]; out[s] = { asOf: at(min), stale: !!r.stale, px: 100, nBuy: r.nBuy || 0, nSell: r.nSell || 0, grp: { dir: r.dir, n: r.n || 3, ext: r.ext || 'none' } }; }); await h.engine.look(out, h.now); };
+  return h;
+}
+const flatRow = { dir: 0 }, up = (n, extra) => Object.assign({ dir: 1, nBuy: n }, extra || {}), down = (n, extra) => Object.assign({ dir: -1, nSell: n }, extra || {});
+async function openOne(h, sym, min) { min = min || 600; await h.pass(min, { [sym]: flatRow }); await h.pass(min + 1, { [sym]: up(4) }); return ((h.rec.autok && h.rec.autok.open) || []).find(p => p.sym === sym); }
+
+t('tickers are the manual page list; the session is 9:30 to close, flat one minute before it', () => {
+  assert.deepStrictEqual(A.SYMS, ['SPY', 'QQQ', 'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA', 'PLTR']);
+  const m = /\bMAN = \{ syms: (\[[^\]]*\])/.exec(SRC);assert.deepStrictEqual(JSON.parse(m[1].replace(/'/g, '"')), A.SYMS);
+  assert.deepStrictEqual(A.hours(960), { first: 570, last: 955, flat: 959 }); assert.deepStrictEqual(A.hours(780), { first: 570, last: 775, flat: 779 });
+});
+t('switch: a day record without the flag is OFF (no entry), only a real true turns it on, AUTO_ON=0 and Stop for the day block it', async () => {
+  for (const [rec, master] of [[{}, true], [{ autoOn: 'false' }, true], [{ autoOn: 1 }, true], [{ autoOn: true }, false], [{ autoOn: true, shut: 'stopped by you' }, true]]) {
+    const h = harness({ rec, master }); await openOne(h, 'SPY'); assert.strictEqual(h.rec.autok.open.length, 0, JSON.stringify(rec) + master); assert.strictEqual(h.picks.length, 0);
+  }
+});
+t('the first reading of the day never triggers; a NEW direction buys exactly one contract, once', async () => {
+  const h = harness({ rec: { autoOn: true } });
+  await h.pass(600, { SPY: up(5) }); assert.strictEqual(h.rec.autok.open.length, 0, 'already pointing up at the first look');
+  await h.pass(601, { SPY: flatRow }); await h.pass(602, { SPY: up(4) });
+  const p = h.rec.autok.open[0]; assert.ok(p); assert.strictEqual(p.qty, 1); assert.strictEqual(p.type, 'call'); assert.strictEqual(p.flatMin, 959); assert.strictEqual(h.picks[0][3], 400, 'premium cap'); assert.strictEqual(h.logs[0][1].trig, 'auto');
+  await h.pass(603, { SPY: up(4) }); await h.pass(602, { SPY: up(4) }); assert.strictEqual(h.rec.autok.open.length, 1); assert.strictEqual(h.picks.length, 1);
+});
+t('a down trigger buys a put; stale, stretched or old rows are ignored', async () => {
+  const h = harness({ rec: { autoOn: true } }); await h.pass(600, { QQQ: flatRow }); await h.pass(601, { QQQ: down(4) }); assert.strictEqual(h.rec.autok.open[0].type, 'put');
+  const s = harness({ rec: { autoOn: true } }); await s.pass(600, { SPY: flatRow }); await s.pass(601, { SPY: up(4, { stale: true }) }); assert.strictEqual(s.rec.autok.open.length, 0);
+  await s.pass(602, { SPY: up(4, { ext: 'up' }) }); assert.strictEqual(s.rec.autok.open.length, 0, 'stretched');
+  const o = harness({ rec: { autoOn: true } }); await o.pass(600, { SPY: flatRow }); o.now = at(610); await o.engine.look({ SPY: { asOf: at(601), grp: { dir: 1, n: 3, ext: 'none' }, nBuy: 4, px: 100 } }, o.now); assert.strictEqual(o.rec.autok.open.length, 0, 'older than 150 s');
+});
+t('preference: the ticker with the most signals pointing the trade way goes first', async () => {
+  const h = harness({ rec: { autoOn: true } });
+  await h.pass(600, { SPY: flatRow, NVDA: flatRow, PLTR: flatRow, AAPL: flatRow });
+  await h.pass(601, { SPY: up(3), NVDA: up(5), PLTR: down(6, { n: 4 }), AAPL: up(4) });
+  assert.deepStrictEqual(h.rec.autok.open.map(p => p.sym), ['PLTR', 'NVDA'], 'two open at most, best first');
+});
+t('a ticker with no contract under the cap is skipped and the next one is tried', async () => {
+  const h = harness({ rec: { autoOn: true } }); const real = h.d.pick; h.d.pick = async (sym, ...r) => (sym === 'NVDA' ? { why: 'nothing near the money under $400 with a tight spread (cheapest ask $612)' } : real(sym, ...r));
+  await h.pass(600, { NVDA: flatRow, AAPL: flatRow }); await h.pass(601, { NVDA: up(6), AAPL: up(4) });
+  assert.deepStrictEqual(h.rec.autok.open.map(p => p.sym), ['AAPL']); assert.ok(h.rec.autok.notes.some(n => /NVDA call: skipped, nothing near the money/.test(n.text)));
+});
+t('no levels, no room, the SPY/QQQ cap or no closing time: no entry, and the reason is noted', async () => {
+  for (const [set, re] of [[x => { x.levels = null; }, /levels not loaded/], [x => { x.levels = [99.9, 100.05]; }, /room/], [x => { x.corr = { next: 700 }; }, /combined cap/], [x => { x.close = null; }, /closing time/]]) {
+    const h = harness({ rec: { autoOn: true } }); set(h); await openOne(h, 'SPY'); assert.strictEqual(h.rec.autok.open.length, 0, String(re)); assert.ok(h.rec.autok.notes.some(n => re.test(n.text)), String(re) + ' ' + JSON.stringify(h.rec.autok.notes));
+  }
+});
+t('turning the switch off while the option quote loads cancels the entry', async () => {
+  const h = harness({ rec: { autoOn: true } }); h.onPick = () => { h.rec.autoOn = false; }; await openOne(h, 'SPY'); assert.strictEqual(h.picks.length, 1); assert.strictEqual(h.rec.autok.open.length, 0);
+});
+t('+100% sells at once, even with the switch off, ahead of every other automatic exit', async () => {
+  const h = harness({ rec: { autoOn: true } }); const p = await openOne(h, 'NVDA'); h.rec.autoOn = false;
+  h.now += 20000; h.setQuote('NVDA', 3.99); h.px.NVDA = 100; await h.engine.manage(); assert.strictEqual(h.rec.autok.open.length, 1, 'bid 3.99 on a 2.00 buy is not 100%');
+  p.flip = true; h.now += 20000; h.setQuote('NVDA', 4.00); h.px.NVDA = 50; await h.engine.manage();
+  const tr = h.rec.autok.trades[0]; assert.strictEqual(tr.reason, 'auto target 100%'); assert.strictEqual(tr.exitBid, 4); assert.strictEqual(tr.pnl, 200); assert.strictEqual(h.rec.autok.pnl, 200); assert.strictEqual(tr.trig, 'auto');
+});
+t('a stale option quote does not trigger the 100% sell or any price exit', async () => {
+  const h = harness({ rec: { autoOn: true } }); await openOne(h, 'SPY'); h.now += 20000; h.setQuote('SPY', 4.5, 10 * 60000); await h.engine.manage(); assert.strictEqual(h.rec.autok.open.length, 1);
+});
+t('your Close button sells, with a fresh or a stale quote', async () => {
+  for (const age of [0, 10 * 60000]) { const h = harness({ rec: { autoOn: true } }); const p = await openOne(h, 'SPY'); p.manual = true; h.now += 20000; h.setQuote('SPY', 2.1, age); await h.engine.manage(); assert.strictEqual(h.rec.autok.trades[0].reason, 'manual'); assert.strictEqual(h.rec.autok.open.length, 0); }
+});
+t('exits: option stop, give-back, stock stop on a fresh price, trend flip, no progress, end of day', async () => {
+  const run = async setup => { const h = harness({ rec: { autoOn: true } }); await openOne(h, 'SPY'); await setup(h); return h.rec.autok.trades.map(x => x.reason); };
+  const step = async (h, bid, u, plus) => { h.now += plus || 20000; h.setQuote('SPY', bid); h.px = u ? { SPY: u } : {}; await h.engine.manage(); };
+  assert.deepStrictEqual(await run(h => step(h, 1.40, 100)), ['option stop']);
+  assert.deepStrictEqual(await run(async h => { await step(h, 3.2, 100.2); await step(h, 2.6, 100.2); }), ['option give-back']);
+  assert.deepStrictEqual(await run(h => step(h, 1.9, 99.6)), ['stock stop']);
+  assert.deepStrictEqual(await run(async h => { await h.pass(602, { SPY: up(4) }); await h.pass(603, { SPY: down(4) }); await step(h, 1.9, 100); }), ['trend flip']);
+  assert.deepStrictEqual(await run(h => step(h, 1.9, 100, 31 * 60000)), ['no progress']);
+  assert.deepStrictEqual(await run(async h => { h.now = at(959, 5); h.setQuote('SPY', 1.9); h.px = { SPY: 100 }; await h.engine.manage(); }), ['time']);
+});
+t('hours: entries run to 5 minutes before the close, early close included', async () => {
+  for (const [close, bar, n] of [[960, 953, 1], [960, 955, 0], [780, 773, 1], [780, 775, 0]]) { const h = harness({ rec: { autoOn: true } }); h.close = close; await openOne(h, 'SPY', bar - 1); assert.strictEqual(h.rec.autok.open.length, n, close + ' ' + bar); }
+});
+t('day limits come from the journal, so a restart keeps them: 4 entries, 2 losses, 15 minute wait', async () => {
+  const closed = (sym, pnl, min) => ({ sym, pnl, exitT: new Date(at(min)).toISOString() });
+  for (const trades of [[closed('QQQ', 5, 570), closed('QQQ', 5, 575), closed('AAPL', 5, 580), closed('META', 5, 585)], [closed('QQQ', -5, 570), closed('AAPL', -5, 575)], [closed('SPY', 5, 595)]]) {
+    const h = harness({ rec: { autoOn: true, autok: { open: [], trades, pnl: 0 } } }); await openOne(h, 'SPY'); assert.strictEqual(h.rec.autok.open.length, 0, JSON.stringify(trades));
+    assert.ok(h.rec.autok.notes.some(n => /SPY call: skipped/.test(n.text)));
+  }
+});
+
+/* ---- server wiring ---- */
+t('server: the switch is a positive flag set only by POST /api/autoday after the key check; new days start off', () => {
+  const auth = SRC.indexOf('if (!authed(u, req))'), i = SRC.indexOf("u.pathname === '/api/autoday'"); assert.ok(auth > 0 && i > auth);
+  const rt = line("    if (req.method === 'POST' && u.pathname === '/api/autoday')"); assert.ok(/on !== '1' && on !== '0'/.test(rt) && /P\.rec\.autoOn = on === '1'/.test(rt) && /saveRec\(\)/.test(rt) && /503/.test(rt) && /!AUTO_ON/.test(rt));
+  assert.strictEqual(SRC.split('autoOn = ').length - 1, 1, 'nothing else sets it'); assert.ok(!/autoOn/.test(fn('newRec')));
+});
+t('server: the auto code places no broker order, and the tick, close button, risk cap and heartbeat include it', () => {
+  const blk = SRC.slice(SRC.indexOf('/* AUTO BOOK (James 2026-11-28'), SRC.indexOf('async function manageAuto()')) + fs.readFileSync(path.join(__dirname, '..', 'auto_live.js'), 'utf8');
+  assert.ok(!/apTrade\(|alpacaBuy|alpacaSell|place_|\/v2\/orders/.test(blk), 'no order call');
+  assert.ok(/try \{ if \(open\) await AUTO\.look\(P\.sg, P\.sgAt\); await manageAuto\(\);/.test(SRC)); assert.ok(/const MANUAL_BOOKS = \{ auto: \['autok', \(\) => AUTO\.manage\(\)\]/.test(SRC)); assert.ok(/autok: n\('autok'\)/.test(SRC));
+  assert.ok(!/AUTO\.|manageAuto|autok/.test(fn('sigTick')), 'the signal board stays display only');
+  const sum = new Function('CORR_GROUPS', fn('corrGroupOpenRiskUSD') + '\nreturn corrGroupOpenRiskUSD;')(['SPY', 'QQQ']);
+  assert.strictEqual(sum({ autok: { open: [{ sym: 'SPY', entryAsk: 2.5 }, { sym: 'NVDA', entryAsk: 3 }] } }), 250);
+});
+t('server: live levels fail closed without today\'s higher-timeframe levels and yesterday\'s volume profile', () => {
+  const P = { lvxSt: {}, lv: {} }, f = new Function('P', 'AutoLive', fn('autoLevels') + '\nreturn autoLevels;')(P, A);
+  assert.strictEqual(f('SPY', DAY), null); P.lvxSt.SPY = { htf: { ref: '2026-11-25', pdh: 1 }, vp: { poc: 1 } }; assert.strictEqual(f('SPY', DAY), null, 'old day');
+  P.lvxSt.SPY = { htf: { ref: DAY, pdh: 101, pdl: 99, pdc: 100, pwh: 102, pwl: 98, pmh: 103, pml: 97 }, vp: { poc: 100.1, vah: 100.5, val: 99.5 } };
+  assert.strictEqual(f('SPY', DAY).length, 10); P.lv.SPY = { orh: 100.8, orl: 99.2 }; assert.strictEqual(f('SPY', DAY).length, 12);
+});
+t('access: the son and gf keys cannot reach the auto switch or close an auto trade; James can', async () => {
+  const h0 = SRC.indexOf('const server = http.createServer('), HANDLER = SRC.slice(h0, SRC.indexOf('\n});', h0) + 4);
+  const keys = new Function('ADMIN_KEY', 'SON_KEY', 'process', [line('const authed'), line('const sonAuthed'), line('const GF_KEY'), line('const gfAuthed')].join('\n') + '\nreturn { authed, sonAuthed, gfAuthed };')('A', 'S', { env: { SON_KEY: 'S', GF_KEY: 'G' } });
+  const touched = [], P = { rec: { day: DAY, gfk: { open: [] }, sonk: { open: [] }, autok: { open: [{ sym: 'NVDA', t0: 5 }] } } };
+  const stub = name => () => { touched.push(name); return Promise.resolve({ ok: true }); };
+  const base = { http: { createServer: f => f }, ADMIN_KEY: 'A', SON_KEY: 'S', GF_KEY: 'G', authed: keys.authed, sonAuthed: keys.sonAuthed, gfAuthed: keys.gfAuthed, send: (res, code, body) => { res.out = { code, body }; return res.out; }, S: { authUrl: '', connected: true, transport: {} }, P, AUTO_ON: true, MAN: {}, HIST: {}, BT: {}, WATCH: null, GUIDES: {},
+    SONCFG: { key: 'sonk', book: 'son', who: 'son', shut: 'sonShut', guest: true }, GFCFG: { key: 'gfk', book: 'gf', who: 'gf', shut: 'gfShut', guest: true }, MANCFG: { guest: false }, setImmediate: () => {} };
+  const scope = new Proxy(base, { has: (o, k) => typeof k === 'string' && !(k in globalThis) && k !== 'arguments', get: (o, k) => k === Symbol.unscopables ? undefined : (k in o ? o[k] : stub(String(k))) });
+  const make = code => new Function('scope', 'with (scope) { ' + code + ' }')(scope), routes = make([fn('guestRoute'), fn('sonRoute'), fn('gfRoute')].join('\n') + '\nreturn { sonRoute, gfRoute };'); base.sonRoute = routes.sonRoute; base.gfRoute = routes.gfRoute;
+  const server = make(HANDLER + '\nreturn server;');
+  const go = async (method, url, key) => { const res = { out: null, writeHead(c) { this.out = { code: c }; }, end() {} }; touched.length = 0; await server({ method, url: url + (key ? (url.indexOf('?') < 0 ? '?' : '&') + 'key=' + key : ''), headers: {} }, res); return { code: res.out && res.out.code, body: res.out && res.out.body, touched: touched.slice() }; };
+  for (const key of ['S', 'G', 'wrong', '']) for (const url of ['/api/autoday?on=1', '/api/closebook?book=auto&sym=NVDA&t0=5']) { const r = await go('POST', url, key); assert.notStrictEqual(r.code, 200, key + ' ' + url); assert.deepStrictEqual(r.touched, [], key + ' ' + url + ' ' + r.touched); }
+  assert.strictEqual(P.rec.autoOn, undefined);
+  const on = await go('POST', '/api/autoday?on=1', 'A'); assert.strictEqual(on.code, 200); assert.strictEqual(P.rec.autoOn, true);
+  const off = await go('POST', '/api/autoday?on=0', 'A'); assert.strictEqual(off.code, 200); assert.strictEqual(P.rec.autoOn, false);
+  await go('GET', '/api/autoday?on=1', 'A'); assert.strictEqual(P.rec.autoOn, false, 'GET does not switch it');
+  const c = await go('POST', '/api/closebook?book=auto&sym=NVDA&t0=5', 'A'); assert.deepStrictEqual(c.touched, ['manualCloseBook']);
+});
+t('page data: only James\'s payload carries the auto block', () => {
+  const d = fn('deckOut'), i = d.indexOf('out.auto = autoOut(r)'); assert.ok(i > 0); const before = d.slice(0, i); assert.ok(/if \(!cfg\.guest\)/.test(before.slice(before.lastIndexOf('\n'))), 'inside the James-only line');
+  assert.strictEqual(SRC.split('autoOut(r)').length - 1, 2, 'defined once, used once');
+});
+t('page: the switch is hidden until James mode, posts to /api/autoday, auto cards have their own close and are labelled', () => {
+  assert.ok(/id="autoOn"[^>]*style="display:none"/.test(HTML)); assert.ok(HTML.includes('if(!GUEST)autoPaint();')); assert.ok(HTML.includes("call('/api/autoday?on='+(on?1:0),'POST')"));
+  assert.ok(HTML.includes("p.auto?'/api/closebook?'+Q({book:'auto',sym:p.sym,t0:p.t0}):EP.close(")); assert.ok(HTML.includes('(!GUEST&&S.auto?S.auto.open:[])')); assert.ok(HTML.includes('filter(function(p){return !p.auto});if(!ps.length)'), 'Close all manual leaves auto trades alone');
+  const guest = HTML.slice(HTML.indexOf('var EP=SON?{'), HTML.indexOf('var SRV=[')); assert.ok(!/autoday|book:'auto'/.test(guest));
+});
+
+(async () => { let ok = 0; for (const [n, f] of tests) { try { await f(); ok++; console.log('ok - ' + n); } catch (e) { console.log('FAIL - ' + n + '\n  ' + ((e && e.stack) || e)); process.exitCode = 1; } } console.log(ok + '/' + tests.length + ' passed'); })();

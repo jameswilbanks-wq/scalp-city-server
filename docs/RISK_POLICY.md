@@ -106,3 +106,11 @@ Same standing and limits as the son's book above: simulated journal only, no bro
 
 ## 2026-11-28 — Order-flow chart is not part of risk control
 - Display only. `tick()`, stops, entries and exits never read it. It shares the Alpaca data key with them, so its requests are capped at 30 a minute and it pauses for 60 s after a 429. That cap limits only the chart's own requests; total request use by the whole server has not been measured.
+
+## 2026-11-28 — AUTO book (`autok`), James's page, paper only
+- Limits: 1 contract, premium at most $400, 4 entries a day, 2 open, 1 per ticker, no new entry after 2 losing trades, 15-minute wait per ticker. Counted in the SPY/QQQ correlation cap ($500 when AUTO is the one buying; other books also see its open risk). Worst case if every stop gapped to zero: 4 x $400 = $1,600 of simulated premium in a day.
+- No new entry when the switch is off, `AUTO_ON=0`, the day is stopped (any reason that sets `rec.shut`), the market is closed, or the closing time or price levels are missing. Switch, stop and limits are checked again after the option quote loads.
+- +100%: sells when the bid is at least twice the price paid, with the switch on or off. It is a check about every 20 seconds on a quote no older than 180 s, not a resting order: a brief spike can be missed, and the fill is the bid seen at that check, above or below +100%.
+- All exits are software. They stop if the server is down or the main Stop on the classic page halts the loop. No broker holds a stop. A position left open because the server was down at the close stays in that day's record and is not managed the next day (same gap as the other books).
+- A stale option quote (over 180 s) blocks automatic price exits; the Close button and the end-of-day sell still act, at that last quote, so such a simulated fill is less reliable.
+- Early closes: AUTO reads the Alpaca calendar. The server's general market-hours check does not know early closes, a gap the older books still have.

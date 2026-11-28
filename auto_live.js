@@ -1,0 +1,115 @@
+/* AUTO book, LIVE VERSION 2 (James 2026-11-28: "push this to live only on my page ... toggle switch ... entire trading time ... spy, qqq, and mag 7 with pltr ... override and close out any order early ... preference to the ticker with the most positive signals. auto close any order that reaches 100% no matter what").
+   PAPER ONLY, SIMULATED FILLS (buy at the ask, sell at the bid). No broker order of any kind is sent from this file. Deterministic code only.
+   NOT VALIDATED: the version 1 rules FAILED the stock-history test (bt39) and the version 2 changes are untested. The test files (auto_rules.js, study_auto.js) are unchanged; this file reuses their functions.
+   Everything outside comes in through `d`, so the tests run offline. */
+'use strict';
+const R = require('./auto_rules.js');
+
+const SYMS = ['SPY', 'QQQ', 'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA', 'PLTR'];
+const L = Object.freeze({ FIRST_MIN: 570, LAST_BEFORE_CLOSE: 5, FLAT_BEFORE_CLOSE: 1, TARGET: 1.0, SIG_FRESH_MS: 150000, PRICE_FRESH_MS: 120000, QUOTE_STALE_MS: 180000 });
+const hours = close => ({ first: L.FIRST_MIN, last: close - L.LAST_BEFORE_CLOSE, flat: close - L.FLAT_BEFORE_CLOSE });
+const r2 = v => Math.round(v * 100) / 100;
+const book = r => { const k = r.autok = r.autok || { open: [], trades: [], pnl: 0 }; k.last = k.last || {}; k.notes = k.notes || []; return k; };
+
+/* the day's limits are rebuilt from the journal, so a restart cannot forget them */
+function dayState(k, minOf) {
+  const s = R.newDay(); s.entries = k.open.length + k.trades.length; s.losses = k.trades.filter(t => t.pnl < 0).length;
+  k.open.forEach(p => { s.open[p.sym] = p; }); k.trades.forEach(t => { const m = minOf(Date.parse(t.exitT)); if (s.lastExit[t.sym] === undefined || m > s.lastExit[t.sym]) s.lastExit[t.sym] = m; });
+  return s;
+}
+/* James's preference: most signals (all seven) pointing the trade's way, then more trend signals, then more room per dollar risked, then list order */
+function rank(a, b) { return (b.agree - a.agree) || (b.trendN - a.trendN) || (a.room === b.room ? 0 : a.room > b.room ? -1 : 1) || SYMS.indexOf(a.sym) - SYMS.indexOf(b.sym); }
+
+/* exits for one open position, first one that applies. May ratchet p.tr. u = fresh stock price or null. fresh = the option quote is recent. */
+function exitReason(p, o) {
+  if (p.manual) return 'manual';
+  if (o.fresh && o.bid >= p.entryAsk * (1 + L.TARGET) - 1e-9) return 'auto target 100%'; // James: no matter what; before every automatic exit
+  if (o.min >= p.flatMin) return 'time';
+  if (!o.fresh) return null;
+  const prem = R.premiumExit(p.entryAsk, p.peak, o.bid); if (prem) return prem;
+  if (o.u > 0) { if (R.stopHit(p.tr, o.u)) return 'stock stop'; R.advance(p.tr, o.u); }
+  if (p.flip) return 'trend flip';
+  if (R.noProgress(p.tr, o.min)) return 'no progress';
+  return null;
+}
+
+function create(d) {
+  let seenPass = null, busy = false;
+  const note = (k, text) => { const last = k.notes[k.notes.length - 1]; if (last && last.text === text) { last.t = d.now(); return; } k.notes.push({ t: d.now(), text }); if (k.notes.length > 12) k.notes.shift(); };
+
+  /* read one completed pass of the signal board. Keeps each ticker's last direction in today's journal; the first reading of the day only sets the starting point. Returns entry candidates. */
+  function observe(r, rows) {
+    const k = book(r), now = d.now(), out = [];
+    for (const sym of SYMS) {
+      const x = rows[sym]; if (!x || x.stale || !x.grp || !(x.asOf > 0) || d.dayOf(x.asOf) !== r.day) continue;
+      const prev = k.last[sym]; if (prev && x.asOf <= prev.t) continue;
+      k.last[sym] = { t: x.asOf, dir: x.grp.dir };
+      if (!prev) continue;
+      for (const p of k.open) if (p.sym === sym && x.asOf >= Math.floor(p.t0 / 60000) * 60000 && R.flipped(p.dir, prev.dir, x.grp.dir)) p.flip = true;
+      if (now - (x.asOf + 60000) > L.SIG_FRESH_MS) continue;
+      const side = R.trigger(prev.dir, x.grp); if (!side) continue;
+      out.push({ sym, side, agree: side === 1 ? x.nBuy : x.nSell, trendN: x.grp.n, px: x.px });
+    }
+    return out;
+  }
+
+  const offWhy = r => !d.master ? 'switched off on the server (AUTO_ON=0)' : r.autoOn !== true ? 'off' : r.shut ? 'stopped for the day' : !d.marketOpen() ? 'market closed' : null;
+
+  async function enter(r, cands) {
+    const k = book(r); if (offWhy(r) || !cands.length) return;
+    const close = await d.closeMin(r.day); if (!close) { note(k, 'no entries: today\'s closing time could not be read'); return; }
+    const H = hours(close), min = d.minOf(d.now()); if (min < H.first || min > H.last) return;
+    let px = {}; try { px = await d.latest(cands.map(c => c.sym)); } catch (e) { /* the signal price is used */ }
+    const ready = [];
+    for (const c of cands) {
+      const levels = d.levels(c.sym, r.day); if (!levels) { note(k, c.sym + ': skipped, price levels not loaded yet'); continue; }
+      const q = px[c.sym], price = q && d.now() - q.t <= L.PRICE_FRESH_MS ? q.p : c.px, p = R.plan(c.side, price, levels);
+      if (!p.ok) { note(k, c.sym + ' ' + (c.side === 1 ? 'call' : 'put') + ': skipped, ' + p.why); continue; }
+      ready.push(Object.assign({}, c, { price, plan: p, room: p.room }));
+    }
+    ready.sort(rank);
+    for (const c of ready) {
+      const side = c.side === 1 ? 'call' : 'put', tag = c.sym + ' ' + side;
+      const why = offWhy(r) || R.blocked(dayState(k, d.minOf), c.sym, d.minOf(d.now())); if (why) { note(k, tag + ': skipped, ' + why); continue; }
+      let pk; try { pk = await d.pick(c.sym, c.side, c.price, R.K.MAX_PREM); } catch (e) { pk = { why: 'could not load option data' }; }
+      if (pk.why) { note(k, tag + ': skipped, ' + pk.why); continue; }
+      const cost = r2(pk.ask * 100);
+      if (cost > R.K.MAX_PREM) { note(k, tag + ': skipped, costs $' + cost.toFixed(0) + ', over the $' + R.K.MAX_PREM + ' limit'); continue; }
+      const now = d.now(), m = d.minOf(now), late = d.rec() !== r ? 'the day changed' : offWhy(r) || R.blocked(dayState(k, d.minOf), c.sym, m) || (m > H.last ? 'too late in the day' : null); // everything is checked again after the wait for the option quote
+      if (late) { note(k, tag + ': skipped, ' + late); continue; }
+      const corr = d.corrBlocks(r, c.sym, cost); if (corr) { note(k, tag + ': skipped, SPY/QQQ open risk would be $' + corr.next.toFixed(0) + ', over the combined cap'); continue; }
+      k.open.push({ book: 'auto', sym: c.sym, dir: c.side, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, qty: 1, t0: now, entryAsk: pk.ask, entryBid: pk.bid, entryU: c.price, qAge: pk.qAge, iv: pk.iv, delta: pk.delta, peak: pk.bid, flatMin: H.flat, agree: c.agree, trendN: c.trendN, tr: R.openTrade(c.side, c.price, c.plan, m) });
+      note(k, tag + ': bought, ' + c.agree + ' of 7 signals agreed');
+      d.logSignal(c.sym, { dir: c.side, trig: 'auto' }, c.price, 'entered', 'auto 1x ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2) + ' (' + c.agree + ' of 7 signals)');
+      d.save();
+    }
+  }
+
+  /* called from tick() while the market is open. Acts once per finished pass of the signal board, so all tickers are ranked against each other. */
+  async function look(rows, passAt) {
+    const r = d.rec(); if (!r || busy || !passAt || passAt === seenPass) return;
+    busy = true;
+    try { seenPass = passAt; await enter(r, observe(r, rows || {})); d.save(); } finally { busy = false; }
+  }
+
+  async function manage() {
+    const r = d.rec(), k = r && r.autok; if (!k || !k.open.length) return;
+    const by = await d.quotes(k.open.map(p => p.inst));
+    let px = {}; try { px = await d.latest(Array.from(new Set(k.open.map(p => p.sym)))); } catch (e) { /* option and time exits still run */ }
+    for (const p of k.open.slice()) {
+      const q = by[p.inst]; if (!q) continue; const bid = +q.bid_price; if (!(bid >= 0)) continue;
+      const now = d.now(), age = q.updated_at ? now - Date.parse(q.updated_at) : null, fresh = age === null || age <= L.QUOTE_STALE_MS, min = d.minOf(now);
+      if (!fresh && !p.manual && min < p.flatMin) continue;
+      const s = px[p.sym], u = s && now - s.t <= L.PRICE_FRESH_MS ? s.p : null;
+      if (fresh) p.peak = Math.max(p.peak || 0, bid);
+      p.live = { bid, ask: +q.ask_price, t: now, age }; if (u) p.u = u;
+      const reason = exitReason(p, { bid, u, min, fresh }); if (!reason) continue;
+      const pnl = r2((bid - p.entryAsk) * 100);
+      k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, qty: 1, entryT: new Date(p.t0).toISOString(), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: new Date(now).toISOString(), exitBid: bid, exitAsk: +q.ask_price, pnl, peakBid: p.peak, reason, trig: 'auto', entryU: p.entryU, exitU: u, stopU: p.tr.stop, targetU: p.tr.target, agree: p.agree, trendN: p.trendN, entryQAge: p.qAge, exitQAge: age });
+      k.pnl = r2(k.pnl + pnl); k.open = k.open.filter(x => x !== p);
+    }
+    d.save();
+  }
+  return { look, manage, observe, enter };
+}
+module.exports = { levelList: R.levelList, SYMS, L, hours, book, dayState, rank, exitReason, create };

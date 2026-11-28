@@ -132,3 +132,19 @@ Question from James: does agreement of the five signal-board signals (VWAP, 30-m
 
 ### 2026-11-27 — `bt38` RESULT: Not supported (final run, commit 9cbd42f, clean tree; details `docs/signal-confluence-results.md`)
 Primary set (all 7 board signals, light at 4) and replication set (original 5, light at 3) both fail criteria 3, 4, 5 and pass 1, 2, 6. SPY, 30-minute hold, mean excess over the unconditional mean: 7-signal dev +0.12 bp (95% -0.18 to +0.43; chance control 97.5% +0.32), holdout +0.28 bp (-0.27 to +0.81; control +0.48); 5-signal dev +0.15, holdout +0.32. QQQ similar (+0.2 to +0.3 bp, none above its control). All below the assumed 1.0 bp option-equivalent cost. Buy-side excess rises with agreement count (rank +1.00 dev, +0.90 holdout; 5 of 7 about +0.5 bp), so the direction of James's idea holds but the size is far below cost. 6 or 7 of 7 never occurred (RSI and Bollinger are mean-reversion, the rest trend). The spec's effective-N metric (6.9 of 7) is misleading because positive and negative correlations cancel; the trend signals are in fact highly correlated (VWAP-ORB +0.72). Variants run: S7 and S5, both symbols, all four horizons, dev and holdout; none dropped. Not tested: option P&L, single stocks, other thresholds. Option P&L not modelled; this is underlying-move evidence only.
+
+## 2026-11-28 — `bt39` AUTO book Stage 1, stock history: FAILED
+Rules and pass mark frozen before any result (`docs/auto-trade-spec.md`, amendment A1 also before any result). One variant, one full run (`node run_auto_local.js run`), no tuning; before it only synthetic tests (11/11) and a 2025 structure check that computed no trade. Not committed (not requested): frozen by SHA-256 in `harness_local/auto/out/bt39.json` (trade rows included; tree dirty with the new files; base commit 971f31d). Cached `bt38` SIP bars, SPY+QQQ, 500 random-entry runs per period. HYPOTHETICAL underlying moves in basis points, option prices not modelled, option stop, give-back, premium cap and correlation cap not applied.
+| | OLDER 2016-02 to 2023-12 | RECENT 2024-01 to 2026-11-25 |
+|---|---|---|
+| trading days / trades | 1993 / 4652 | 729 / 1707 |
+| mean per trading day, 1 bp cost | -2.99 (95% -4.40 to -1.50) | -3.62 (95% -5.78 to -1.32) |
+| mean per trade, 1 bp cost / before cost | -1.28 / -0.28 | -1.55 / -0.55 |
+| random entries per trade: median / 97.5% mark | -0.96 / -0.43 | -1.00 / -0.22 |
+| share of random runs at least as good | 91% | 91% |
+| win rate / needed to break even at these win and loss sizes | 22.5% / 26.3% | 24.5% / 29.7% |
+| mean per day at 0.3 bp / 2 bp cost (same trades) | -1.35 / -5.32 | -1.99 / -5.97 |
+Pass (a) and (b) fail in both periods. Negative for SPY and QQQ, for the put side and call side, and in every year 2016-2026. Median stop distance was the 0.10% floor; median hold 14-15 minutes. Exit-reason groups are outcomes, not evidence for changing a rule. Stage 2 (real option prices) NOT YET RUN; per amendment A1 it cannot rescue the Stage 1 fail.
+
+## 2026-11-28 — AUTO version 2 (live paper variant, no backtest)
+Recorded so the count of variants stays honest. Version 1 = frozen spec, `bt39` Stage 1 FAILED. Version 2 = same signals, levels and exits; ten tickers; entries from the open to 5 minutes before the close; ranking by signals agreeing; +100% sell. Made at James's request, with no historical, out-of-sample or option-price test. Its only evidence will be forward paper trades.

@@ -14,6 +14,7 @@ const Engine = require('./engine.js');
 const Orb15 = require('./orb15.js');
 const AiOverlay = require('./ai_overlay.js');
 const OrderFlow = require('./orderflow.js');
+const AutoLive = require('./auto_live.js');
 
 const PORT = +process.env.PORT || 3000;
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
@@ -387,6 +388,7 @@ function corrGroupOpenRiskUSD(rec) {
   for (const p of (rec.csk && rec.csk.open || [])) if (CORR_GROUPS.includes(p.sym)) t += Math.max(0, (p.width || 0) * 100 - (p.creditNat || 0) * 100);
   for (const p of (rec.cdrk && rec.cdrk.open || [])) if (CORR_GROUPS.includes(p.sym)) t += (p.risk || 0);
   for (const p of (rec.mank && rec.mank.open || [])) if (CORR_GROUPS.includes(p.sym)) t += (p.entryAsk || 0) * 100 * (p.qty || 1);
+  for (const p of (rec.autok && rec.autok.open || [])) if (CORR_GROUPS.includes(p.sym)) t += (p.entryAsk || 0) * 100;
   return Math.round(t * 100) / 100;
 }
 /* CSK PRIORITY (James 2026-11-24: "give csk priority"; background: on 2026-11-24 two X9 calls used the cap room and the 12:30 CSK slot was skipped). Every book except CSK sees the room still owed to CSK entries that have not been made yet: one spread's worst-case risk (width x 100 minus about $40 of credit, $160 for a $2 spread) for each CSK symbol in a slot whose window has not ended and whose done-flag is not set. Once a slot is entered, skipped or its window ends, the reserve disappears. CSK's own check passes prio=true and ignores the reserve. No other rule changes. */
@@ -439,10 +441,10 @@ function heartbeat() {
     slog('heartbeat', { running: !!(P.ctl && P.ctl.running), market: marketOpen(Date.now()), connected: !!S.connected, busy: !!P.busy, stage: P.stage || '',
       busyS: P.busySince ? Math.round((Date.now() - P.busySince) / 1000) : 0, lastTickAgoS: P.lastTick ? Math.round((Date.now() - P.lastTick) / 1000) : null,
       msg: P.msg, tickErr: P.tickErr, saveErr: P.saveErr,
-      bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '' },
+      bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '' },
       books: (typeof bookDiag === 'function') ? bookDiag() : null,
       scanBars, day: rec.day || null, trades: (rec.trades || []).length, shut: rec.shut || '',
-      open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk') } });
+      open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok') } });
   } catch (e) { slog('heartbeat_error', { e: String((e && e.message) || e).slice(0, 100) }); }
 }
 
@@ -1365,6 +1367,7 @@ async function tick() {
     try { await manageMan(); } catch (e) { P.manErr = String(e && e.message || e).slice(0, 120); } // on-demand book: own try/catch
     try { await manageSon(); } catch (e) { P.sonErr = String(e && e.message || e).slice(0, 120); } // the son's book: own try/catch
     try { await manageGf(); } catch (e) { P.gfErr = String(e && e.message || e).slice(0, 120); } // the gf book: own try/catch
+    try { if (open) await AUTO.look(P.sg, P.sgAt); await manageAuto(); P.autoErr = ''; } catch (e) { P.autoErr = String(e && e.message || e).slice(0, 120); slog('auto_error', { e: P.autoErr }); } // auto book (James): own try/catch
     if (open) { try { await vtTick(); } catch (e) { P.vtErr = String(e && e.message || e).slice(0, 120); } }
     P.stage = 'entry'; if (!P.rec.pos && !P.rec.shut) await lookForEntry();
     P.msg = P.rec.shut ? 'Done for the day (' + P.rec.shut + ').' : (ext ? 'Extended hours (' + ext.name + '-market): scanning ' + EXT_SYMS.join(', ') + '. Last check ' : 'Running. Last check ') + new Date().toISOString().slice(11, 19) + ' UTC.';
@@ -1412,6 +1415,7 @@ function bookDiag() {
       csk: { state: win(CSK_ON, CSK.min, CSK.min + 19), window: [CSK.min, CSK.min + 19], done: Object.keys(((r.csk || {}).done) || {}), open: cnt('csk'), closed: closed('csk') },
       x9: { state: win(X9_ON, 585, 930), window: [585, 930], open: cnt('x9k'), closed: closed('x9k') },
       fp: { state: win(FP_ON, 571, 660), window: [571, 660], open: cnt('fpk'), closed: closed('fpk') },
+      auto: { state: win(r.autoOn === true, 570, 955), open: cnt('autok'), closed: closed('autok') },
       cdr: { state: (r.cdrk && r.cdrk.haltedToday) ? 'halted today' : win(CDR_ON, CDR.entryFrom, CDR.entryTo), window: [CDR.entryFrom, CDR.entryTo], done: Object.keys(((r.cdrk || {}).done) || {}), open: cnt('cdrk'), closed: closed('cdrk') },
     };
   } catch (err) { return { error: String((err && err.message) || err).slice(0, 100) }; }
@@ -1495,7 +1499,25 @@ async function manageManB(cfg) {
 async function manageMan() { return manageManB(MANCFG); }
 async function manageSon() { return manageManB(SONCFG); }
 async function manageGf() { return manageManB(GFCFG); }
-const MANUAL_BOOKS = { man: ['mank', manageMan], son: ['sonk', manageSon], gf: ['gfk', manageGf], orb: ['orbk', manageOrb], orbn: ['orbnk', manageOrbN], x9: ['x9k', x9Manage], fp: ['fpk', fpManage], csk: ['csk', cskManage], cdr: ['cdrk', cdrManage] };
+const MANUAL_BOOKS = { auto: ['autok', () => AUTO.manage()], man: ['mank', manageMan], son: ['sonk', manageSon], gf: ['gfk', manageGf], orb: ['orbk', manageOrb], orbn: ['orbnk', manageOrbN], x9: ['x9k', x9Manage], fp: ['fpk', fpManage], csk: ['csk', cskManage], cdr: ['cdrk', cdrManage] };
+/* AUTO BOOK (James 2026-11-28: "push this to live only on my page"). James only, paper, simulated fills, no broker order. Switch r.autoOn is a POSITIVE flag in today's record, so every new day (and a record made before this code) starts OFF. Rules in auto_live.js; they are NOT validated (bt39 failed). AUTO_ON=0 disables new entries on the server. */
+const AUTO_ON = process.env.AUTO_ON !== '0', AUTO_CLOSE = {};
+async function autoCloseMin(day) { // today's closing minute from the Alpaca calendar (early closes); null = unknown, and then there are no entries
+  const c = AUTO_CLOSE[day] || (AUTO_CLOSE[day] = { min: null, at: 0 });
+  if (!c.min && Date.now() - c.at > 60000) { c.at = Date.now(); try { const rows = await apTradeGet('/v2/calendar', { start: day, end: day }), row = (rows || []).find(x => x.date === day); if (row && /^\d\d:\d\d$/.test(row.close)) c.min = (+row.close.slice(0, 2)) * 60 + (+row.close.slice(3)); } catch (e) { slog('auto_calendar_error', { e: String((e && e.message) || e).slice(0, 80) }); } }
+  return c.min;
+}
+function autoLevels(sym, day) { // fail closed: no entry without today's higher-timeframe levels and yesterday's volume profile; the 9:30-10:00 range joins after 10:00
+  const x = P.lvxSt && P.lvxSt[sym], lv = P.lv && P.lv[sym]; if (!x || !x.htf || x.htf.ref !== day || !x.vp) return null;
+  return AutoLive.levelList(Object.assign({}, x.htf, { poc: x.vp.poc, vah: x.vp.vah, val: x.vp.val, orh: lv && lv.orh, orl: lv && lv.orl }));
+}
+async function autoLatest(syms) { // latest stock trade per symbol (IEX, free feed), for the stock stop of open auto trades
+  const d = await ap('/v2/stocks/trades/latest', { symbols: syms.join(','), feed: 'iex' }), out = {};
+  Object.keys(d.trades || {}).forEach(k => { const z = d.trades[k]; if (z && +z.p > 0) out[k] = { p: +z.p, t: Date.parse(z.t) }; });
+  return out;
+}
+const AUTO = AutoLive.create({ master: AUTO_ON, now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), marketOpen: () => marketOpen(Date.now()), minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, closeMin: autoCloseMin, levels: autoLevels, latest: autoLatest, quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0), corrBlocks: (r, sym, cost) => corrCapBlocks(r, sym, cost) });
+async function manageAuto() { return AUTO.manage(); }
 async function manualCloseBook(book, sym, t0, n) { // n (optional, manual books man, son and gf only): sell just n of the contracts; omitted or >= qty closes the whole position
   const b = MANUAL_BOOKS[book]; if (!b) return { ok: false, error: 'unknown book' };
   const k = P.rec && P.rec[b[0]], p = k && k.open.find(x => x.sym === sym && String(x.t0) === String(t0));
@@ -1587,6 +1609,7 @@ function scoreOf(scan) {
       .concat((x.value && x.value.fpk && x.value.fpk.trades) || [])
       .concat((x.value && x.value.cdrk && x.value.cdrk.trades) || [])
       .concat((x.value && x.value.mank && x.value.mank.trades) || [])
+      .concat((x.value && x.value.autok && x.value.autok.trades) || [])
       .forEach(t => { // includes the ORB, CSK (call spread), X9, FP, CDR (condor) and on-demand (trig 'manual') books
       if (!(t.exitT || t.exitBid != null) || t.unmanaged) return;
       const trig = t.trig || 'ema', pnl = +t.pnl || 0, sym = t.sym || '?';
@@ -1654,6 +1677,7 @@ async function cityData(want) {
     .concat((x.value.fpk && x.value.fpk.trades) || [])
     .concat((x.value.cdrk && x.value.cdrk.trades) || [])
     .concat((x.value.mank && x.value.mank.trades) || [])
+    .concat((x.value.autok && x.value.autok.trades) || [])
     .filter(t => t.exitT || t.exitBid != null).map(t => ({ t: Date.parse(t.exitT || t.entryT), sym: t.sym, pnl: +t.pnl || 0, strat: t.trig + (t.run ? ' run' : '') })) }));
   return Object.assign(liveData(), { bars, days, watch: WATCH, score, sg: sigOut(), health: { lastTick: P.lastTick, tickErr: P.tickErr, saveErr: P.saveErr, busyS: P.busySince ? Math.round((Date.now() - P.busySince) / 1000) : 0, books: bookDiag() } });
 }
@@ -2011,7 +2035,7 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/son' || u.pathname === '/son/guide' || u.pathname.startsWith('/api/son/')) return sonRoute(u, req, res); // James's own key can open the son's page too
     if (u.pathname === '/gf' || u.pathname === '/gf/guide' || u.pathname.startsWith('/api/gf/')) return gfRoute(u, req, res); // James's own key can open the gf page too
     if (u.pathname === '/api/deck') return send(res, 200, deckOut(MANCFG));
-    if (u.pathname === '/api/deck/history') return send(res, 200, await histOut('mank'));
+    if (u.pathname === '/api/deck/history') return send(res, 200, Object.assign({}, await histOut('mank'), { auto: await histOut('autok') }));
     if (u.pathname === '/api/flow') return send(res, 200, await flowOut(MANCFG, u));
     if (u.pathname === '/city' && CITY) { const gz = /gzip/.test(req.headers['accept-encoding'] || ''); res.writeHead(200, Object.assign({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }, gz ? { 'content-encoding': 'gzip' } : {})); return res.end(gz ? CITY_GZ : CITY); } // classic Scalp City page (the 3D city), kept reachable
     if (u.pathname === '/' && DECK) { const gz = /gzip/.test(req.headers['accept-encoding'] || ''); res.writeHead(200, Object.assign({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }, gz ? { 'content-encoding': 'gzip' } : {})); return res.end(gz ? DECK_GZ : DECK); }
@@ -2046,6 +2070,7 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname.startsWith('/api/real')) return send(res, 403, { ok: false, error: 'real trading is not enabled in this build' });
     if (req.method === 'POST' && u.pathname === '/api/closebook') { const sy = (u.searchParams.get('sym') || '').toUpperCase(); if (!/^[A-Z.]{1,6}$/.test(sy)) return send(res, 400, { ok: false, error: 'bad symbol' }); return send(res, 200, await manualCloseBook(u.searchParams.get('book') || '', sy, u.searchParams.get('t0') || '', u.searchParams.get('n'))); }
     if (req.method === 'POST' && u.pathname === '/api/cskday') { const on = u.searchParams.get('on'); if (on !== '1' && on !== '0') return send(res, 400, { ok: false, error: 'on must be 1 or 0' }); if (!P.rec) return send(res, 503, { ok: false, error: 'no record for today yet' }); P.rec.cskOff = on === '0'; try { saveRec(); } catch (e) { slog('csk_day_save_error', { e: String((e && e.message) || e).slice(0, 80) }); } slog('csk_day', { on: !P.rec.cskOff }); return send(res, 200, { ok: true, on: !P.rec.cskOff, master: CSK_ON }); }
+    if (req.method === 'POST' && u.pathname === '/api/autoday') { const on = u.searchParams.get('on'); if (on !== '1' && on !== '0') return send(res, 400, { ok: false, error: 'on must be 1 or 0' }); if (!P.rec) return send(res, 503, { ok: false, error: 'no record for today yet' }); if (on === '1' && !AUTO_ON) return send(res, 200, { ok: false, error: 'auto trading is disabled on the server (AUTO_ON=0)' }); P.rec.autoOn = on === '1'; try { saveRec(); } catch (e) { slog('auto_day_save_error', { e: String((e && e.message) || e).slice(0, 80) }); } slog('auto_day', { on: P.rec.autoOn }); return send(res, 200, { ok: true, on: P.rec.autoOn, master: AUTO_ON }); }
     if (req.method === 'POST' && u.pathname === '/api/manguard') { const on = u.searchParams.get('on'); if (on !== '1' && on !== '0') return send(res, 400, { ok: false, error: 'on must be 1 or 0' }); P.manGuard = on === '1'; const ga = guardApply(u, P.manG); if (ga.error) return send(res, 400, { ok: false, error: ga.error }); P.manG = ga.g; try { await kset('man_guard', Object.assign({ on: P.manGuard, at: new Date().toISOString() }, P.manG)); } catch (e) { slog('man_guard_save_error', { e: String((e && e.message) || e).slice(0, 80) }); } slog('man_guard', { on: P.manGuard }); { const gc = guardCfg(MANCFG); return send(res, 200, { ok: true, on: P.manGuard, loss: gc.loss, gain: gc.gain, trail: gc.trail, mode: gc.mode }); } }
     if (req.method === 'POST' && u.pathname === '/api/ondemand') { const sy = (u.searchParams.get('sym') || '').toUpperCase(); if (!/^[A-Z.]{1,6}$/.test(sy)) return send(res, 400, { ok: false, error: 'bad symbol' }); return send(res, 200, await manualEnter(sy, (u.searchParams.get('side') || '').toLowerCase(), u.searchParams.get('qty'))); }
     return send(res, 404, 'Not found', 'text/plain');
@@ -2062,6 +2087,10 @@ function guardQ(u) { const q = {}; ['loss', 'gain', 'trail', 'mode'].forEach(k =
 function guardApply(u, cur) { const q = guardQ(u), c = cleanGuard(q), bad = Object.keys(q).filter(k => c[k] === undefined); return bad.length ? { error: 'out of range or invalid: ' + bad.join(', ') + ' (loss 5-90, gain 10-1000, trail 5-60, mode trail or close)' } : { g: Object.assign({}, cur, c) }; }
 const openOut = o => ({ sym: o.sym, type: o.type, strike: o.strike, exp: o.exp, qty: o.qty, entryAsk: o.entryAsk, t0: o.t0, peak: o.peak || null, trail: !!o.trailAt, flat: o.flatMin, live: o.live || null });
 const closedOut = t => ({ sym: t.sym, type: t.type, strike: t.strike, qty: t.qty, entryT: t.entryT, exitT: t.exitT, entryAsk: t.entryAsk, exitBid: t.exitBid, pnl: t.pnl, reason: t.reason });
+function autoOut(r) { // James's page only: the auto book, its switch and why it last skipped something
+  const k = (r && r.autok) || { open: [], trades: [], pnl: 0 };
+  return { on: !!(r && r.autoOn === true), master: AUTO_ON, pnl: k.pnl || 0, entries: k.open.length + k.trades.length, maxEntries: 4, losses: k.trades.filter(t => t.pnl < 0).length, open: k.open.map(o => Object.assign(openOut(o), { qty: 1, auto: true, stopU: o.tr && o.tr.stop, targetU: o.tr && o.tr.target, entryU: o.entryU, u: o.u || null, agree: o.agree })), closed: k.trades.map(closedOut), notes: (k.notes || []).slice(-4), err: P.autoErr || '' };
+}
 function deckOthers(r) { // every open position of the OTHER books, so the deck can show and close them (read and close only)
   const o = []; if (!r) return o; const leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P');
   if (r.pos) o.push({ book: 'main', label: 'Sweep', sym: r.pos.sym, desc: leg(r.pos) + ' x' + (r.pos.qty || 1), t0: r.pos.t0, entry: r.pos.entryAsk, bid: r.pos.live && r.pos.live.bid });
@@ -2074,7 +2103,7 @@ function deckOthers(r) { // every open position of the OTHER books, so the deck 
 const FLOW_GUESTS = process.env.FLOW_GUESTS === '1', FLOW = OrderFlow.create((path, qs) => ap(path, qs));
 async function flowOut(cfg, u) { // only a symbol that THIS book has open right now can be asked for, so no key can make the server fetch anything else
   if (cfg.guest && !FLOW_GUESTS) return { ok: true, state: 'off' };
-  const sym = (u.searchParams.get('sym') || '').toUpperCase(), open = (P.rec && P.rec[cfg.key] && P.rec[cfg.key].open) || [];
+  const sym = (u.searchParams.get('sym') || '').toUpperCase(), open = ((P.rec && P.rec[cfg.key] && P.rec[cfg.key].open) || []).concat((!cfg.guest && P.rec && P.rec.autok && P.rec.autok.open) || []); // James's page also has the auto book's cards
   if (!open.some(o => o.sym === sym)) return { ok: false, state: 'none', error: 'no open trade in that symbol' };
   if (!USE_ALPACA) return { ok: true, state: 'unavailable' };
   if (!marketOpen(Date.now())) return { ok: true, state: 'closed' };
@@ -2083,7 +2112,7 @@ async function flowOut(cfg, u) { // only a symbol that THIS book has open right 
 function deckOut(cfg) { // one light payload per page poll (today only); history is a separate, slower call
   const r = P.rec, k = (r && r[cfg.key]) || { open: [], trades: [], pnl: 0 };
   const out = { now: Date.now(), who: cfg.guest ? cfg.who : 'james', market: marketOpen(Date.now()), day: r ? r.day : null, shut: (r && r[cfg.shut]) || '', tickAt: P.lastTick || null, pnl: k.pnl || 0, g: guardCfg(cfg), bounds: { loss: [5, 90], gain: [10, 1000], trail: [5, 60] }, syms: MAN.syms, idx: MAN.idx, maxQty: MAN.maxQty, maxOpen: MAN.maxOpen, open: k.open.map(openOut), closed: k.trades.map(closedOut), sg: sigOut(), lv: P.lv || {}, lvx: lvxOut() };
-  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
+  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.auto = autoOut(r); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
   return out;
 }
 const HIST = {}; // 60 s cache per book: the day-by-day totals for ONE book (James's mank, the son's sonk or gfk), never mixed
