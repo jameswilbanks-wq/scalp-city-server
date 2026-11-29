@@ -29,6 +29,7 @@ Node paper-trading server (`server.js`) on Render, journal in Supabase `scalp.kv
 Keep these current after meaningful changes: PROJECT_STATE, DECISIONS, STRATEGY_REGISTRY, RISK_POLICY, EXPERIMENT_LOG, RUNBOOK. Edit in place, dated entries. If a note exists only in Supabase or only in a doc, fix that.
 
 ## Pointers
+- Signal and exit improvement: follow `docs/IMPROVEMENT_PROCESS.md` (weekly review on Fridays after close, or on James's request). It proposes changes only; nothing goes live without James's yes to that specific change. Open-position bid/ask path is in kv `path:YYYY-MM-DD`.
 - Saved studies live in `scalp.kv` as `bt*` keys; study harnesses are `study_*.js`, run server-side after boot and saved once.
 - Tests are plain Node scripts: `node test/<name>.test.js`.
 - Known gap: no broker-resident stop exists for options at Alpaca, so stops exist only while the Render process runs (see `docs/RISK_POLICY.md`).

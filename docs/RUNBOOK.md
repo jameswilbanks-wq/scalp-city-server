@@ -234,3 +234,6 @@ In `rec:YYYY-MM-DD` -> `cskreal.list[]`: `pc` (taken once per spread at the 15:4
 - Errors: code timeout, message "alpaca timed out after N s: <path>".
 - Logs: alpaca_order_adopted (a timed-out order was found and is tracked); alpaca_order_unknown (not found or lookup failed: check the Alpaca PAPER account for that client id).
 - Test: node test/alpaca_timeout.test.js (fake local server, no Alpaca).
+
+## 2026-11-29 — Open-position price log (`openlog.js`, logging only)
+While an option position is open, the quote the server already fetched is kept once a minute (no extra API calls). Saved in kv `path:YYYY-MM-DD` as `{ "sym|t0ms": { book, sym, t0, pts: [[secondsSinceEntry, bid, ask], ...] } }`. Join a trade by `sym` and `entryT` (= iso of `t0`). Up to 480 points per position and 60 positions a day; saved at most every 20 s, after a new minute point. Every failure is swallowed, so a logging problem cannot touch trading. Not logged: the underlying's price (rebuild it from Alpaca bars, read-only). Not logged: stock positions or spread books' leg quotes (CSK, CDR). Storage: roughly 100 KB or less per day; if the table grows, ask James before deleting old `path:` rows. Used by the weekly review in docs/IMPROVEMENT_PROCESS.md.

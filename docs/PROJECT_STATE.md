@@ -198,6 +198,9 @@ New `public/deck.html` replaces the main page at `/`; old page at `/city`; son's
 - 2026-11-28: nine annotated pictures added to each guide (made-up numbers); pushed and live (9e8b5e1).
 - 2026-11-28: order-flow chart on open trade cards. On for James; son and gf charts built but off (`FLOW_GUESTS`), pending James's call on Alpaca's data terms (see DECISIONS). To check Monday 2026-11-30: the chart with live data.
 
+## 2026-11-29 — Improvement process and open-position price log
+James asked for a standing way to improve entry and sell signals. Chosen: improvements are proposed and James approves each one; sell signals while open and entry signals first; Friday-after-close review plus on-demand reviews (docs/IMPROVEMENT_PROCESS.md; Google Calendar reminder). Gap closed with James's yes: `openlog.js` keeps the bid and ask of every open option position once a minute in kv `path:YYYY-MM-DD` (logging only, no new API calls, never read by any rule). No entry, exit, sizing or risk-limit rule changed. First data arrives on the next market day with an open position (check Monday 2026-11-30).
+
 ## 2026-11-28 — AUTO trade toggle: stock-history test failed
 bt39 Stage 1 FAILED (EXPERIMENT_LOG). Stage 2 (real option prices) not run; it needs a data fetch with a paper-account key typed by James, and cannot rescue the fail. Nothing in server.js or the page. Files are local, not committed or pushed.
 

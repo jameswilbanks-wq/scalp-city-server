@@ -15,6 +15,7 @@ const Orb15 = require('./orb15.js');
 const AiOverlay = require('./ai_overlay.js');
 const OrderFlow = require('./orderflow.js');
 const AutoLive = require('./auto_live.js');
+const OL = require('./openlog.js');
 
 const PORT = +process.env.PORT || 3000;
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
@@ -41,6 +42,7 @@ async function kset(k, v) {
   if (!pool) { mem.set(k, JSON.stringify(v)); return; }
   await pool.query('insert into scalp.kv(key,value,updated) values($1,$2,now()) on conflict(key) do update set value=excluded.value, updated=now()', [k, JSON.stringify(v)]);
 }
+OL.init(kget, kset);
 async function kscan(prefix, limit) {
   if (!pool) return [...mem.keys()].filter(k => k.startsWith(prefix)).sort().reverse().slice(0, limit).map(k => ({ key: k, value: JSON.parse(mem.get(k)) }));
   const r = await pool.query('select key, value from scalp.kv where key like $1 order by key desc limit $2', [prefix + '%', limit]); return r.rows;
@@ -651,7 +653,7 @@ async function managePos() {
   const qd = await rh('get_option_quotes', { instrument_ids: [p.inst] }), q = ((qd.results || [])[0] || {}).quote; if (!q) return;
   const bid = +q.bid_price; if (!(bid >= 0)) return;
   if (q.updated_at && Date.now() - Date.parse(q.updated_at) > 180000) return;
-  p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; p.peak = Math.max(p.peak || 0, bid); try { p.trough = p.trough === undefined ? bid : Math.min(p.trough, bid); } catch (e) {} // Part 2 logging only (mae); never read by any entry/exit rule
+  p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {} // open-position price log, logging only (openlog.js) p.peak = Math.max(p.peak || 0, bid); try { p.trough = p.trough === undefined ? bid : Math.min(p.trough, bid); } catch (e) {} // Part 2 logging only (mae); never read by any entry/exit rule
   const reason = exitReason(p, CFG, bid, info, bars);
   if (reason === 'target' && (p.qty || 1) > 1 && !p.half) { p.half = { t: iso(Date.now()), bid, pnl: Math.round((bid - p.entryAsk) * 10000) / 100, qty: 1 }; return; } // sold 1 of 2 at the target, the other rides
   if (!reason) return;
@@ -737,7 +739,7 @@ async function manageOrb() {
     for (const p of ob.open.slice()) {
       const q = by[p.inst]; if (!q) continue; const bid = +q.bid_price; if (!(bid >= 0)) continue;
       if (!p.manual && q.updated_at && Date.now() - Date.parse(q.updated_at) > 180000) continue;
-      p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null };
+      p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {} // open-position price log, logging only (openlog.js)
       if (p.be && !p.beT) { for (const x of (P.bars[p.sym] || [])) { if (x.t <= p.sigT) continue; if (p.dir > 0 ? x.l <= p.stopU : x.h >= p.stopU) break; if (p.dir * ((p.dir > 0 ? x.h : x.l) - p.entryU) >= p.be * p.riskU) { p.stopU = p.entryU; p.beT = x.t; break; } } } // break-even: from the bar AFTER the one that reached +0.5R
       const reason = p.manual ? 'manual' : exitReason(p, {}, bid, P.info[p.sym], P.bars[p.sym]);
       if (reason) {
@@ -775,7 +777,7 @@ async function manageOrbN() {
     for (const p of ob.open.slice()) {
       const q = by[p.inst]; if (!q) continue; const bid = +q.bid_price; if (!(bid >= 0)) continue;
       if (!p.manual && q.updated_at && Date.now() - Date.parse(q.updated_at) > 180000) continue;
-      p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null };
+      p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {} // open-position price log, logging only (openlog.js)
       if (p.be && !p.beT) { for (const x of (P.bars[p.sym] || [])) { if (x.t <= p.sigT) continue; if (p.dir > 0 ? x.l <= p.stopU : x.h >= p.stopU) break; if (p.dir * ((p.dir > 0 ? x.h : x.l) - p.entryU) >= p.be * p.riskU) { p.stopU = p.entryU; p.beT = x.t; break; } } }
       const reason = p.manual ? 'manual' : exitReason(p, {}, bid, P.info[p.sym], P.bars[p.sym]);
       if (reason) {
@@ -1109,7 +1111,7 @@ async function x9Manage() {
     for (const p of k.open.slice()) {
       const q = by[p.inst]; if (!q) continue; const bid = +q.bid_price; if (!(bid >= 0)) continue;
       if (!p.manual && q.updated_at && Date.now() - Date.parse(q.updated_at) > 180000) continue;
-      p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null };
+      p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {} // open-position price log, logging only (openlog.js)
       const bars = x9Bars(p.sym), last = bars && bars.length ? bars[bars.length - 1] : null; let reason = ''; // same candle size as entry (x9Bars), so exits read the same EMA9/VWAP the entry signal used
       if (last && last.t > p.sigT) { if (Engine.x9Exit(last, p.dir)) reason = 'level'; else { const x = Engine.x9At(bars, bars.length - 1); if (x && x.dir === -p.dir) reason = 'reverse'; } }
       if (!reason && p.entryAsk > 0) {
@@ -1189,7 +1191,7 @@ async function fpManage() {
     for (const p of k.open.slice()) {
       const q = by[p.inst]; if (!q) continue; const bid = +q.bid_price; if (!(bid >= 0)) continue;
       if (!p.manual && q.updated_at && Date.now() - Date.parse(q.updated_at) > 180000) continue;
-      p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null };
+      p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {} // open-position price log, logging only (openlog.js)
       const bars = (P.bars[p.sym] || []).filter(b => b.t > p.sigT); let reason = '';
       for (const x of bars) { if (p.dir > 0 ? x.l <= p.stopU : x.h >= p.stopU) { reason = 'stop'; break; } if (p.dir > 0 ? x.h >= p.tgtU : x.l <= p.tgtU) { reason = 'target'; break; } }
       if (!reason && bid <= p.entryAsk * 0.5) reason = 'premium stop';
@@ -1503,7 +1505,7 @@ async function manageManB(cfg) {
       const q = by[p.inst]; if (!q) continue; const bid = +q.bid_price; if (!(bid >= 0)) continue;
       const due = e.min >= p.flatMin; // a stale quote never blocks a manual close or the 15:59 flat
       if (!p.manual && !p.sellQty && !due && q.updated_at && Date.now() - Date.parse(q.updated_at) > 180000) continue;
-      p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null };
+      p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {} // open-position price log, logging only (openlog.js)
       if (p.sellQty) { const n = p.sellQty; p.sellQty = 0; if (Number.isInteger(n) && n >= 1 && n < p.qty) { row(p, bid, n, 'manual partial'); p.qty -= n; continue; } p.manual = true; }
       if (!p.manual && !due && g.on && !p.trailAt && g.mode === 'trail' && bid >= p.entryAsk * (1 + g.gain / 100)) { p.trailAt = Date.now(); p.trailArmBid = bid; } // +gain% ARMS the trailing stop, it does not sell (James 2026-11-27)
       const reason = p.manual ? 'manual' : due ? 'time' : !g.on ? null : p.trailAt ? (bid <= p.peak * (1 - g.trail / 100) ? 'trail stop' : null) : g.mode === 'close' && bid >= p.entryAsk * (1 + g.gain / 100) ? 'guard target' : bid <= p.entryAsk * (1 - g.loss / 100) ? 'guard stop' : null;
