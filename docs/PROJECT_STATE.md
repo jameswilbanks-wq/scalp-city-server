@@ -206,3 +206,8 @@ bt39 Stage 1 FAILED (EXPERIMENT_LOG). Stage 2 (real option prices) not run; it n
 - Checked offline: all 40 test files passed (new `test/auto_live.test.js`, 20 cases); the page was drawn locally with made-up data (switch, two auto cards, close button, son and gf show nothing). NOT yet seen with live market data.
 - Watch on the first live session (Monday 2026-11-30): switch it on; read the auto line for skip reasons (levels not loaded, over $400, stale); confirm entries come from finished minutes, exits fill and no `auto_error` appears; look for Alpaca rate-limit (429) errors.
 - Open: Stage 2 option-price test never run; James to confirm the build choices listed in DECISIONS.
+
+## 2026-11-28 — Alpaca time limits: 15 s on every call (James: "push it")
+- All 41 test files passed, including new test/alpaca_timeout.test.js (11 cases, real Node fetch against a fake local server). Not run against Alpaca before the push; deploy evidence is in the Supabase notes item.
+- Watch the first session for alpaca timed out, alpaca_order_adopted and alpaca_order_unknown.
+- Record for the earlier AUTO push (a88bcfe, 67af939): Render deploy dep-dc5j8t0ae00c73et5ol0 reached live 2026-11-28T20:07:39Z.

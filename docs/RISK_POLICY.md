@@ -114,3 +114,9 @@ Same standing and limits as the son's book above: simulated journal only, no bro
 - All exits are software. They stop if the server is down or the main Stop on the classic page halts the loop. No broker holds a stop. A position left open because the server was down at the close stays in that day's record and is not managed the next day (same gap as the other books).
 - A stale option quote (over 180 s) blocks automatic price exits; the Close button and the end-of-day sell still act, at that last quote, so such a simulated fill is less reliable.
 - Early closes: AUTO reads the Alpaca calendar. The server's general market-hours check does not know early closes, a gap the older books still have.
+
+## 2026-11-28 — Alpaca request time limits
+- Before: no time limit set in server.js on the main Alpaca calls (Node waits up to 300 s for headers, and between body chunks). tick() does not start again while its last run is waiting, so exit checks could wait too. Found by reading the code; no incident was looked for.
+- After: 15 s on all five (ap, apTradeGet, apTrade, wheelTrade, wheel2Trade), covering response and download. These limit ONE request. A tick makes several in a row, so a slow Alpaca can still delay a tick by more than one limit.
+- A timed-out order with a client id is looked up once (up to 15 s more). Remaining gap: if the lookup fails or says not found but the order arrives anyway, the sweep entry and a CSK entry treat it as not sent, leaving a paper position nothing tracks. Log event alpaca_order_unknown carries the client id. A sweep exit in that state is retried next tick with a new id.
+- Wheel2 orders have no client id, so they are not looked up (WHEEL2_CSP_ON is recorded as off). Network errors other than timeouts behave as before. Quotes read through the Robinhood connection do not use these limits.

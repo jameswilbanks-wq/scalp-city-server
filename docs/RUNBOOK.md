@@ -228,3 +228,9 @@ In `rec:YYYY-MM-DD` -> `cskreal.list[]`: `pc` (taken once per spread at the 15:4
 - Records: `rec:YYYY-MM-DD` → `autoOn`, `autok.open`, `autok.trades`, `autok.pnl`, `autok.notes` (last 12 skip/buy reasons), `autok.last` (last signal direction per ticker).
 - Monitoring: heartbeat `open.autok`; health summary `books.auto`; log events `auto_day`, `auto_error`, `auto_calendar_error`, `signal` with trig `auto`.
 - Before any market-hours push, `autok.open` must be checked with the other books (also `sonk` and `gfk`).
+
+## 2026-11-28 — Alpaca time limits
+- Constants ALPACA_READ_MS / ALPACA_TRADE_MS in server.js, both 15000 (no env var).
+- Errors: code timeout, message "alpaca timed out after N s: <path>".
+- Logs: alpaca_order_adopted (a timed-out order was found and is tracked); alpaca_order_unknown (not found or lookup failed: check the Alpaca PAPER account for that client id).
+- Test: node test/alpaca_timeout.test.js (fake local server, no Alpaca).

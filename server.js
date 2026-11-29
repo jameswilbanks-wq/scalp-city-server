@@ -90,11 +90,17 @@ async function connect() {
 
 /* ---------- market-data feed: Alpaca (free keys) in place of the Robinhood read tools ---------- */
 const AK = process.env.ALPACA_KEY_ID, AS = process.env.ALPACA_SECRET, USE_ALPACA = !!(AK && AS);
+/* Time limits on every Alpaca request (James 2026-11-28). tick() waits on these calls and will not start again until they return, so a hung request must not hold the exit checks. The limit covers the response AND the body download. The helper never sends anything twice. */
+const ALPACA_READ_MS = 15000, ALPACA_TRADE_MS = 15000;
+async function alpacaFetch(url, opts, ms) {
+  try { const r = await fetch(url, Object.assign({}, opts, { signal: AbortSignal.timeout(ms) })); return { ok: r.ok, status: r.status, text: await r.text() }; }
+  catch (e) { if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw Object.assign(new Error('alpaca timed out after ' + ms / 1000 + ' s: ' + new URL(url).pathname), { code: 'timeout' }); throw e; }
+}
 async function ap(path, qs) {
   const u = new URL('https://data.alpaca.markets' + path); Object.keys(qs || {}).forEach(k => { if (qs[k] !== undefined && qs[k] !== '') u.searchParams.set(k, qs[k]); });
-  const r = await fetch(u, { headers: { 'APCA-API-KEY-ID': AK, 'APCA-API-SECRET-KEY': AS, accept: 'application/json' } });
-  if (!r.ok) throw Object.assign(new Error('alpaca ' + r.status + ' ' + (await r.text()).slice(0, 160)), { code: 'tool_error' });
-  return r.json();
+  const r = await alpacaFetch(u, { headers: { 'APCA-API-KEY-ID': AK, 'APCA-API-SECRET-KEY': AS, accept: 'application/json' } }, ALPACA_READ_MS);
+  if (!r.ok) throw Object.assign(new Error('alpaca ' + r.status + ' ' + r.text.slice(0, 160)), { code: 'tool_error' });
+  return JSON.parse(r.text);
 }
 function occ(sym) { const m = /^(.*?)(\d{6})([CP])(\d{8})$/.exec(sym); return m ? { root: m[1], exp: '20' + m[2].slice(0, 2) + '-' + m[2].slice(2, 4) + '-' + m[2].slice(4, 6), type: m[3] === 'C' ? 'call' : 'put', strike: +m[4] / 1000 } : null; }
 /* ---------- Alpaca PAPER trading orders (sweep pilot, James approved 2026-11-12): real orders against Alpaca's own paper
@@ -107,15 +113,25 @@ const SWEEP_REAL_ORDERS = process.env.SWEEP_REAL_ORDERS !== '0';
 /* GET-only reader for Alpaca's PAPER trading base (market calendar and option contracts, for the deck's price levels). It sends no body and no method but GET, so it can never place or change an order. */
 async function apTradeGet(path, qs) {
   const u = new URL(ALPACA_PAPER_TRADING_BASE + path); Object.keys(qs || {}).forEach(k => { if (qs[k] !== undefined && qs[k] !== '') u.searchParams.set(k, qs[k]); });
-  const r = await fetch(u, { method: 'GET', headers: { 'APCA-API-KEY-ID': AK, 'APCA-API-SECRET-KEY': AS, accept: 'application/json' } });
-  if (!r.ok) throw Object.assign(new Error('alpaca get ' + r.status + ' ' + (await r.text()).slice(0, 120)), { code: 'tool_error' });
-  return r.json();
+  const r = await alpacaFetch(u, { method: 'GET', headers: { 'APCA-API-KEY-ID': AK, 'APCA-API-SECRET-KEY': AS, accept: 'application/json' } }, ALPACA_READ_MS);
+  if (!r.ok) throw Object.assign(new Error('alpaca get ' + r.status + ' ' + r.text.slice(0, 120)), { code: 'tool_error' });
+  return JSON.parse(r.text);
 }
 async function apTrade(method, path, body) {
-  const r = await fetch(ALPACA_PAPER_TRADING_BASE + path, { method, headers: Object.assign({ 'APCA-API-KEY-ID': AK, 'APCA-API-SECRET-KEY': AS, accept: 'application/json' }, body ? { 'content-type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
-  const txt = await r.text(); let j; try { j = txt ? JSON.parse(txt) : {}; } catch (e) { j = { raw: txt }; }
+  let r;
+  try { r = await alpacaFetch(ALPACA_PAPER_TRADING_BASE + path, { method, headers: Object.assign({ 'APCA-API-KEY-ID': AK, 'APCA-API-SECRET-KEY': AS, accept: 'application/json' }, body ? { 'content-type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined }, ALPACA_TRADE_MS); }
+  catch (e) { if (e.code === 'timeout' && method === 'POST' && path === '/v2/orders' && body && body.client_order_id) return apOrderAfterTimeout(body.client_order_id, e); throw e; }
+  const txt = r.text; let j; try { j = txt ? JSON.parse(txt) : {}; } catch (e) { j = { raw: txt }; }
   if (!r.ok) throw Object.assign(new Error('alpaca trade ' + r.status + ' ' + JSON.stringify(j).slice(0, 200)), { code: 'tool_error', status: r.status });
   return j;
+}
+/* An order that timed out may still have reached Alpaca. Look it up once by our own client id: found = hand it back as if the send had answered (the callers then follow its fill as usual). Not found, or the lookup fails = report the timeout. The order is never sent again from here. */
+async function apOrderAfterTimeout(cid, err) {
+  let o = null, why = 'not found';
+  try { o = await apTrade('GET', '/v2/orders:by_client_order_id?client_order_id=' + encodeURIComponent(cid)); } catch (e) { why = e.status === 404 ? 'not found' : 'lookup failed'; }
+  if (o && o.id) { slog('alpaca_order_adopted', { cid, status: o.status }); return o; }
+  slog('alpaca_order_unknown', { cid, lookup: why });
+  throw err;
 }
 async function alpacaBuy1(sym, qty, cid) { return apTrade('POST', '/v2/orders', { symbol: sym, qty: String(qty), side: 'buy', type: 'market', time_in_force: 'day', client_order_id: cid }); }
 async function alpacaBuyLimit(sym, qty, cid, limitPx) { return apTrade('POST', '/v2/orders', { symbol: sym, qty: String(qty), side: 'buy', type: 'limit', limit_price: (Math.round(limitPx * 100) / 100).toFixed(2), time_in_force: 'day', client_order_id: cid }); } // SWEEPX_LIMIT: entry only; exits stay market orders
@@ -130,8 +146,8 @@ async function alpacaOrderStatus(id) { return apTrade('GET', '/v2/orders/' + id)
    not set yet -- this block only ever reads the account until James approves the actual entry/exit rules. */
 const WAK = process.env.WHEEL_ALPACA_KEY_ID, WAS = process.env.WHEEL_ALPACA_SECRET;
 async function wheelTrade(method, path, body) {
-  const r = await fetch(ALPACA_PAPER_TRADING_BASE + path, { method, headers: Object.assign({ 'APCA-API-KEY-ID': WAK, 'APCA-API-SECRET-KEY': WAS, accept: 'application/json' }, body ? { 'content-type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
-  const txt = await r.text(); let j; try { j = txt ? JSON.parse(txt) : {}; } catch (e) { j = { raw: txt }; }
+  const r = await alpacaFetch(ALPACA_PAPER_TRADING_BASE + path, { method, headers: Object.assign({ 'APCA-API-KEY-ID': WAK, 'APCA-API-SECRET-KEY': WAS, accept: 'application/json' }, body ? { 'content-type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined }, ALPACA_TRADE_MS);
+  const txt = r.text; let j; try { j = txt ? JSON.parse(txt) : {}; } catch (e) { j = { raw: txt }; }
   if (!r.ok) throw Object.assign(new Error('wheel alpaca ' + r.status + ' ' + JSON.stringify(j).slice(0, 200)), { code: 'tool_error', status: r.status });
   return j;
 }
@@ -156,8 +172,8 @@ if (WAK && WAS) {
    account specifically is still an open question raised back to him. */
 const W2AK = process.env.WHEEL2_ALPACA_KEY_ID, W2AS = process.env.WHEEL2_ALPACA_SECRET;
 async function wheel2Trade(method, path, body) {
-  const r = await fetch(ALPACA_PAPER_TRADING_BASE + path, { method, headers: Object.assign({ 'APCA-API-KEY-ID': W2AK, 'APCA-API-SECRET-KEY': W2AS, accept: 'application/json' }, body ? { 'content-type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
-  const txt = await r.text(); let j; try { j = txt ? JSON.parse(txt) : {}; } catch (e) { j = { raw: txt }; }
+  const r = await alpacaFetch(ALPACA_PAPER_TRADING_BASE + path, { method, headers: Object.assign({ 'APCA-API-KEY-ID': W2AK, 'APCA-API-SECRET-KEY': W2AS, accept: 'application/json' }, body ? { 'content-type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined }, ALPACA_TRADE_MS);
+  const txt = r.text; let j; try { j = txt ? JSON.parse(txt) : {}; } catch (e) { j = { raw: txt }; }
   if (!r.ok) throw Object.assign(new Error('wheel2 alpaca ' + r.status + ' ' + JSON.stringify(j).slice(0, 200)), { code: 'tool_error', status: r.status });
   return j;
 }
