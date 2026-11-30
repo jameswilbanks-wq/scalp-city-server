@@ -120,3 +120,8 @@ Same standing and limits as the son's book above: simulated journal only, no bro
 - After: 15 s on all five (ap, apTradeGet, apTrade, wheelTrade, wheel2Trade), covering response and download. These limit ONE request. A tick makes several in a row, so a slow Alpaca can still delay a tick by more than one limit.
 - A timed-out order with a client id is looked up once (up to 15 s more). Remaining gap: if the lookup fails or says not found but the order arrives anyway, the sweep entry and a CSK entry treat it as not sent, leaving a paper position nothing tracks. Log event alpaca_order_unknown carries the client id. A sweep exit in that state is retried next tick with a new id.
 - Wheel2 orders have no client id, so they are not looked up (WHEEL2_CSP_ON is recorded as off). Network errors other than timeouts behave as before. Quotes read through the Robinhood connection do not use these limits.
+
+## 2026-11-30 — James's manual trades are checked about every 5 s (James approved)
+- Applies to mank only. Before: only on the 20 s tick. After: also by a 5 s loop between ticks, same exit rules and same percentages.
+- Effect: a stop or trailing stop can trigger on a price the 20 s tick would not have seen, and the best price (peak) can be higher, which moves the trailing stop. Still a software check of an Alpaca indicative quote, not a resting order: a move between checks is missed and the fill is the bid seen at the check.
+- The loop skips while the server is busy, when the next tick is nearly due, and for 60 s after a rate-limit error from its own quote request; the 20 s tick continues. One quote request per pass for all open manual trades (up to about 9 more a minute; Alpaca documents 200 a minute on the Basic plan; total server use is not measured).

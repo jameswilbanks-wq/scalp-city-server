@@ -296,3 +296,6 @@ James, verbatim: "i would like to push this to live only on my page (not son or 
 
 ## 2026-11-28 — Time limits on the Alpaca calls (James)
 James, verbatim: "yes, add the time limits to the Alpaca calls and test". First built with 10 s for data and read-only calls and 15 s for trading and account calls. Before pushing, Claude recommended 15 s for both (10 s was not measured against real request times and could cut off a slow request that would have worked); James replied "push it", taken as approval of that recommendation. Pushed with 15 s for all calls. Also built in: after a timed-out order with a client id, one lookup by that id (found = tracked as sent; otherwise handled like a failed send; never sent again by this code path). No entry, exit, sizing or risk-limit rule changed.
+
+## 2026-11-30 — Manual trades checked every 5 s; chart preview before a trade (James)
+James, verbatim: "yes build the preview", then "yes on all three and push even with open trades". The three were: add mank and the AUTO and guest books to the CLAUDE.md open-trade check; move the breakeven label under the true breakeven point; check manual trades every 5 seconds (told it changes when stops can trigger; scope given as manual trades only unless guest books were wanted).

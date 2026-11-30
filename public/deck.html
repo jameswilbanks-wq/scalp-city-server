@@ -90,6 +90,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .meter .mk{position:absolute;top:-4px;width:4px;height:18px;border-radius:2px;background:var(--ink);transform:translateX(-50%);transition:left .5s}
 .meter .trail{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--warn);display:none}
 .mlab{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:2px}
+.mbe{position:relative;height:15px;font-size:11px;color:var(--dim)}.mbe span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
 .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:12px}
 .facts div{background:var(--panel2);border-radius:6px;padding:5px 8px;min-width:0}
 .facts small{display:block;color:var(--dim);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
@@ -185,6 +186,10 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .flinfo{font:500 12px var(--f-mono);background:var(--panel2);border-radius:6px;padding:6px 9px}.flinfo:empty{display:none}
 .flkey{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--dim)}.flkey span{display:inline-flex;align-items:center;gap:5px}.flkey i{width:10px;height:10px;border-radius:50%}
 .flfn{font-size:11px;color:var(--dim)}
+.pv{margin-bottom:14px}.pv[hidden]{display:none}.pvt{background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px;justify-content:center}.pvt b{text-decoration:underline dotted;text-underline-offset:3px}
+.pvx{font:600 14px var(--f-body);color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;min-width:44px;min-height:44px;cursor:pointer}
+.pvbuy{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pvbuy button{min-height:46px;border-radius:8px;font:700 14px var(--f-body);letter-spacing:.06em;border:1px solid;cursor:pointer}.pvbuy .c{color:var(--up);border-color:color-mix(in srgb,var(--up) 50%,transparent);background:var(--upBg)}.pvbuy .p{color:var(--down);border-color:color-mix(in srgb,var(--down) 50%,transparent);background:var(--downBg)}.pvbuy button.armed{outline:2px solid var(--accent);outline-offset:1px}.pvbuy button:disabled{opacity:.35;cursor:not-allowed}
+.pvn{font-size:12px;color:var(--dim);text-align:center}
 .lvh{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .lvt{font:500 12px var(--f-mono);color:var(--dim)}
 .lvb{font:700 10px var(--f-body);letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--dim);white-space:nowrap}
@@ -305,6 +310,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
         <label id="grTrailL">then sell if it falls <span class="inp"><input id="grTrail" type="number" min="5" max="60" step="5" value="25" aria-label="Trail percent">%</span> from its best</label>
         <span class="hint">Changes apply to every open trade right away.</span>
       </div>
+      <div class="card pv" id="pv" hidden></div>
       <div class="hd"><h2>Open trades</h2><span id="openCount"></span></div>
       <div class="cards" id="cards"></div>
       <div id="othersWrap" style="display:none;margin-top:18px"><div class="hd"><h2>Other books</h2><span>strategy trades, read and close only</span></div><div class="tape" id="others"></div></div>
@@ -315,6 +321,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
         <button type="button" id="qm" aria-label="Fewer">&minus;</button><output id="qv">1</output><button type="button" id="qp" aria-label="More">+</button>
         <span style="margin-left:auto">tap CALL or PUT twice to buy</span>
       </div>
+      <div class="pvn" id="pvHint" hidden>Tap a ticker name to see its chart before you buy.</div>
       <div class="stab">
         <div class="sr hdr"><span>Ticker</span><span title="VWAP, ORB, EMA, MACD. 3 of 4 the same way sets the trend. The arrow is the overall momentum: green up, red down, slash = neutral or mixed.">Trend</span><span title="First half hour (SPY and QQQ only)">H&frac12;</span><span title="Stretch: RSI or Bollinger says price already ran too far">&#9873;</span><span></span><span></span></div>
         <div id="tickers"></div>
@@ -473,29 +480,34 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     +'<div class="sub" data-f="sub"></div>'
     +'<div class="pl"><span class="amt" data-f="amt"></span><span class="pc" data-f="pc"></span><svg class="spark" viewBox="0 0 96 38" preserveAspectRatio="none" aria-hidden="true"><path data-f="sp" fill="none" stroke-width="2" stroke-linejoin="round"/></svg></div>'
     +'<div><div class="meter"><span class="stop" data-f="stopmk"></span><span class="zero" data-f="zero"></span><span class="fill" data-f="fill"></span><span class="trail" data-f="trail"></span><span class="mk" data-f="mk"></span></div>'
-    +'<div class="mlab"><span data-f="lblL"></span><span>'+L('breakeven','ni ganas ni pierdes')+'</span><span data-f="lblR"></span></div></div>'
+    +'<div class="mlab"><span data-f="lblL"></span><span data-f="lblR"></span></div><div class="mbe"><span data-f="lblZ">'+L('breakeven','ni ganas ni pierdes')+'</span></div></div>'
     +'<div class="facts"><div><small>'+L('Paid','Pagaste')+'</small><b data-f="paid"></b></div><div><small>'+L('Now (sell price)','Ahora (precio de venta)')+'</small><b data-f="bid"></b></div><div><small>'+L('Best so far','Mejor precio')+'</small><b data-f="peak"></b></div></div>'
-    +'<section class="flow" data-f="flow" hidden><div class="flh"><b>'+L('Order flow · stock','Flujo de órdenes · acción')+'</b><button type="button" data-f="flbtn" aria-expanded="true"></button></div><div class="flbody" data-f="flbody"><div class="flst" data-f="flst" aria-live="polite"></div><div class="flchart" data-f="flchart"></div><div class="flinfo" data-f="flinfo" aria-live="polite"></div>'
-    +'<div class="flkey" data-f="flkey"><span><i style="background:var(--up)"></i>'+L('Price ticked up (estimate)','El precio subió (estimado)')+'</span><span><i style="background:var(--down)"></i>'+L('Price ticked down (estimate)','El precio bajó (estimado)')+'</span><span><i style="background:var(--accent);border-radius:2px"></i>'+L('Shares traded at each price','Acciones operadas en cada precio')+'</span><span><i style="background:var(--warn);border-radius:2px"></i>'+L('Most-traded price','Precio más operado')+'</span></div>'
-    +'<div class="flfn">'+L('Bubbles are trades that already happened: bigger means more shares. This is not an order book, and it is not a tested signal.','Las burbujas son operaciones que ya pasaron: más grande significa más acciones. No muestra las órdenes en espera y no es una señal comprobada.')+'</div></div></section>'
+    +flowHTML(true)
     +'<div class="lv"><div class="lvh"><span class="lvt" data-f="lvt"></span><span class="lvb" data-f="lvb"></span></div><div class="lvtrack" data-f="lvtr"><div class="lvticks" data-f="lvtk"></div><i data-f="lvdot"></i></div><div class="lvl"><span data-f="lvS"></span><span data-f="lvR"></span></div><div class="lvn" data-f="lvn"></div><details class="lvx"><summary data-f="lvxs">'+L('All levels','Todos los niveles')+'</summary><div class="lvxl" data-f="lvxl"></div></details></div>'
     +'<div class="guard" data-f="guard"></div>'
     +'<div data-f="act"></div>'}
+  /* the order flow block: on every open trade card, and in the preview before a trade (no Hide button there) */
+  function flowHTML(withHide){
+    return '<section class="flow" data-f="flow" hidden><div class="flh"><b>'+L('Order flow · stock','Flujo de órdenes · acción')+'</b>'+(withHide?'<button type="button" data-f="flbtn" aria-expanded="true"></button>':'')+'</div><div class="flbody" data-f="flbody"><div class="flst" data-f="flst" aria-live="polite"></div><div class="flchart" data-f="flchart"></div><div class="flinfo" data-f="flinfo" aria-live="polite"></div>'
+    +'<div class="flkey" data-f="flkey"><span><i style="background:var(--up)"></i>'+L('Price ticked up (estimate)','El precio subió (estimado)')+'</span><span><i style="background:var(--down)"></i>'+L('Price ticked down (estimate)','El precio bajó (estimado)')+'</span><span><i style="background:var(--accent);border-radius:2px"></i>'+L('Shares traded at each price','Acciones operadas en cada precio')+'</span><span><i style="background:var(--warn);border-radius:2px"></i>'+L('Most-traded price','Precio más operado')+'</span></div>'
+    +'<div class="flfn">'+L('Bubbles are trades that already happened: bigger means more shares. This is not an order book, and it is not a tested signal.','Las burbujas son operaciones que ya pasaron: más grande significa más acciones. No muestra las órdenes en espera y no es una señal comprobada.')+'</div></div></section>'}
   /* ---- order flow chart on each open card (display only; the server feeds it from /flow). One reply per symbol is shared by every card in that symbol. ---- */
   var FL={},FLbusy={},FLoff=false,FLhide=false;try{FLhide=localStorage.getItem('flowHide')==='1'}catch(e){}
   function flowFetch(sym){
     if(FLoff||FLbusy[sym])return;FLbusy[sym]=1;
     call(EP.flow(sym)).then(function(r){FLbusy[sym]=0;
-      if(r&&r.state==='off'){FLoff=true;list().forEach(function(p){if(p.el)fld(p,'flow').hidden=true});return}
+      if(r&&r.state==='off'){FLoff=true;pvClose();list().forEach(function(p){if(p.el)fld(p,'flow').hidden=true});return}
       if(!r||!r.ok||r.state==='none'){flowFail(sym);return}
       var old=FL[sym];if((r.state==='loading'||r.state==='unavailable'||r.state==='closed')&&old&&old.d){old.note=r.state}else{FL[sym]={d:r.state==='ok'?r:null,state:r.state,at:r.to||0,stale:!!r.stale,note:''}}
       flowRedraw(sym)}).catch(function(){FLbusy[sym]=0;flowFail(sym)})}
-  function flowFail(sym){var f=FL[sym];if(f){f.note='unavailable';flowRedraw(sym)}}
-  function flowRedraw(sym){list().forEach(function(p){if(p.sym===sym&&p.el)flowPaint(p)})}
-  function flowPoll(){if(FLoff||document.hidden)return;var want={};list().forEach(function(p){if(p.el&&(!p.flHide||!FL[p.sym]))want[p.sym]=1});Object.keys(want).forEach(flowFetch)}
+  function flowFail(sym){var f=FL[sym];if(f){f.note='unavailable';if(!f.d)f.state='unavailable';flowRedraw(sym)}}
+  function flowRedraw(sym){list().forEach(function(p){if(p.sym===sym&&p.el)flowPaint(p)});if(PV&&PV.sym===sym)flowPaint(PV)}
+  function flowPoll(){if(FLoff||document.hidden)return;var want={};list().forEach(function(p){if(p.el&&(!p.flHide||!FL[p.sym]))want[p.sym]=1});if(PV)want[PV.sym]=1;Object.keys(want).forEach(flowFetch)}
   function flowBind(p){
     p.flHide=FLhide;p.flPick=null;p._flk='';
     fld(p,'flbtn').addEventListener('click',function(){p.flHide=!p.flHide;FLhide=p.flHide;try{localStorage.setItem('flowHide',FLhide?'1':'0')}catch(e){}p._flk='';flowPaint(p);if(!p.flHide)flowFetch(p.sym)});
+    flowTaps(p)}
+  function flowTaps(p){
     fld(p,'flchart').addEventListener('click',function(e){var f=FL[p.sym],d=f&&f.d;if(!d||!e.target.getAttribute)return;var b=e.target.getAttribute('data-b'),v=e.target.getAttribute('data-v');
       if(b!==null&&d.bubbles[+b]){var g=d.bubbles[+b];p.flPick={k:'b',t:d.from+g[0]*60000,p:g[1],d:g[3]}}else if(v!==null&&d.profile[+v])p.flPick={k:'v',p:d.profile[+v][0]};else return;flowPaint(p)})}
   function flowLevels(sym){var Lv=levels(sym);if(!Lv)return{};var thr=(sym==='SPY'||sym==='QQQ')?.0008:.0025,u=Lv.px,up=null,dn=null;
@@ -506,7 +518,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     return L('One exchange only (IEX) · last 30 minutes · updated '+hm(f.at)+' ET','Solo una bolsa (IEX) · últimos 30 minutos · actualizado '+hm(f.at)+' (Nueva York)')}
   function flowPaint(p){
     var sec=fld(p,'flow');if(!sec)return;var f=FL[p.sym];if(FLoff||!f){sec.hidden=true;return}sec.hidden=false;
-    var btn=fld(p,'flbtn');btn.textContent=p.flHide?L('Show','Mostrar'):L('Hide','Ocultar');btn.setAttribute('aria-expanded',p.flHide?'false':'true');fld(p,'flbody').hidden=!!p.flHide;if(p.flHide)return;
+    var btn=fld(p,'flbtn');if(btn){btn.textContent=p.flHide?L('Show','Mostrar'):L('Hide','Ocultar');btn.setAttribute('aria-expanded',p.flHide?'false':'true')}fld(p,'flbody').hidden=!!p.flHide;if(p.flHide)return;
     var st=fld(p,'flst'),box=fld(p,'flchart'),info=fld(p,'flinfo'),txt=flowStatus(f);if(st.textContent!==txt)st.textContent=txt;fld(p,'flkey').hidden=!f.d;
     if(!f.d){if(p._flk!=='none'){p._flk='none';box.innerHTML='';info.textContent=''}return}
     var d=f.d,W=Math.max(250,box.clientWidth||sec.clientWidth||300),lv=flowLevels(p.sym),key=[d.to,W,JSON.stringify(p.flPick),lv.up,lv.dn,p.t0].join('|');if(key===p._flk)return;p._flk=key;
@@ -558,7 +570,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     var pc=fld(p,'pc');pc.textContent=p.has?(c>=0?'+':'')+(c*100).toFixed(1)+'%':L('waiting for a price','esperando precio');pc.className='pc '+k;
     fld(p,'paid').textContent=m2(p.entry);fld(p,'bid').textContent=p.has?m2(p.bid):'--';fld(p,'peak').textContent=m2(p.peak);
     var pos=Math.min(1,Math.max(0,(c+lo)/span))*100,fl=fld(p,'fill');
-    fld(p,'zero').style.left=zero+'%';
+    fld(p,'zero').style.left=zero+'%';fld(p,'lblZ').style.left='clamp(5em,'+zero.toFixed(1)+'%,calc(100% - 5em))'; /* the word sits under the real breakeven point, kept inside the card at extreme settings */
     fl.style.left=Math.min(pos,zero)+'%';fl.style.width=Math.abs(pos-zero)+'%';fl.style.background=c>=0?'var(--up)':'var(--down)';
     fld(p,'mk').style.left=pos+'%';
     fld(p,'stopmk').style.opacity=p.auto||G.on?1:.25;
@@ -612,6 +624,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
   function sv(x,k){var s=x.sigs&&x.sigs[k];return s&&s.v!==undefined?s.v:null}
   function pip(v){return '<span class="pip '+(v===1?'p1':v===-1?'pm1':v===null?'pn':'')+'"></span>'}
   var WHY={buy:L('Clean buy: trend is up and price is not stretched.','Compra clara: la tendencia sube y el precio no está estirado.'),sell:L('Clean sell: trend is down and price is not stretched.','Venta clara: la tendencia baja y el precio no está estirado.'),late:L('Late: the trend agrees but price is already stretched the same way.','Tarde: la tendencia coincide, pero el precio ya se estiró en esa dirección.'),watch:L('Watch: trend is split but price is stretched.','Ojo: la tendencia está dividida, pero el precio está estirado.'),'':L('Nothing lines up right now.','Por ahora nada coincide.')};
+  function buyBtn(s,side,l,c,dis){var on=armed.key===s+side&&Date.now()<armed.until;return '<button class="'+c+(on?' armed':'')+'" data-e="'+side+'" data-s="'+esc(s)+'" type="button"'+(dis?' disabled style="opacity:.35;cursor:not-allowed"':'')+'>'+(on?L('Buy ','¿Comprar ')+qty+'?':l)+'</button>'}
   function sigRow(s,idx,dis){
     var x=(S.sg&&S.sg.rows&&S.sg.rows[s])||{sigs:{}},g=x.grp||{dir:0,n:0,ext:'none',status:'none'},stale=!!x.stale||!Object.keys(x.sigs||{}).length,st=stale?'':(g.status&&g.status!=='none'?g.status:'');
     var v={vwap:sv(x,'vwap'),orb:sv(x,'orb'),ema:sv(x,'ema'),macd:sv(x,'macd'),rsi:sv(x,'rsi'),bb:sv(x,'bb'),ihh:sv(x,'ihh')};
@@ -620,24 +633,36 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     var h=idx?(v.ihh===1?'<span class="h2 up" title="'+L('First half hour closed up','La primera media hora cerró al alza')+'">&#9650;</span>':v.ihh===-1?'<span class="h2 dn" title="'+L('First half hour closed down','La primera media hora cerró a la baja')+'">&#9660;</span>':'<span class="h2 flat">&middot;</span>'):'<span class="h2 flat">&middot;</span>';
     var fl=stale?'':g.ext==='up'?'&#9873;&#9650;':g.ext==='down'?'&#9873;&#9660;':g.ext==='both'?'&#9873;':'';
     var ft=fl?L('Stretched: ','Estirado: ')+(v.rsi===-1?L('RSI(14) overbought. ','RSI(14) sobrecomprado. '):v.rsi===1?L('RSI(14) oversold. ','RSI(14) sobrevendido. '):'')+(v.bb===-1?L('Price above the upper Bollinger band.','Precio arriba de la banda superior de Bollinger.'):v.bb===1?L('Price below the lower Bollinger band.','Precio debajo de la banda inferior de Bollinger.'):''):'';
-    var ds=dis?' disabled style="opacity:.35;cursor:not-allowed"':'';
-    function bt(side,l,c){var on=armed.key===s+side&&Date.now()<armed.until;return '<button class="'+c+(on?' armed':'')+'" data-e="'+side+'" data-s="'+esc(s)+'" type="button"'+ds+'>'+(on?L('Buy ','¿Comprar ')+qty+'?':l)+'</button>'}
-    return '<div class="sr g-'+(st||'none')+(stale?' stale':'')+'" data-row="'+esc(s)+'"><span class="sn"><b>'+esc(s)+'</b><i class="px">'+(x.px?(+x.px).toFixed(2):'--')+'</i></span>'
+    return '<div class="sr g-'+(st||'none')+(stale?' stale':'')+'" data-row="'+esc(s)+'">'+(GUEST?'<span class="sn">':'<button type="button" class="sn pvt" data-pv="'+esc(s)+'" aria-label="'+esc(L('Show the '+s+' chart','Ver la gráfica de '+s))+'">')+'<b>'+esc(s)+'</b><i class="px">'+(x.px?(+x.px).toFixed(2):'--')+'</i>'+(GUEST?'</span>':'</button>')
       +'<span class="tr4" title="'+esc(tt)+'">'+pip(v.vwap)+pip(v.orb)+pip(v.ema)+pip(v.macd)+ar+'</span><span class="meta">'+h+'<span class="fl" title="'+esc(ft)+'">'+fl+'</span>'
       +'<span class="sw '+st+'" title="'+esc(WHY[st])+'">'+(stale?L('stale','sin datos'):st?STATUS[st]:'&ndash;')+'</span></span>'
-      +'<span class="b">'+bt('call','CALL','c')+bt('put','PUT','p')+'</span></div>'}
+      +'<span class="b">'+buyBtn(s,'call','CALL','c',dis)+buyBtn(s,'put','PUT','p',dis)+'</span></div>'}
   function renderTickers(){
-    if(!S)return;var idx=S.idx||[],dis=!!S.shut||!S.market;
+    if(!S)return;var ph=$('pvHint');if(ph)ph.hidden=GUEST||FLoff;pvButtons();var idx=S.idx||[],dis=!!S.shut||!S.market;
     $('tickers').innerHTML=(S.syms||[]).map(function(s){return sigRow(s,idx.indexOf(s)>=0,dis)}).join('');
     var c={buy:0,sell:0,late:0,watch:0};(S.syms||[]).forEach(function(s){var x=S.sg&&S.sg.rows&&S.sg.rows[s],g=x&&!x.stale&&x.grp;if(g&&c[g.status]!==undefined)c[g.status]++});
     $('sgSum').innerHTML='<span class="g">'+(c.buy+c.sell)+L(' clean',' claras')+'</span> &middot; <span class="a">'+c.late+L(' late',' tarde')+'</span> &middot; <span class="w">'+c.watch+L(' watch',' ojo')+'</span>'}
-  $('tickers').addEventListener('click',function(e){
+  /* preview before a trade (James 2026-11-30): the same order flow chart for one listed ticker, display only. PV is a stand-in card with no entry time, so no "You bought" line is drawn. */
+  var PV=null;
+  function pvButtons(){if(!PV||!S)return;var dis=!!S.shut||!S.market,h=buyBtn(PV.sym,'call','CALL','c',dis)+buyBtn(PV.sym,'put','PUT','p',dis),el=fld(PV,'pvbuy');if(el._h!==h){el._h=h;el.innerHTML=h}
+    var n=S.shut?L('Trading is stopped for today.','Las operaciones están detenidas por hoy.'):!S.market?L('The market is closed.','El mercado está cerrado.'):L('Tap CALL or PUT twice to buy '+qty+' (paper)','Toca CALL o PUT dos veces para comprar '+qty+' (práctica)');var m=fld(PV,'pvn');if(m.textContent!==n)m.textContent=n}
+  function pvClose(){if(!PV)return;PV=null;var el=$('pv');el.hidden=true;el.innerHTML=''}
+  function pvOpen(sym){
+    if(GUEST||FLoff)return;
+    var el=$('pv');el.innerHTML='<div class="ch"><span class="sym">'+esc(sym)+'</span><span class="pill paper">'+L('preview','vista previa')+'</span><button type="button" class="pvx" data-f="pvx" style="margin-left:auto" aria-label="'+L('Close the preview','Cerrar la vista previa')+'">&#10005;</button></div>'+flowHTML(false)+'<div class="pvbuy" data-f="pvbuy"></div><div class="pvn" data-f="pvn"></div>';
+    el.hidden=false;PV={el:el,sym:sym,flPick:null,_flk:''};
+    var f=FL[sym];if(!f||!f.d||Date.now()-f.at>45000)FL[sym]={d:null,state:'loading',at:0,stale:false,note:''}; /* never open on an old picture */
+    flowTaps(PV);fld(PV,'pvx').addEventListener('click',pvClose);fld(PV,'pvbuy').addEventListener('click',buyTap);
+    pvButtons();flowPaint(PV);flowFetch(sym);el.scrollIntoView({block:'nearest',behavior:'smooth'})}
+  $('tickers').addEventListener('click',function(e){var b=e.target.closest('button[data-pv]');if(b)pvOpen(b.getAttribute('data-pv'))});
+  function buyTap(e){
     var b=e.target.closest('button[data-e]');if(!b||!S||S.shut||!S.market)return;
     var s=b.getAttribute('data-s'),side=b.getAttribute('data-e'),key=s+side;
     if(armed.key===key&&Date.now()<armed.until){armed={key:'',until:0};renderTickers();
       call(EP.enter(s,side,qty),'POST').then(function(r){
-        toast(r&&r.ok?L('Bought ','Compraste ')+r.qty+' '+s+' '+side.toUpperCase()+' '+r.strike+L(' at ',' a ')+m2(r.ask)+L(' (paper)',' (práctica)'):srv(r&&r.error)||L('Order refused','Orden rechazada'));poll()}).catch(function(){toast(L('Cannot reach the server; the order was not confirmed','No hay conexión con el servidor; la orden no se confirmó'));poll()});return}
-    armed={key:key,until:Date.now()+5000};renderTickers();setTimeout(renderTickers,5100)});
+        if(r&&r.ok)pvClose();toast(r&&r.ok?L('Bought ','Compraste ')+r.qty+' '+s+' '+side.toUpperCase()+' '+r.strike+L(' at ',' a ')+m2(r.ask)+L(' (paper)',' (práctica)'):srv(r&&r.error)||L('Order refused','Orden rechazada'));poll()}).catch(function(){toast(L('Cannot reach the server; the order was not confirmed','No hay conexión con el servidor; la orden no se confirmó'));poll()});return}
+    armed={key:key,until:Date.now()+5000};renderTickers();setTimeout(renderTickers,5100)}
+  $('tickers').addEventListener('click',buyTap);
   $('qm').onclick=function(){qty=Math.max(1,qty-1);$('qv').textContent=qty;renderTickers()};
   $('qp').onclick=function(){qty=Math.min((S&&S.maxQty)||3,qty+1);$('qv').textContent=qty;renderTickers()};
 
@@ -659,7 +684,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     if(nx){$('gfill').style.width=Math.max(0,Math.min(100,(t-prev)/(nx-prev)*100))+'%';$('gtxt').textContent=L(money(nx-t)+' to $'+nx,'faltan '+money(nx-t)+' para $'+nx)}
     else{$('gfill').style.width='100%';$('gtxt').textContent=L('Top goal reached','Llegaste a la meta más alta')}
     var lt=every.reduce(function(m,p){return Math.max(m,p.lt||0)},0);
-    $('openCount').textContent=every.length?every.length+L(' open',every.length===1?' abierta':' abiertas')+(every.length>ps.length?' ('+(every.length-ps.length)+' auto)':'')+(lt?L(', prices as of ',', precios de las ')+tfs.format(new Date(lt))+L(' ET (refresh about every 20 s)',' hora de Nueva York (se actualizan cada 20 s aprox.)'):L(', waiting for the first price',', esperando el primer precio')):'';
+    $('openCount').textContent=every.length?every.length+L(' open',every.length===1?' abierta':' abiertas')+(every.length>ps.length?' ('+(every.length-ps.length)+' auto)':'')+(lt?L(', prices as of ',', precios de las ')+tfs.format(new Date(lt))+L(GUEST?' ET (refresh about every 20 s)':' ET (your manual trades refresh about every 5 s'+(every.length>ps.length?', auto about every 20 s':'')+')',' hora de Nueva York (se actualizan cada 20 s aprox.)'):L(', waiting for the first price',', esperando el primer precio')):'';
     $('closedCount').textContent=rows.length?rows.length+L(' rows (a partial sell is its own row)',' filas (una venta parcial tiene su propia fila)'):'';
     if(!every.length&&!$('cards').querySelector('.empty')){$('cards').innerHTML='<div class="empty"><b>'+L('No open trades','Sin operaciones abiertas')+'</b>'+(S&&S.shut?L('Trading is stopped for today.','Las operaciones están detenidas por hoy.'):(S&&!S.market?L('The market is closed.','El mercado está cerrado.'):L('Pick a ticker on the right and tap CALL or PUT twice.','Elige una acción en la lista de señales y toca CALL o PUT dos veces.')))+'</div>'}
     $('tape').innerHTML=rows.map(function(c){return '<div class="tr"><span class="w">'+(c.exitT?hm(Date.parse(c.exitT)):'')+'</span><span>'+(c.auto?'<span class="pill paper">AUTO</span> ':'')+'<b>'+esc(c.sym)+'</b> '+esc(c.type).toUpperCase()+(c.qty>1?' x'+c.qty:'')+' <span class="r">&middot; '+esc(RS[c.reason]||c.reason)+'</span></span><span></span><span class="m '+cls(c.pnl)+'">'+money(c.pnl,true)+'</span></div>'}).join('')||'<div class="tr"><span class="r" style="grid-column:1/-1">'+L('Nothing closed yet today.','Todavía no cerraste nada hoy.')+'</span></div>';
@@ -705,7 +730,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
       if(p.has&&p.lt!==p.lastLt){p.lastLt=p.lt;p.hist.push(p.bid);if(p.hist.length>30)p.hist.shift()}
       seen[id]=1;if(isNew)addCard(p)});
     Object.keys(byId).forEach(function(id){if(!seen[id]){var p=byId[id];if(p.el&&p.el.parentNode)p.el.parentNode.removeChild(p.el);delete byId[id]}});
-    list().forEach(paint);syncGR();fillInputs();renderTickers();renderAll();
+    list().forEach(paint);if(PV)flowPaint(PV);syncGR();fillInputs();renderTickers();renderAll();
     var b=$('banner');b.className='banner'+(S.shut?' show':'');b.textContent=S.shut?(GUEST?L('Your trading is stopped for today ('+S.shut+').','Tus operaciones están detenidas por hoy'+(S.shut==='stopped by you'?' (las detuviste tú).':'.')):'Trading is stopped for today ('+S.shut+'). Open manual trades are still watched by their stops.'):'';
     $('mkt').textContent=S.market?L('Market open','Mercado abierto'):L('Market closed','Mercado cerrado');
     var lp=$('livePill'),fresh=S.tickAt&&Date.now()-S.tickAt<180000;lp.textContent=S.market?(fresh?L('Server scanning','Servidor activo'):L('Server quiet','Servidor sin respuesta')):L('Market closed','Mercado cerrado');lp.style.opacity=S.market&&fresh?1:.6;
@@ -770,6 +795,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
   try{if(localStorage.getItem('sgFold')==='1'){$('sbox').classList.add('fold')}}catch(e){}
   $('sgFold').addEventListener('click',function(){var on=$('sbox').classList.toggle('fold');$('sgFold').innerHTML=on?'&#9656;':'&#9662;';try{localStorage.setItem('sgFold',on?'1':'0')}catch(e){}});
   document.addEventListener('visibilitychange',function(){if(!document.hidden)poll()});
+  if(!GUEST){var n2=document.querySelector('.note2');n2.textContent=n2.textContent.replace('Prices refresh about every 20 seconds.','Your manual trades are rechecked about every 5 seconds, longer while the server is busy; other trades about every 20.')}
   clock();setInterval(clock,1000);poll();setInterval(poll,5000);loadHist();setInterval(loadHist,60000);setInterval(flowPoll,20000);document.addEventListener('visibilitychange',function(){if(!document.hidden)flowPoll()});
 })();
 </script>

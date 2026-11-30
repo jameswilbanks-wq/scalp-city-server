@@ -53,17 +53,25 @@ t('a failed first load says unavailable, an empty window says empty', async () =
 function fn(name) { const i = SRC.indexOf('async function ' + name + '('); assert.ok(i >= 0, 'missing ' + name); let d = 0; for (let k = SRC.indexOf('{', SRC.indexOf(')', i)); k < SRC.length; k++) { if (SRC[k] === '{') d++; else if (SRC[k] === '}') { d--; if (d === 0) return SRC.slice(i, k + 1); } } throw new Error('unbalanced'); }
 function route(guests, open, o) {
   o = o || {}; const asked = [];
-  const f = new Function('FLOW_GUESTS', 'P', 'USE_ALPACA', 'marketOpen', 'FLOW', fn('flowOut') + '\nreturn flowOut;')(guests, { rec: { mank: { open: open.mank || [] }, sonk: { open: open.sonk || [] }, gfk: { open: open.gfk || [] } } }, true, () => o.market !== false, { view: async s => { asked.push(s); return { state: 'ok', n: 1, err: 'x' }; } });
+  const f = new Function('MAN', 'FLOW_GUESTS', 'P', 'USE_ALPACA', 'marketOpen', 'FLOW', fn('flowOut') + '\nreturn flowOut;')({ syms: ['SPY', 'QQQ', 'TSLA'] }, guests,{ rec: { mank: { open: open.mank || [] }, sonk: { open: open.sonk || [] }, gfk: { open: open.gfk || [] } } }, true, () => o.market !== false, { view: async s => { asked.push(s); return { state: 'ok', n: 1, err: 'x' }; } });
   return { call: (cfg, sym) => f(cfg, new URL('http://x/api/flow?sym=' + sym)), asked };
 }
 const MAN = { key: 'mank', guest: false }, SON = { key: 'sonk', guest: true }, GF = { key: 'gfk', guest: true };
 t('the route: only a symbol that book has open; nothing fetched when the market is closed; guests get nothing unless FLOW_GUESTS is on', async () => {
   const open = { mank: [{ sym: 'SPY' }], sonk: [{ sym: 'QQQ' }], gfk: [] };
   const off = route(false, open); assert.strictEqual((await off.call(MAN, 'spy')).state, 'ok'); assert.deepStrictEqual(await off.call(SON, 'QQQ'), { ok: true, state: 'off' }); assert.deepStrictEqual(await off.call(GF, 'SPY'), { ok: true, state: 'off' }); assert.deepStrictEqual(off.asked, ['SPY']);
-  assert.strictEqual((await off.call(MAN, 'QQQ')).ok, false, 'a guest position does not open anything on James route');
-  const on = route(true, open); assert.strictEqual((await on.call(SON, 'QQQ')).state, 'ok'); assert.strictEqual((await on.call(SON, 'SPY')).ok, false, 'the son cannot ask for James symbols'); assert.strictEqual((await on.call(GF, 'QQQ')).ok, false); assert.deepStrictEqual(on.asked, ['QQQ']);
+  assert.strictEqual((await off.call(MAN, 'ZZZZ')).ok, false, 'a symbol that is neither listed nor open is refused on James route');
+  const pre = route(false, { mank: [] }); assert.strictEqual((await pre.call(MAN, 'tsla')).state, 'ok', 'preview before a trade: a listed symbol'); assert.strictEqual((await pre.call(MAN, 'ZZZZ')).ok, false); assert.deepStrictEqual(pre.asked, ['TSLA']);
+  const on = route(true, open); assert.strictEqual((await on.call(SON, 'QQQ')).state, 'ok'); assert.strictEqual((await on.call(SON, 'SPY')).ok, false, 'the son cannot ask for James symbols'); assert.strictEqual((await on.call(SON, 'TSLA')).ok, false, 'no preview for a guest, even for a listed symbol'); assert.strictEqual((await on.call(GF, 'QQQ')).ok, false); assert.deepStrictEqual(on.asked, ['QQQ']);
   const shut = route(true, open, { market: false }); assert.strictEqual((await shut.call(MAN, 'SPY')).state, 'closed'); assert.deepStrictEqual(shut.asked, []);
   assert.strictEqual((await off.call(MAN, 'SPY')).err, undefined, 'no error text from the data service reaches the page');
+});
+t('the preview: James only, one buy path shared with the signal list, and the preview symbol is polled and redrawn', () => {
+  assert.strictEqual(HTML.split('EP.enter(').length - 1, 1, 'one place places an order');
+  assert.strictEqual(HTML.split('buyTap').length - 1, 3, 'one function, used by the list and by the preview');
+  assert.ok(HTML.includes('GUEST?\'<span class="sn">\''), 'guests get a plain name, not a button');
+  assert.ok(/<\/span>\r?\n\s*<\/div>\r?\n\s*<div class="pvn" id="pvHint" hidden>/.test(HTML), 'the hint sits outside the note the Spanish page rewrites (inside it, the gf page lost the element and stopped drawing)'); assert.ok(HTML.includes('if(ph)ph.hidden='));
+  assert.ok(HTML.includes('if(PV)want[PV.sym]=1')); assert.ok(HTML.includes('if(PV&&PV.sym===sym)flowPaint(PV)'));
 });
 t('guests are off by default, and nothing in the trading loop touches order flow', () => {
   assert.ok(SRC.includes("const FLOW_GUESTS = process.env.FLOW_GUESTS === '1'"));

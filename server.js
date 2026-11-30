@@ -459,6 +459,7 @@ function heartbeat() {
     slog('heartbeat', { running: !!(P.ctl && P.ctl.running), market: marketOpen(Date.now()), connected: !!S.connected, busy: !!P.busy, stage: P.stage || '',
       busyS: P.busySince ? Math.round((Date.now() - P.busySince) / 1000) : 0, lastTickAgoS: P.lastTick ? Math.round((Date.now() - P.lastTick) / 1000) : null,
       msg: P.msg, tickErr: P.tickErr, saveErr: P.saveErr,
+      manFast: typeof MF === 'undefined' ? null : { n: MF.n, last: MF.last, paused: Date.now() < MF.pausedUntil },
       bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '' },
       books: (typeof bookDiag === 'function') ? bookDiag() : null,
       scanBars, day: rec.day || null, trades: (rec.trades || []).length, shut: rec.shut || '',
@@ -1495,8 +1496,9 @@ async function manualEnterB(cfg, sym, side, qty) {
   } finally { P[cfg.busy] = false; }
 }
 /* PARTIAL CLOSE (James 2026-11-27: "close 1 contract when you have more than 1"): p.sellQty = n sells n contracts at the bid and journals one trade row (reason 'manual partial'); the rest stays open with peak and the trailing-stop arm intact. */
-async function manageManB(cfg) {
+async function manageManB(cfg, lazy) { // lazy (the 5 s manual loop only): save at once only when a trade row was added, otherwise at most every 10 s
   const mk = P.rec && P.rec[cfg.key]; if (!mk || !mk.open.length) return;
+  const n0 = mk.trades.length;
   try {
     const qd = await rh('get_option_quotes', { instrument_ids: mk.open.map(x => x.inst) }), by = {};
     (qd.results || []).forEach(z => { if (z.quote) by[z.quote.instrument_id] = z.quote; });
@@ -1511,10 +1513,19 @@ async function manageManB(cfg) {
       const reason = p.manual ? 'manual' : due ? 'time' : !g.on ? null : p.trailAt ? (bid <= p.peak * (1 - g.trail / 100) ? 'trail stop' : null) : g.mode === 'close' && bid >= p.entryAsk * (1 + g.gain / 100) ? 'guard target' : bid <= p.entryAsk * (1 - g.loss / 100) ? 'guard stop' : null;
       if (reason) { row(p, bid, p.qty, reason); mk.open = mk.open.filter(x => x !== p); }
     }
-    saveRec();
-  } catch (err) { /* never disturb another book */ }
+    if (lazy && mk.trades.length === n0) saveRecSoon(); else saveRec();
+  } catch (err) { if (/\b429\b/.test(String(err && err.message))) MF.pausedUntil = Date.now() + 60000; /* never disturb another book; after a rate limit the 5 s loop rests, the 20 s tick carries on */ }
 }
 async function manageMan() { return manageManB(MANCFG); }
+/* FAST CHECK OF JAMES'S MANUAL TRADES (James's yes 2026-11-30: "check manual trades every 5 seconds"). Re-prices mank and runs its guardrails between ticks, so its stops can trigger on prices the 20 s tick never saw. Guest, auto and strategy books stay on the tick. Same P.busy lock as the tick and a manual close, so one position cannot be closed twice. It stands down when the next tick is nearly due (a tick that finds P.busy is skipped for every book). MAN_FAST_MS=0 turns it off. */
+const MAN_FAST_MS = process.env.MAN_FAST_MS === undefined ? 5000 : +process.env.MAN_FAST_MS || 0, MF = { n: 0, last: null, pausedUntil: 0 };
+async function fastMan() {
+  const mk = P.rec && P.rec.mank, now = Date.now();
+  if (P.busy || !P.ctl.running || !S.connected || !mk || !mk.open.length || !marketOpen(now) || P.rec.day !== nowET().day) return;
+  if (!P.lastTick || now - P.lastTick > TICK_MS - 1500 || now < MF.pausedUntil) return;
+  P.busy = true; P.busySince = now; P.stage = 'fastMan';
+  try { await manageManB(MANCFG, true); MF.n++; MF.last = new Date().toISOString(); } catch (e) { /* the 20 s tick will retry */ } finally { P.busy = false; P.busySince = 0; P.stage = ''; }
+}
 async function manageSon() { return manageManB(SONCFG); }
 async function manageGf() { return manageManB(GFCFG); }
 const MANUAL_BOOKS = { auto: ['autok', () => AUTO.manage()], man: ['mank', manageMan], son: ['sonk', manageSon], gf: ['gfk', manageGf], orb: ['orbk', manageOrb], orbn: ['orbnk', manageOrbN], x9: ['x9k', x9Manage], fp: ['fpk', fpManage], csk: ['csk', cskManage], cdr: ['cdrk', cdrManage] };
@@ -2119,10 +2130,11 @@ function deckOthers(r) { // every open position of the OTHER books, so the deck 
 }
 /* ORDER FLOW chart on the open trade cards (James approved the mockup 2026-11-28). Display only, never part of tick(). Guest pages stay OFF unless FLOW_GUESTS=1: Alpaca's terms limit its data to personal use and ask for 30 days' written notice before it is made available to others through your own app. */
 const FLOW_GUESTS = process.env.FLOW_GUESTS === '1', FLOW = OrderFlow.create((path, qs) => ap(path, qs));
-async function flowOut(cfg, u) { // only a symbol that THIS book has open right now can be asked for, so no key can make the server fetch anything else
+async function flowOut(cfg, u) { // a symbol that THIS book has open, or (James only, for the preview before a trade, 2026-11-30) one on the fixed MAN.syms list; no key can make the server fetch anything else
   if (cfg.guest && !FLOW_GUESTS) return { ok: true, state: 'off' };
   const sym = (u.searchParams.get('sym') || '').toUpperCase(), open = ((P.rec && P.rec[cfg.key] && P.rec[cfg.key].open) || []).concat((!cfg.guest && P.rec && P.rec.autok && P.rec.autok.open) || []); // James's page also has the auto book's cards
-  if (!open.some(o => o.sym === sym)) return { ok: false, state: 'none', error: 'no open trade in that symbol' };
+  const listed = !cfg.guest && MAN.syms.includes(sym); // guests never get the preview (Alpaca data terms)
+  if (!listed && !open.some(o => o.sym === sym)) return { ok: false, state: 'none', error: 'no open trade in that symbol' };
   if (!USE_ALPACA) return { ok: true, state: 'unavailable' };
   if (!marketOpen(Date.now())) return { ok: true, state: 'closed' };
   const v = await FLOW.view(sym); delete v.err; return Object.assign({ ok: true, sym }, v);
@@ -2206,6 +2218,7 @@ function load(){api('/api/status').then(function(x){s=x;draw()}).catch(function(
   setInterval(heartbeat, 60000); setTimeout(heartbeat, 5000); setInterval(() => { quoteSample(); }, 60000);
   slog('boot', { alpacaData: USE_ALPACA, db: !!pool, tickMs: TICK_MS, running: !!P.ctl.running, node: process.version });
   setInterval(() => { fastPos(); }, FAST_MS);
+  if (MAN_FAST_MS > 0) setInterval(() => { fastMan(); }, Math.max(2000, MAN_FAST_MS));
   setInterval(() => { if (!S.connected && !S.connecting && !S.needsLogin) connect(); }, 60000);
   server.listen(PORT, () => console.log('listening on ' + PORT + ' paper mode, running=' + P.ctl.running));
 setTimeout(async () => { try { if (await kget('bt5')) return; await kset('bt5', await backtest5(+process.env.BT2_DAYS || 365)); } catch (e) { try { await kset('bt5', { error: String(e && e.message || e) }); } catch (e2) {} } }, 100000); // ORB re-check once, saved to kv 'bt5'

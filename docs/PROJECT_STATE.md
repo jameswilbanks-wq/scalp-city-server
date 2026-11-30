@@ -219,3 +219,14 @@ bt39 Stage 1 FAILED (EXPERIMENT_LOG). Stage 2 (real option prices) not run; it n
 - public/deck.html: removed the first footnote sentence under the order-flow chart (English and Spanish). Text only; no trading rule changed.
 - Six deck page tests exited 0 (auto_live, deck_calendar, deck_levels, deck_page, gf_page, order_flow); node --check server.js ok.
 - Pre-push open-trade check: every book in rec:2026-11-30 was empty. Manual trades are stored under mank, which the CLAUDE.md checklist does not list; check it too.
+
+## 2026-11-30 — Chart preview before a trade (James: "yes build the preview"). pushed during market hours (James: "push even with open trades")
+- Tapping a ticker name on James's page opens the order flow chart above Open trades, with CALL and PUT under it (same two-tap buy function as the signal list). Closes on X or after a successful buy. Display only; no trading rule changed.
+- server.js flowOut: James may now ask for any MAN.syms ticker; guests are unchanged (their own open symbols only, and off unless FLOW_GUESTS=1). The 30-a-minute chart request budget is unchanged.
+- Checked in a browser against a local mock with made-up prices (desktop and 390 px phone). Not yet checked with live data.
+
+## 2026-11-30 — Manual trades checked every 5 s; breakeven label; open-trade checklist (James: "yes on all three and push even with open trades")
+- fastMan() in server.js re-prices James's manual book (mank) and runs its guardrails every 5 s between ticks. Guest, AUTO and strategy books stay on the 20 s tick. Off with MAN_FAST_MS=0. Heartbeat field manFast {n,last,paused}.
+- Trade page: "breakeven" now sits under the real breakeven point (clamped inside the card at extreme settings; checked at 1200 and 390 px, English and Spanish, settings 30/100, 5/1000, 90/10, no overlap).
+- CLAUDE.md open-position check now lists mank, autok, sonk, gfk.
+- Compare with care: manual-trade results from this change onward are checked about four times as often (peaks, trailing stop and stop fills can differ) than before it.
