@@ -241,3 +241,9 @@ bt39 Stage 1 FAILED (EXPERIMENT_LOG). Stage 2 (real option prices) not run; it n
 - Removed in `auto_live.js`: 4 entries a day, stop after 2 losing trades, 2 open at once. Kept: 1 open per ticker, 15-minute wait, 1 contract up to $400, SPY/QQQ combined cap. Entry and exit rules unchanged. The switch still starts OFF each day.
 - Why: on 2026-11-30 AUTO's two losses had closed by 9:38 ET, so the 2-loss stop blocked new auto entries for the rest of the session (3 trades, simulated -$40 at the 13:15 ET read).
 - Watch on the first session after the push: `auto_error`, Alpaca 429 or timeouts, skipped ticks, duplicate rows, and the skip notes. AUTO sends no broker order, so this does not test broker orders.
+
+## 2026-11-30 — One open trade per option on the manual books (James: "combine those two into one open trade, not two"; "all recommended")
+- Shared by James, son and gf. Same contract (stock, call/put, strike, expiry) = one trade at the contract-weighted average price; each buy kept in `lots` (open position and closed row). "Add contracts" on the card buys exactly the held contract (pick a number, then confirm). A normal CALL/PUT buy combines only if it picks that same contract. AUTO and strategy books unchanged.
+- Limits: 3 per buy, 9 per combined trade, 3 open trades. Add uses the first-buy checks (fresh quote, per-contract premium cap, spread, per-order $ limit, SPY/QQQ cap, stop-for-day, hours).
+- Tested offline (`test/combine.test.js`, 45 files pass) and in a local mock page (390 px, English and Spanish). NOT yet tested against live quotes. Watch the first live add.
+- The guest guide pages were not changed.

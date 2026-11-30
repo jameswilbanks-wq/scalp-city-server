@@ -67,7 +67,7 @@ t('the route: only a symbol that book has open; nothing fetched when the market 
   assert.strictEqual((await off.call(MAN, 'SPY')).err, undefined, 'no error text from the data service reaches the page');
 });
 t('the preview: James only, one buy path shared with the signal list, and the preview symbol is polled and redrawn', () => {
-  assert.strictEqual(HTML.split('EP.enter(').length - 1, 1, 'one place places an order');
+  assert.strictEqual(HTML.split('EP.enter(').length - 1, 2, 'two places place an order: the tap-twice buy, and the confirmed Add contracts button (2026-11-30)');
   assert.strictEqual(HTML.split('buyTap').length - 1, 3, 'one function, used by the list and by the preview');
   assert.ok(HTML.includes('GUEST?\'<span class="sn">\''), 'guests get a plain name, not a button');
   assert.ok(/<\/span>\r?\n\s*<\/div>\r?\n\s*<div class="pvn" id="pvHint" hidden>/.test(HTML), 'the hint sits outside the note the Spanish page rewrites (inside it, the gf page lost the element and stopped drawing)'); assert.ok(HTML.includes('if(ph)ph.hidden='));

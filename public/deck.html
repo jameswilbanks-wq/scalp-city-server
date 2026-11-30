@@ -125,10 +125,13 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .guard.off{color:var(--down);font-weight:600}
 .pick{display:flex;flex-direction:column;gap:6px}
 .pick .lab{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-.pick .row{display:flex;gap:6px}
-.pick button{flex:1;padding:10px 4px;border-radius:8px;border:1px solid color-mix(in srgb,var(--down) 55%,transparent);background:transparent;color:var(--down);font:700 13px var(--f-body);letter-spacing:.06em}
+.pick .row{display:flex;gap:6px;flex-wrap:wrap}
+.pick button{flex:1;min-width:44px;padding:10px 4px;border-radius:8px;border:1px solid color-mix(in srgb,var(--down) 55%,transparent);background:transparent;color:var(--down);font:700 13px var(--f-body);letter-spacing:.06em}
 .pick button:hover{background:var(--downBg)}
 .pick button.all{flex:2;background:var(--down);color:#fff;border-color:var(--down)}
+.addb{display:block;width:100%;margin-bottom:8px;padding:11px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--ink);font:700 13px var(--f-body);letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.pick.addp button{border-color:var(--accent);color:var(--ink)}.pick.addp button:hover{background:var(--panel2)}
+.confirm .go.buy{background:var(--panel2);color:var(--ink);border:2px solid var(--accent)}
 /* rail */
 .rail{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;position:sticky;top:12px}
 .qty{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12px;color:var(--dim)}
@@ -225,7 +228,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .inp{padding:6px 10px}.inp input{width:56px;font-size:16px}
   .seg{width:100%}.seg button{flex:1;min-height:44px}
   .gr .hint{margin-left:0;width:100%}
-  .close,.confirm .go,.confirm .no,.pick button{min-height:48px}
+  .close,.addb,.confirm .go,.confirm .no,.pick button{min-height:48px}
   .cards{grid-template-columns:minmax(0,1fr)}
   .tile .v{font-size:26px}
   .sr{grid-template-columns:56px 1fr auto;min-width:0;padding:8px 4px}
@@ -373,6 +376,10 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     [/^quantity must be 1 to (\d+)$/,'la cantidad debe ser de 1 a $1'],
     [/^market is closed$/,'el mercado está cerrado'],
     [/^on-demand entries run 9:30 to 16:00 ET$/,'solo se puede comprar de 9:30 a 16:00, hora de Nueva York'],
+    [/^that would make (\d+) contracts in one trade; the limit is (\d+)$/,'quedarían $1 contratos en una sola operación; el límite es $2'],
+    [/^that trade is being sold right now; try again in a moment$/,'esa operación se está vendiendo; intenta otra vez en un momento'],
+    [/^this contract now costs \$(\d+), over the \$(\d+) per-contract limit$/,'este contrato ahora cuesta $$$1, más que el límite de $$$2 por contrato'],
+    [/^the gap between the buy and sell price is too wide right now$/,'ahora mismo la diferencia entre el precio de compra y el de venta es muy grande'],
     [/^(\d+) on-demand positions are already open; close one first$/,'ya hay $1 operaciones abiertas; primero cierra una'],
     [/^another on-demand order is being placed, try again in a moment$/,'se está colocando otra orden; intenta de nuevo en un momento'],
     [/^could not load a (\S+) price .*$/,'no se pudo cargar el precio de $1'],
@@ -481,7 +488,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     +'<div class="pl"><span class="amt" data-f="amt"></span><span class="pc" data-f="pc"></span><svg class="spark" viewBox="0 0 96 38" preserveAspectRatio="none" aria-hidden="true"><path data-f="sp" fill="none" stroke-width="2" stroke-linejoin="round"/></svg></div>'
     +'<div><div class="meter"><span class="stop" data-f="stopmk"></span><span class="zero" data-f="zero"></span><span class="fill" data-f="fill"></span><span class="trail" data-f="trail"></span><span class="mk" data-f="mk"></span></div>'
     +'<div class="mlab"><span data-f="lblL"></span><span data-f="lblR"></span></div><div class="mbe"><span data-f="lblZ">'+L('breakeven','ni ganas ni pierdes')+'</span></div></div>'
-    +'<div class="facts"><div><small>'+L('Paid','Pagaste')+'</small><b data-f="paid"></b></div><div><small>'+L('Now (sell price)','Ahora (precio de venta)')+'</small><b data-f="bid"></b></div><div><small>'+L('Best so far','Mejor precio')+'</small><b data-f="peak"></b></div></div>'
+    +'<div class="facts"><div><small data-f="paidk">'+L('Paid','Pagaste')+'</small><b data-f="paid"></b></div><div><small>'+L('Now (sell price)','Ahora (precio de venta)')+'</small><b data-f="bid"></b></div><div><small>'+L('Best so far','Mejor precio')+'</small><b data-f="peak"></b></div></div>'
     +'<div data-f="act"></div>' /* sell / close buttons sit above the order flow (James 2026-11-30) */
     +flowHTML(true)
     +'<div class="lv"><div class="lvh"><span class="lvt" data-f="lvt"></span><span class="lvb" data-f="lvb"></span></div><div class="lvtrack" data-f="lvtr"><div class="lvticks" data-f="lvtk"></div><i data-f="lvdot"></i></div><div class="lvl"><span data-f="lvS"></span><span data-f="lvR"></span></div><div class="lvn" data-f="lvn"></div><details class="lvx"><summary data-f="lvxs">'+L('All levels','Todos los niveles')+'</summary><div class="lvxl" data-f="lvxl"></div></details></div>'
@@ -549,12 +556,23 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     if(sel)msg=num(sel[2])+L(' shares near ',' acciones cerca de ')+sel[1].toFixed(2)+' · '+hm(d.from+sel[0]*60000)+(sel[3]>0?L(' · price ticked up',' · el precio subió'):sel[3]<0?L(' · price ticked down',' · el precio bajó'):'');
     if(selV)msg=num(selV[1])+L(' shares at about ',' acciones alrededor de ')+selV[0].toFixed(2)+(selV[0]===d.poc?L(' · most-traded price',' · precio más operado'):'');
     info.textContent=msg}
+  /* ADD CONTRACTS (James 2026-11-30): buys more of the SAME option into this trade. Pick how many, then a second tap confirms. Not on auto cards. */
+  function addMax(p){return p.auto||!S||S.shut||!S.market?0:Math.max(0,Math.min(S.maxQty||3,(S.maxCombined||9)-p.qty))}
+  function addHTML(p){
+    var id=esc(p.id),m=addMax(p);if(!m)return'';
+    if(!p.addPick)return '<button class="addb" data-a="add" data-id="'+id+'" type="button">'+L('Add contracts','Agregar contratos')+'</button>';
+    var h='<div class="pick addp" style="margin-bottom:8px"><span class="lab">'+L('Add how many more?','¿Cuántos más quieres comprar?')+'</span><div class="row">';
+    for(var i=1;i<=m;i++)h+='<button data-a="addn" data-n="'+i+'" data-id="'+id+'" type="button">+'+i+'</button>';
+    return h+'<button data-a="no" data-id="'+id+'" type="button">'+L('Cancel','Cancelar')+'</button></div></div>'}
   function actHTML(p){
     var id=esc(p.id);
+    if(p.buying)return '<div class="confirm"><button class="no" type="button" disabled>'+L('Buying...','Comprando...')+'</button></div>';
+    if(p.addAsk&&addMax(p)>=p.addAsk)return '<div class="confirm"><button class="go buy" data-a="addyes" data-id="'+id+'" type="button">'+L('Yes, buy '+p.addAsk+' more now','Sí, comprar '+p.addAsk+' más ahora')+'</button><button class="no" data-a="no" data-id="'+id+'" type="button">'+L('Cancel','Cancelar')+'</button></div>';
     if(p.busy)return '<div class="confirm"><button class="no" type="button" disabled>'+L('Selling...','Vendiendo...')+'</button></div>';
     if(p.confirm){var part=p.pick<p.qty;return '<div class="confirm"><button class="go" data-a="yes" data-id="'+id+'" type="button">'+L('Yes, sell ','Sí, vender ')+p.pick+(part?L(' of ',' de ')+p.qty:'')+L(' now',' ahora')+'</button><button class="no" data-a="no" data-id="'+id+'" type="button">'+L('Cancel','Cancelar')+'</button></div>'}
-    if(p.qty===1)return '<button class="close" data-a="pick" data-n="1" data-id="'+id+'" type="button">'+L('Close position','Cerrar operación')+'</button>';
-    var h='<div class="pick"><span class="lab">'+L('Sell how many of '+p.qty+'?','¿Cuántos de '+p.qty+' quieres vender?')+'</span><div class="row">';
+    if(p.addPick&&addMax(p))return addHTML(p);
+    if(p.qty===1)return addHTML(p)+'<button class="close" data-a="pick" data-n="1" data-id="'+id+'" type="button">'+L('Close position','Cerrar operación')+'</button>';
+    var h=addHTML(p)+'<div class="pick"><span class="lab">'+L('Sell how many of '+p.qty+'?','¿Cuántos de '+p.qty+' quieres vender?')+'</span><div class="row">';
     for(var i=1;i<p.qty;i++)h+='<button data-a="pick" data-n="'+i+'" data-id="'+id+'" type="button">'+i+'</button>';
     return h+'<button class="all" data-a="pick" data-n="'+p.qty+'" data-id="'+id+'" type="button">'+L('All ','Los ')+p.qty+'</button></div></div>'}
   function addCard(p){
@@ -568,7 +586,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     fld(p,'sub').innerHTML=L(esc(p.strike)+' strike','strike '+esc(p.strike))+' &middot; '+L('expires ','vence ')+esc(p.exp===(S&&S.day)?L('today','hoy'):p.exp)+' &middot; '+p.qty+L(' contract',' contrato')+(p.qty>1?'s':'');
     var a=fld(p,'amt');a.textContent=p.has?money(v,true):'--';a.className='amt num '+k;
     var pc=fld(p,'pc');pc.textContent=p.has?(c>=0?'+':'')+(c*100).toFixed(1)+'%':L('waiting for a price','esperando precio');pc.className='pc '+k;
-    fld(p,'paid').textContent=m2(p.entry);fld(p,'bid').textContent=p.has?m2(p.bid):'--';fld(p,'peak').textContent=m2(p.peak);
+    fld(p,'paid').textContent=m2(p.entry);fld(p,'paidk').textContent=p.buys>1?L('Paid (average of '+p.buys+' buys)','Pagaste (promedio de '+p.buys+' compras)'):L('Paid','Pagaste');fld(p,'bid').textContent=p.has?m2(p.bid):'--';fld(p,'peak').textContent=m2(p.peak);
     var pos=Math.min(1,Math.max(0,(c+lo)/span))*100,fl=fld(p,'fill');
     fld(p,'zero').style.left=zero+'%';fld(p,'lblZ').style.left='clamp(5em,'+zero.toFixed(1)+'%,calc(100% - 5em))'; /* the word sits under the real breakeven point, kept inside the card at extreme settings */
     fl.style.left=Math.min(pos,zero)+'%';fl.style.width=Math.abs(pos-zero)+'%';fl.style.background=c>=0?'var(--up)':'var(--down)';
@@ -586,7 +604,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     var h=p.hist.length>1?p.hist:[p.entry,p.entry],mn=Math.min.apply(null,h.concat([p.entry])),mx=Math.max.apply(null,h.concat([p.entry])),r=(mx-mn)||1,d='';
     h.forEach(function(x,i){d+=(i?'L':'M')+(i/(h.length-1)*96).toFixed(1)+' '+(36-(x-mn)/r*34).toFixed(1)});
     var sp=fld(p,'sp');sp.setAttribute('d',d);sp.setAttribute('stroke',k==='dn'?'var(--down)':'var(--up)');
-    var ak=[p.qty,p.confirm,p.pick,p.busy].join('|');if(ak!==p.actKey){p.actKey=ak;fld(p,'act').innerHTML=actHTML(p)}}
+    var ak=[p.qty,p.confirm,p.pick,p.busy,p.addPick,p.addAsk,p.buying,addMax(p)].join('|');if(ak!==p.actKey){p.actKey=ak;fld(p,'act').innerHTML=actHTML(p)}}
 
   function doClose(p,n){
     if(p.busy)return;p.busy=true;p.confirm=false;paint(p);
@@ -597,12 +615,19 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
       else if(r.closed)toast(L('Closed ','Cerraste ')+p.sym+' '+p.type.toUpperCase()+': '+money(r.pnl,true));
       else toast(srv(r.note)||L('Sell queued; it fills on the next price','Venta en espera; se hace con el próximo precio'));
       poll()}).catch(function(){p.busy=false;toast(L('Cannot reach the server; the sell was not confirmed','No hay conexión con el servidor; la venta no se confirmó'));poll()})}
+  function addOff(p){p.addPick=false;p.addAsk=0}
+  function doAdd(p){
+    var n=p.addAsk;if(p.buying||!n)return;p.buying=true;addOff(p);paint(p);
+    call(EP.enter(p.sym,p.type,n)+'&'+Q({add:p.t0}),'POST').then(function(r){
+      p.buying=false;toast(r&&r.ok?boughtMsg(r,p.sym,p.type):srv(r&&r.error)||L('Order refused','Orden rechazada'));poll()}).catch(function(){p.buying=false;toast(L('Cannot reach the server; the order was not confirmed','No hay conexión con el servidor; la orden no se confirmó'));poll()})}
   $('cards').addEventListener('click',function(e){
     var b=e.target.closest('button[data-a]');if(!b)return;
     var p=byId[b.getAttribute('data-id')];if(!p)return;
     var a=b.getAttribute('data-a');
-    if(a==='pick'){p.pick=+b.getAttribute('data-n');p.confirm=true;paint(p);clearTimeout(p.ch);p.ch=setTimeout(function(){p.confirm=false;if(p.el)paint(p)},5000)}
-    if(a==='no'){p.confirm=false;paint(p)}
+    if(a==='add'||a==='addn'){addOff(p);p.confirm=false;if(a==='add')p.addPick=true;else p.addAsk=+b.getAttribute('data-n');paint(p);clearTimeout(p.ch);p.ch=setTimeout(function(){addOff(p);if(p.el)paint(p)},a==='add'?8000:5000)}
+    if(a==='addyes'){clearTimeout(p.ch);doAdd(p)}
+    if(a==='pick'){addOff(p);p.pick=+b.getAttribute('data-n');p.confirm=true;paint(p);clearTimeout(p.ch);p.ch=setTimeout(function(){p.confirm=false;if(p.el)paint(p)},5000)}
+    if(a==='no'){p.confirm=false;addOff(p);paint(p)}
     if(a==='yes'){doClose(p,p.pick)}});
   var caT;$('closeAll').addEventListener('click',function(){
     var b=$('closeAll'),ps=list().filter(function(p){return !p.auto});if(!ps.length){toast(L('No open trades to close','No hay operaciones abiertas para cerrar'));return}
@@ -655,12 +680,13 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     flowTaps(PV);fld(PV,'pvx').addEventListener('click',pvClose);fld(PV,'pvbuy').addEventListener('click',buyTap);
     pvButtons();flowPaint(PV);flowFetch(sym);el.scrollIntoView({block:'nearest',behavior:'smooth'})}
   $('tickers').addEventListener('click',function(e){var b=e.target.closest('button[data-pv]');if(b)pvOpen(b.getAttribute('data-pv'))});
+  function boughtMsg(r,s,side){return L('Bought ','Compraste ')+r.qty+' '+s+' '+side.toUpperCase()+' '+r.strike+L(' at ',' a ')+m2(r.ask)+L(' (paper)',' (práctica)')+(r.combined?L('. Added to your open trade: now '+r.total+' contracts, average ','. Se sumó a tu operación abierta: ahora '+r.total+' contratos, promedio ')+m2(r.avg):'')}
   function buyTap(e){
     var b=e.target.closest('button[data-e]');if(!b||!S||S.shut||!S.market)return;
     var s=b.getAttribute('data-s'),side=b.getAttribute('data-e'),key=s+side;
     if(armed.key===key&&Date.now()<armed.until){armed={key:'',until:0};renderTickers();
       call(EP.enter(s,side,qty),'POST').then(function(r){
-        if(r&&r.ok)pvClose();toast(r&&r.ok?L('Bought ','Compraste ')+r.qty+' '+s+' '+side.toUpperCase()+' '+r.strike+L(' at ',' a ')+m2(r.ask)+L(' (paper)',' (práctica)'):srv(r&&r.error)||L('Order refused','Orden rechazada'));poll()}).catch(function(){toast(L('Cannot reach the server; the order was not confirmed','No hay conexión con el servidor; la orden no se confirmó'));poll()});return}
+        if(r&&r.ok)pvClose();toast(r&&r.ok?boughtMsg(r,s,side):srv(r&&r.error)||L('Order refused','Orden rechazada'));poll()}).catch(function(){toast(L('Cannot reach the server; the order was not confirmed','No hay conexión con el servidor; la orden no se confirmó'));poll()});return}
     armed={key:key,until:Date.now()+5000};renderTickers();setTimeout(renderTickers,5100)}
   $('tickers').addEventListener('click',buyTap);
   $('qm').onclick=function(){qty=Math.max(1,qty-1);$('qv').textContent=qty;renderTickers()};
@@ -726,7 +752,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     var seen={};
     (S.open||[]).concat(!GUEST&&S.auto?S.auto.open:[]).forEach(function(o){
       var id=(o.auto?'a|':'')+o.sym+'|'+o.t0,p=byId[id],isNew=!p;if(isNew){p=byId[id]={id:id,hist:[],confirm:false,pick:1}}
-      p.sym=o.sym;p.type=o.type;p.strike=o.strike;p.exp=o.exp;p.qty=o.qty;p.entry=o.entryAsk;p.t0=o.t0;p.trailOn=!!o.trail;p.auto=!!o.auto;p.stopU=o.stopU;p.targetU=o.targetU;p.has=!!o.live;p.bid=o.live?o.live.bid:o.entryAsk;p.peak=Math.max(o.peak||0,p.entry,p.has?p.bid:0);p.lt=o.live?o.live.t:0;
+      p.buys=o.buys||1;p.sym=o.sym;p.type=o.type;p.strike=o.strike;p.exp=o.exp;p.qty=o.qty;p.entry=o.entryAsk;p.t0=o.t0;p.trailOn=!!o.trail;p.auto=!!o.auto;p.stopU=o.stopU;p.targetU=o.targetU;p.has=!!o.live;p.bid=o.live?o.live.bid:o.entryAsk;p.peak=Math.max(o.peak||0,p.entry,p.has?p.bid:0);p.lt=o.live?o.live.t:0;
       if(p.has&&p.lt!==p.lastLt){p.lastLt=p.lt;p.hist.push(p.bid);if(p.hist.length>30)p.hist.shift()}
       seen[id]=1;if(isNew)addCard(p)});
     Object.keys(byId).forEach(function(id){if(!seen[id]){var p=byId[id];if(p.el&&p.el.parentNode)p.el.parentNode.removeChild(p.el);delete byId[id]}});

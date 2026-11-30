@@ -44,10 +44,10 @@ t('a GF_KEY that repeats the son or admin key, or is empty, is ignored', async (
   assert.ok(!/console\.log\([^)]*GF_KEY|slog\([^)]*GF_KEY|send\([^)]*GF_KEY/.test(SRC), 'the key is never logged or returned');
 });
 
-const CODE = [line('const MAN_ON'), line('const MANCFG'), ...['corrGroupOpenRiskUSD', 'cskReservedUSD', 'manGuardOn', 'cleanGuard', 'guardCfg', 'corrCapBlocks', 'manualEnter', 'manualEnterB', 'manualEnterSon', 'manualEnterGf', 'manageMan', 'manageManB', 'manageSon', 'manageGf', 'manualCloseBook'].map(fn), "const MANUAL_BOOKS = { man: ['mank', manageMan], son: ['sonk', manageSon], gf: ['gfk', manageGf] };"].join('\n');
+const CODE = [line('const MAN_ON'), line('const MANCFG'), ...['corrGroupOpenRiskUSD', 'cskReservedUSD', 'manGuardOn', 'cleanGuard', 'guardCfg', 'corrCapBlocks', 'manualEnter', 'mergeLot', 'heldPick', 'manualEnterB','manualEnterSon', 'manualEnterGf', 'manageMan', 'manageManB', 'manageSon', 'manageGf', 'manualCloseBook'].map(fn), "const MANUAL_BOOKS = { man: ['mank', manageMan], son: ['sonk', manageSon], gf: ['gfk', manageGf] };"].join('\n');
 function book() {
   const env = { bid: 2.0, ask: 2.1, min: 700 }, sig = [], P = { busy: false, info: { SPY: { bar: { c: 710, t: Date.now() - 30000 } } }, rec: { shut: '', csk: { done: {}, open: [] }, x9k: { open: [] }, orbk: { open: [] } } };
-  const pick = async (sym, dir) => ({ qAge: 1, inst: 'o-' + sym, strike: 710, exp: '2026-11-30', type: dir > 0 ? 'call' : 'put', ask: env.ask, bid: env.bid });
+  const pick = async (sym, dir) => ({ qAge: 1, inst: 'o-' + sym + '-' + dir,strike: 710, exp: '2026-11-30', type: dir > 0 ? 'call' : 'put', ask: env.ask, bid: env.bid });
   const rh = async (n, a) => ({ results: a.instrument_ids.map(i => ({ quote: { instrument_id: i, bid_price: String(env.bid), ask_price: String(env.ask), updated_at: new Date().toISOString() } })) });
   const names = ['P', 'CFG', 'marketOpen', 'nowET', 'pickContract', 'logSignal', 'saveRec', 'rh', 'iso', 'CORR_GROUPS', 'CORR_CAP_USD', 'CSK_ON', 'CSK', 'CSK2', 'pBars'];
   const args = [P, { syms: ['SPY', 'QQQ'] }, () => true, () => ({ min: env.min, day: '2026-11-30' }), pick, (...a) => sig.push(a), () => {}, rh, d => new Date(d).toISOString(), ['SPY', 'QQQ'], 1200, false, { syms: [], width: 2, min: 660 }, { on: true, min: 750 }, async () => []];
