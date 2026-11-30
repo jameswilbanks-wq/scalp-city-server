@@ -86,6 +86,15 @@ t('selling part of a combined trade uses the average price; the rest stays open'
   w.price(2.70); await w.manualCloseBook('man', 'SPY', a.t0, 3);
   assert.deepStrictEqual([w.P.rec.mank.trades[0].qty, w.P.rec.mank.trades[0].pnl, w.open()[0].qty, w.open()[0].entryAsk], [3, 60, 1, 2.5]);
 });
+t('9 contracts open per book, counted across all its trades; selling frees room', async () => {
+  const w = build(); const a = await buy(w, 3); w.env.strike = 711; await buy(w, 3); w.env.strike = 712; await buy(w, 2);
+  const msg = /would make 10 contracts open; the limit is 9 across all open trades/;
+  assert.ok(msg.test((await buy(w, 2, String(a.t0))).error), 'adding to a trade'); assert.ok(msg.test((await buy(w, 2)).error), 'a normal buy of a held contract');
+  assert.strictEqual((await buy(w, 1, String(a.t0))).ok, true); assert.strictEqual(w.open().reduce((n, p) => n + p.qty, 0), 9);
+  await w.manualCloseBook('man', 'SPY', a.t0, 2); assert.strictEqual((await buy(w, 2, String(a.t0))).ok, true);
+  const x = build(); await buy(x, 3); x.env.strike = 711; await buy(x, 3); x.env.strike = 712; await buy(x, 1); assert.strictEqual((await buy(x, 2)).ok, true); assert.strictEqual(x.open().reduce((n, p) => n + p.qty, 0), 9);
+  assert.strictEqual((await x.enterB(x.SONCFG, 'SPY', 'call', 3)).ok, true, 'each book has its own 9');
+});
 t('guest books: the same combining and the same 9 limit, kept in their own book', async () => {
   const w = build();
   for (const [enter, cfg, key] of [[w.enterB, w.SONCFG, 'sonk'], [w.enterB, w.GFCFG, 'gfk']]) {
@@ -98,10 +107,10 @@ t('guest books: the same combining and the same 9 limit, kept in their own book'
 t('wiring: both page routes pass the add id, and the page data says how many buys a trade holds', () => {
   assert.strictEqual(SRC.split("u.searchParams.get('add') || ''").length - 1, 2);
   assert.ok(SRC.includes('buys: o.lots ? o.lots.length : 1')); assert.ok(SRC.includes('maxCombined: MAN.maxCombined'));
-  assert.ok(/maxQty: 3, maxCombined: 9, maxOpen: 3/.test(SRC));
+  assert.ok(/maxQty: 3, maxCombined: 9, maxTotal: 9, maxOpen: 3/.test(SRC));
 });
 t('page: Add contracts needs a pick and then a confirm, never shows on auto cards, and sends the trade id', () => {
-  assert.ok(HTML.includes("function addMax(p){return p.auto||!S||S.shut||!S.market?0:Math.max(0,Math.min(S.maxQty||3,(S.maxCombined||9)-p.qty))}"));
+  assert.ok(HTML.includes("if(p.auto||!S||S.shut||!S.market)return 0") && HTML.includes("(S.maxCombined||9)-p.qty,(S.maxTotal||9)-held"));
   assert.ok(HTML.includes("call(EP.enter(p.sym,p.type,n)+'&'+Q({add:p.t0}),'POST')")); assert.ok(HTML.includes("if(a==='addyes'){clearTimeout(p.ch);doAdd(p)}"));
   assert.strictEqual(HTML.split('doAdd(p)').length - 1, 2, 'defined once, called only from the confirm tap');
 });

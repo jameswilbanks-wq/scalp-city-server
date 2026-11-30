@@ -305,3 +305,6 @@ James, verbatim: "also, tonight, let's change the auto trade feature on for no l
 
 ## 2026-11-30 — One open trade per option (James)
 James, verbatim: "one to do after hours is if i own 1 contract of spy and later i add another contract, you should combine those two into one open trade, not two. ask questions if you're unsure." Asked four questions; answer: "all recommended": (1) combine only the same contract, plus an Add contracts button for the held one; (2) guard percentages use the average; (3) an active trailing stop stays on; (4) 3 per buy, 9 per combined trade, all three manual pages. Correction: the questions described the trigger as +100% with a 25% trail. James's saved settings on 2026-11-30 were loss 30, trigger +50, trail 10. The code uses whatever each page has saved.
+
+## 2026-11-30 — Combined trades: three follow-ups approved (James: "yes to all three")
+After being given the corrected settings (30 loss, +50 trigger, 10 trail): (1) an active trailing stop stays on when contracts are added; (2) if the trail is not on yet, its high restarts at the add; (3) at most 9 contracts open per manual book across all open trades.

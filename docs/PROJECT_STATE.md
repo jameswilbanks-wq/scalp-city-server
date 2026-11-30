@@ -244,6 +244,6 @@ bt39 Stage 1 FAILED (EXPERIMENT_LOG). Stage 2 (real option prices) not run; it n
 
 ## 2026-11-30 — One open trade per option on the manual books (James: "combine those two into one open trade, not two"; "all recommended")
 - Shared by James, son and gf. Same contract (stock, call/put, strike, expiry) = one trade at the contract-weighted average price; each buy kept in `lots` (open position and closed row). "Add contracts" on the card buys exactly the held contract (pick a number, then confirm). A normal CALL/PUT buy combines only if it picks that same contract. AUTO and strategy books unchanged.
-- Limits: 3 per buy, 9 per combined trade, 3 open trades. Add uses the first-buy checks (fresh quote, per-contract premium cap, spread, per-order $ limit, SPY/QQQ cap, stop-for-day, hours).
+- Limits: 3 per buy, 9 per combined trade, 3 open trades, and 9 contracts open in total per book (James, "yes to all three"). Add uses the first-buy checks (fresh quote, per-contract premium cap, spread, per-order $ limit, SPY/QQQ cap, stop-for-day, hours).
 - Tested offline (`test/combine.test.js`, 45 files pass) and in a local mock page (390 px, English and Spanish). NOT yet tested against live quotes. Watch the first live add.
 - The guest guide pages were not changed.
