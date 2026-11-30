@@ -250,3 +250,9 @@ bt39 Stage 1 FAILED (EXPERIMENT_LOG). Stage 2 (real option prices) not run; it n
 
 ## 2026-11-30 after close: LIVE
 AUTO no-daily-limits and combined manual trades (commit aa868dd) are live: Render deploy dep-dc6ud83bc2fs73cqq6eg, status live 21:12:25 UTC; all 11 books had 0 open before the push; today's record intact after restart; Supabase note added. Not yet seen on live quotes: adding to a trade; AUTO without limits (first session 2026-12-01). Moomoo test plan drafted for James's review: docs/moomoo-migration-spec.md (planning only).
+
+## 2026-11-30 (evening) — AUTO limited to SPY/QQQ same-day; expiry shown on James's page
+- AUTO new entries: SPY and QQQ, same-day expiry only. Manual picking unchanged.
+- James's page shows each stock's nearest expiry before a buy; later dates highlighted. First live check of both: 2026-12-01 session.
+- Overnight holding: rules approved (docs/overnight-hold-spec.md), NOT built. Manual trades are still sold at 15:59 ET.
+- AUTO entries now all count toward the SPY/QQQ combined cap (shared with James's manual SPY/QQQ trades), so the cap may skip AUTO entries.

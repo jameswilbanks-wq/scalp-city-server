@@ -308,3 +308,18 @@ James, verbatim: "one to do after hours is if i own 1 contract of spy and later 
 
 ## 2026-11-30 — Combined trades: three follow-ups approved (James: "yes to all three")
 After being given the corrected settings (30 loss, +50 trigger, 10 trail): (1) an active trailing stop stays on when contracts are added; (2) if the trail is not on yet, its high restarts at the add; (3) at most 9 contracts open per manual book across all open trades.
+
+## 2026-11-30 — Moomoo test plan answers (James)
+Verbatim: "1. yes 2. not necessarily so we may need to think of another idea 3. yes 4. yes (until further notice)". (1) Plan and proposed targets approved; each phase still needs its own yes. (2) The computer cannot be promised on during test days; connection design reopened. (3) If the link is down, buys still go into the simulation and are marked missed. (4) Moomoo paper-only rule added to CLAUDE.md, until further notice.
+
+## 2026-11-30 — Moomoo connection: James's leaning (not a decision to switch)
+James: "let me think about moomoo. i think if we go this direction we should use their server since they offer that. there's no need to ask the question you were wanting to ask." Leaning: Option 1 (Moomoo web service). The question to Moomoo support is dropped. Nothing registered or built. Alpaca stays as is. Still unknown and must be settled before any trading approval: whether the approval can leave out every real account.
+
+## 2026-11-30 — Overnight holding: looking into it (nothing built)
+James: "yes, let's look into holding over night." Proposal: docs/overnight-hold-spec.md. Same message asked why PLTR expired 12-04: pickContract takes the first listed expiry on or after today. Alpaca listed no PLTR call for 12-01, 12-02 or 12-03; for 12-02 it listed AAPL, MSFT, GOOGL, AMZN, NVDA, META, TSLA; for 12-01 only SPY and QQQ of the 10. Manual, guest and AUTO use the same picker. Same-day-only for tomorrow is an open question to James.
+
+## 2026-11-30 — AUTO: SPY and QQQ same-day only; expiry shown; overnight rules approved
+James: "1. yes, auto buys will be same day only and spy qqq only. other manual orders still just pick as was happening today but give some indication so i know when they expire. 2. yes, rules look correct. approved."
+- AUTO new entries: SPY and QQQ only, and only an option expiring that day (a later one is skipped and noted). Exits unchanged. Manual, guest and strategy picking unchanged.
+- James's page: expiry under each stock, in the preview, in the after-buy message; a later date highlighted on the open card. Display only. Guest pages get no new lines.
+- Overnight holding: the rules in docs/overnight-hold-spec.md are approved. NOT built yet; separate build and deploy. Until then every manual trade is still sold at 15:59 ET.

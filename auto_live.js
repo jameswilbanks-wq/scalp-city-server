@@ -5,7 +5,8 @@
 'use strict';
 const R = require('./auto_rules.js');
 
-const SYMS = ['SPY', 'QQQ', 'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA', 'PLTR'];
+/* James 2026-11-30: "auto buys will be same day only and spy qqq only". New entries: these two, and only an option that expires today (checked after the pick, in enter()). */
+const SYMS = ['SPY', 'QQQ'];
 const L = Object.freeze({ FIRST_MIN: 570, LAST_BEFORE_CLOSE: 5, FLAT_BEFORE_CLOSE: 1, TARGET: 1.0, SIG_FRESH_MS: 150000, PRICE_FRESH_MS: 120000, QUOTE_STALE_MS: 180000 });
 const hours = close => ({ first: L.FIRST_MIN, last: close - L.LAST_BEFORE_CLOSE, flat: close - L.FLAT_BEFORE_CLOSE });
 const r2 = v => Math.round(v * 100) / 100;
@@ -81,6 +82,7 @@ function create(d) {
       const why = offWhy(r) || blocked(dayState(k, d.minOf), c.sym, d.minOf(d.now())); if (why) { note(k, tag + ': skipped, ' + why); continue; }
       let pk; try { pk = await d.pick(c.sym, c.side, c.price, R.K.MAX_PREM); } catch (e) { pk = { why: 'could not load option data' }; }
       if (pk.why) { note(k, tag + ': skipped, ' + pk.why); continue; }
+      if (pk.exp !== r.day) { note(k, tag + ': skipped, no same-day option (nearest expires ' + pk.exp + ')'); continue; } // the shared picker returns the nearest listed expiry, which is not always today
       const cost = r2(pk.ask * 100);
       if (cost > R.K.MAX_PREM) { note(k, tag + ': skipped, costs $' + cost.toFixed(0) + ', over the $' + R.K.MAX_PREM + ' limit'); continue; }
       const now = d.now(), m = d.minOf(now), late = d.rec() !== r ? 'the day changed' : offWhy(r) || blocked(dayState(k, d.minOf), c.sym, m) || (m > H.last ? 'too late in the day' : null); // everything is checked again after the wait for the option quote

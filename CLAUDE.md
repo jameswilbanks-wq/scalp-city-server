@@ -9,6 +9,7 @@ Node paper-trading server (`server.js`) on Render, journal in Supabase `scalp.kv
 
 ## Hard rules
 - Paper only. Never place orders on the Robinhood account or the Alpaca live account. Do not connect the Alpaca live connector in this environment.
+- Moomoo (James 2026-11-30, until further notice): paper only. Never unlock trading, select a real account, make OpenD reachable from outside this computer, or save Moomoo passwords or full account numbers.
 - No strategy, entry/exit, sizing or risk-limit change without James's explicit yes. Research and backtests are read-only unless he approves otherwise.
 - Never claim a test passed, a deploy is live, or an order executed without showing the evidence (command output, Render deploy status, Supabase row).
 - Never put secrets in code, docs, commits, chat or Supabase. They live only in Render environment variables and local env vars. Never echo a key.

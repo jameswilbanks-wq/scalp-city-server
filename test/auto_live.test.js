@@ -27,9 +27,9 @@ function harness(o) {
 const flatRow = { dir: 0 }, up = (n, extra) => Object.assign({ dir: 1, nBuy: n }, extra || {}), down = (n, extra) => Object.assign({ dir: -1, nSell: n }, extra || {});
 async function openOne(h, sym, min) { min = min || 600; await h.pass(min, { [sym]: flatRow }); await h.pass(min + 1, { [sym]: up(4) }); return ((h.rec.autok && h.rec.autok.open) || []).find(p => p.sym === sym); }
 
-t('tickers are the manual page list; the session is 9:30 to close, flat one minute before it', () => {
-  assert.deepStrictEqual(A.SYMS, ['SPY', 'QQQ', 'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA', 'PLTR']);
-  const m = /\bMAN = \{ syms: (\[[^\]]*\])/.exec(SRC);assert.deepStrictEqual(JSON.parse(m[1].replace(/'/g, '"')), A.SYMS);
+t('auto buys SPY and QQQ only (James 2026-11-30); the manual list keeps all ten; the session is 9:30 to close, flat one minute before it', () => {
+  assert.deepStrictEqual(A.SYMS, ['SPY', 'QQQ']);
+  const m = /\bMAN = \{ syms: (\[[^\]]*\])/.exec(SRC);assert.deepStrictEqual(JSON.parse(m[1].replace(/'/g, '"')), ['SPY', 'QQQ', 'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA', 'PLTR']);
   assert.deepStrictEqual(A.hours(960), { first: 570, last: 955, flat: 959 }); assert.deepStrictEqual(A.hours(780), { first: 570, last: 775, flat: 779 });
 });
 t('switch: a day record without the flag is OFF (no entry), only a real true turns it on, AUTO_ON=0 and Stop for the day block it', async () => {
@@ -52,9 +52,19 @@ t('a down trigger buys a put; stale, stretched or old rows are ignored', async (
 });
 t('preference: the ticker with the most signals pointing the trade way goes first', async () => {
   const h = harness({ rec: { autoOn: true } });
-  await h.pass(600, { SPY: flatRow, NVDA: flatRow, PLTR: flatRow, AAPL: flatRow });
-  await h.pass(601, { SPY: up(3), NVDA: up(5), PLTR: down(6, { n: 4 }), AAPL: up(4) });
-  assert.deepStrictEqual(h.rec.autok.open.map(p => p.sym), ['PLTR', 'NVDA', 'AAPL', 'SPY'], 'all four, best first');
+  await h.pass(600, { SPY: flatRow, QQQ: flatRow });
+  await h.pass(601, { SPY: up(3), QQQ: down(6, { n: 4 }) });
+  assert.deepStrictEqual(h.rec.autok.open.map(p => p.sym), ['QQQ', 'SPY'], 'both, best first');
+});
+t('same day only (James 2026-11-30): an option that expires later is refused and noted; today\'s is bought', async () => {
+  const h = harness({ rec: { autoOn: true } }); const real = h.d.pick; h.d.pick = async (...a) => Object.assign(await real(...a), { exp: '2026-12-01' });
+  await openOne(h, 'SPY'); assert.strictEqual(h.picks.length, 1); assert.strictEqual(h.rec.autok.open.length, 0); assert.strictEqual(h.logs.length, 0);
+  assert.ok(h.rec.autok.notes.some(n => /SPY call: skipped, no same-day option \(nearest expires 2026-12-01\)/.test(n.text)), JSON.stringify(h.rec.autok.notes));
+  const s = harness({ rec: { autoOn: true } }); await openOne(s, 'QQQ'); assert.strictEqual(s.rec.autok.open[0].exp, DAY);
+});
+t('a signal on any other stock never reaches the option picker', async () => {
+  const h = harness({ rec: { autoOn: true } }), rows = x => ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA', 'PLTR'].reduce((o, s) => { o[s] = x; return o; }, {});
+  await h.pass(600, rows(flatRow)); await h.pass(601, rows(up(6))); assert.strictEqual(h.picks.length, 0); assert.strictEqual(h.rec.autok.open.length, 0);
 });
 t('every ticker on the list can be open at the same time, one each (James 2026-11-30: no limit on open trades)', async () => {
   const h = harness({ rec: { autoOn: true } }), rows = x => A.SYMS.reduce((o, s) => { o[s] = x; return o; }, {});
@@ -64,9 +74,9 @@ t('every ticker on the list can be open at the same time, one each (James 2026-1
   assert.ok(h.rec.autok.notes.some(n => /already open in this symbol/.test(n.text)));
 });
 t('a ticker with no contract under the cap is skipped and the next one is tried', async () => {
-  const h = harness({ rec: { autoOn: true } }); const real = h.d.pick; h.d.pick = async (sym, ...r) => (sym === 'NVDA' ? { why: 'nothing near the money under $400 with a tight spread (cheapest ask $612)' } : real(sym, ...r));
-  await h.pass(600, { NVDA: flatRow, AAPL: flatRow }); await h.pass(601, { NVDA: up(6), AAPL: up(4) });
-  assert.deepStrictEqual(h.rec.autok.open.map(p => p.sym), ['AAPL']); assert.ok(h.rec.autok.notes.some(n => /NVDA call: skipped, nothing near the money/.test(n.text)));
+  const h = harness({ rec: { autoOn: true } }); const real = h.d.pick; h.d.pick = async (sym, ...r) => (sym === 'QQQ' ? { why: 'nothing near the money under $400 with a tight spread (cheapest ask $612)' } : real(sym, ...r));
+  await h.pass(600, { QQQ: flatRow, SPY: flatRow }); await h.pass(601, { QQQ: up(6), SPY: up(4) });
+  assert.deepStrictEqual(h.rec.autok.open.map(p => p.sym), ['SPY']); assert.ok(h.rec.autok.notes.some(n => /QQQ call: skipped, nothing near the money/.test(n.text)));
 });
 t('no levels, no room, the SPY/QQQ cap or no closing time: no entry, and the reason is noted', async () => {
   for (const [set, re] of [[x => { x.levels = null; }, /levels not loaded/], [x => { x.levels = [99.9, 100.05]; }, /room/], [x => { x.corr = { next: 700 }; }, /combined cap/], [x => { x.close = null; }, /closing time/]]) {
@@ -77,9 +87,9 @@ t('turning the switch off while the option quote loads cancels the entry', async
   const h = harness({ rec: { autoOn: true } }); h.onPick = () => { h.rec.autoOn = false; }; await openOne(h, 'SPY'); assert.strictEqual(h.picks.length, 1); assert.strictEqual(h.rec.autok.open.length, 0);
 });
 t('+100% sells at once, even with the switch off, ahead of every other automatic exit', async () => {
-  const h = harness({ rec: { autoOn: true } }); const p = await openOne(h, 'NVDA'); h.rec.autoOn = false;
-  h.now += 20000; h.setQuote('NVDA', 3.99); h.px.NVDA = 100; await h.engine.manage(); assert.strictEqual(h.rec.autok.open.length, 1, 'bid 3.99 on a 2.00 buy is not 100%');
-  p.flip = true; h.now += 20000; h.setQuote('NVDA', 4.00); h.px.NVDA = 50; await h.engine.manage();
+  const h = harness({ rec: { autoOn: true } }); const p = await openOne(h, 'SPY'); h.rec.autoOn = false;
+  h.now += 20000; h.setQuote('SPY', 3.99); h.px.SPY = 100; await h.engine.manage(); assert.strictEqual(h.rec.autok.open.length, 1, 'bid 3.99 on a 2.00 buy is not 100%');
+  p.flip = true; h.now += 20000; h.setQuote('SPY', 4.00); h.px.SPY = 50; await h.engine.manage();
   const tr = h.rec.autok.trades[0]; assert.strictEqual(tr.reason, 'auto target 100%'); assert.strictEqual(tr.exitBid, 4); assert.strictEqual(tr.pnl, 200); assert.strictEqual(h.rec.autok.pnl, 200); assert.strictEqual(tr.trig, 'auto');
 });
 t('a stale option quote does not trigger the 100% sell or any price exit', async () => {

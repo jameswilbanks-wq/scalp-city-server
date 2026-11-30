@@ -1,6 +1,8 @@
 # Moomoo paper trading: test plan (DRAFT for James's review, 2026-11-30)
 
-**Status: planning only. Nothing here is built or approved to build. Real money is a separate, later decision.**
+**Status: James approved the plan and the proposed pass marks and time limits on 2026-11-30. Nothing is built. Each phase still needs its own yes. Real money is a separate, later decision.**
+
+**The connection design below is under review:** James cannot promise the computer will stay on. See "Connection options" at the end.
 
 ## What James decided (2026-11-30)
 - OpenD (Moomoo's connection program) runs on James's computer.
@@ -83,3 +85,32 @@ Not part of this plan. It needs its own written decision. Before that: confirm w
 3. If the link is down, buys still go into the simulation and are marked missed on Moomoo. **Recommended: yes.**
 4. Approve adding this rule to `CLAUDE.md` (not added yet):
    > Moomoo: paper (SIMULATE) only. Never call unlock_trade, never select a real account, never expose OpenD beyond 127.0.0.1, and never store Moomoo passwords or full account numbers.
+
+## Connection options (added 2026-11-30, no choice made yet)
+
+### Option 1: Moomoo web service, called from our Render server (recommended to check first)
+No OpenD, no bridge, no home computer.
+Read on 2026-11-30 (not tried with James's account):
+- A REST service at `webapi.moomoo.com` with a browser sign-in approval (OAuth); a cloud server can then refresh access by itself. https://open.moomoo.com/api/overview/getting-started
+- Access tokens last 2 hours. The refresh token lasts 14 days by default, 30 at most, and is not replaced on refresh, so James approves again at least every 30 days.
+- Paper trading has its own endpoints; US stocks, ETFs and options use the paper margin account (`market_id` 100). https://open.moomoo.com/api/sim-trade/account-list
+- Paper orders: limit or market, remark field `text` up to 100 bytes, **not idempotent** (check today's orders before any retry). This answers the Phase 0 remark question for sending; searching by remark is still unchecked. https://open.moomoo.com/api/sim-trade/input-order
+- No extra API trading fee. US option quotes: free LV1 above HKD 20,000 total assets, otherwise a paid subscription; quotas depend on account tier. https://open.moomoo.com/api/overview/api-authority
+- At most 100 requests a minute per IP for each of quote, trading and paper trading; other limits may also apply. https://open.moomoo.com/api/overview/rate-limit
+
+**Main safety question.** The `trade:write` permission also covers real orders, and the real order pages show that an order can be accepted in one step (extra confirmation is only sometimes required). No trade-password unlock step was seen on the pages read. https://open.moomoo.com/api/trading/trade/order-confirm
+Before any approval with write access, Phase 0 must answer: can James approve paper trading **without granting any real account**? The sample reply shows chosen account IDs in the permission text, but the pages read do not say that paper-only is possible or whether paper orders need `trade:write`. If it is not possible, a stolen token or a code mistake could reach the real account; code checks would be the only barrier, and James must decide with that stated.
+
+Also open: whether a US Moomoo account can use this service; same-day options in paper; Moomoo advises storing tokens in an encrypted store and not in environment variables, while our rule keeps secrets in Render environment variables.
+
+### Option 2: an always-on rented Linux server running OpenD
+Moomoo says OpenD runs on Ubuntu and CentOS. Not checked: monthly cost, whether login survives restarts and device verification, and what login secret must be kept on the server. If it needs a saved password, it conflicts with the CLAUDE.md Moomoo rule.
+
+### Option 3: a spare computer left on at home
+Keeps the original bridge design. Needs hardware that is always on and online.
+
+### Option 4: James's computer when it is on
+The original design. Buys made while it is off are marked missed. Gaps in the comparison data, and open Moomoo paper positions have no stop while it is off.
+
+## 2026-11-30 — Moomoo connection: James's leaning (not a decision to switch)
+James: "let me think about moomoo. i think if we go this direction we should use their server since they offer that. there's no need to ask the question you were wanting to ask." Leaning: Option 1 (Moomoo web service). The question to Moomoo support is dropped. Nothing registered or built. Alpaca stays as is. Still unknown and must be settled before any trading approval: whether the approval can leave out every real account.

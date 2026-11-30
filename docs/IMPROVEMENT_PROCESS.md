@@ -35,4 +35,4 @@ James says "run a review". Same steps, covering the period he names (default: si
 ## Review log
 | Date | Period | Findings in EXPERIMENT_LOG | Proposals sent |
 |---|---|---|---|
-| (none yet) | | | |
+| 2026-11-30 (James asked) | 11-30, plus all manual days | 2026-11-30 review entry | Auto exit check every 5 s (offered); questions on 15:59 sale of later expiries |

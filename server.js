@@ -496,6 +496,13 @@ function pickExpiry(ch, dte) {
   const today = nowET().day, fut = ch.dates.filter(d => d >= today);
   if (!fut.length) return null; if (dte === 0) return fut[0]; return fut[0] === today ? fut[1] : fut[0];
 }
+/* EXPIRY DATES SHOWN BEFORE A BUY (James 2026-11-30: "give some indication so i know when they expire"). Display only: the same chain list and the same pickExpiry(ch, 0) the manual buy uses. James's page only. */
+function nextExps() { const out = {}; for (const s of MAN.syms) { const ch = P.chain[s], x = ch && pickExpiry(ch, 0); if (x) out[s] = x; } return out; }
+async function expTick() {
+  if (P.expBusy || (!USE_ALPACA && !S.connected)) return;
+  P.expBusy = true;
+  try { for (const s of MAN.syms) { try { const ch = await getChain(s); if (!ch.dates.length) delete P.chain[s]; /* never keep an empty list: a buy must look again */ } catch (e) { /* that stock shows no date; buying is unaffected */ } } } finally { P.expBusy = false; }
+}
 async function getInst(chain, exp, type) {
   const key = chain.id + '|' + exp + '|' + type; if (P.inst[key]) return P.inst[key];
   const out = []; let cur = '';
@@ -507,7 +514,7 @@ async function getInst(chain, exp, type) {
   }
   return (P.inst[key] = out);
 }
-async function pickContract(sym, dir, px, maxPrem, dteOverride) { // dteOverride (optional, ORBN book only): 0 = same-day, 1 = next listed expiry; omitted = CFG.dte exactly as before
+async function pickContract(sym, dir, px, maxPrem, dteOverride) { // dteOverride (optional): 0 = the NEAREST listed expiry, today or later (NOT always same-day), 1 = the next one after today; omitted = CFG.dte
   maxPrem = maxPrem || CFG.maxPrem;
   const ch = await getChain(sym), exp = pickExpiry(ch, dteOverride === undefined ? CFG.dte : dteOverride);
   if (!exp) return { why: 'no expiry available' };
@@ -2176,7 +2183,7 @@ async function flowOut(cfg, u) { // a symbol that THIS book has open, or (James 
 function deckOut(cfg) { // one light payload per page poll (today only); history is a separate, slower call
   const r = P.rec, k = (r && r[cfg.key]) || { open: [], trades: [], pnl: 0 };
   const out = { now: Date.now(), who: cfg.guest ? cfg.who : 'james', market: marketOpen(Date.now()), day: r ? r.day : null, shut: (r && r[cfg.shut]) || '', tickAt: P.lastTick || null, pnl: k.pnl || 0, g: guardCfg(cfg), bounds: { loss: [5, 90], gain: [10, 1000], trail: [5, 60] }, syms: MAN.syms, idx: MAN.idx, maxQty: MAN.maxQty, maxCombined: MAN.maxCombined, maxTotal: MAN.maxTotal, maxOpen: MAN.maxOpen, open: k.open.map(openOut), closed: k.trades.map(closedOut), sg: sigOut(), lv: P.lv || {}, lvx: lvxOut() };
-  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.auto = autoOut(r); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
+  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.exps = nextExps(); out.auto = autoOut(r);out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
   return out;
 }
 const HIST = {}; // 60 s cache per book: the day-by-day totals for ONE book (James's mank, the son's sonk or gfk), never mixed
@@ -2249,6 +2256,7 @@ function load(){api('/api/status').then(function(x){s=x;draw()}).catch(function(
   setInterval(() => { tick(); }, TICK_MS);
   setInterval(() => { sigTick(); }, 60000); setTimeout(() => { sigTick(); }, 15000); // signal board: display only
   setInterval(() => { lvxTick(); }, 60000); setTimeout(() => { lvxTick(); }, 25000); // extended price levels: display only
+  setInterval(() => { expTick(); }, 600000); setTimeout(() => { expTick(); }, 35000); // expiry dates shown beside the buy buttons: display only
   setInterval(heartbeat, 60000); setTimeout(heartbeat, 5000); setInterval(() => { quoteSample(); }, 60000);
   slog('boot', { alpacaData: USE_ALPACA, db: !!pool, tickMs: TICK_MS, running: !!P.ctl.running, node: process.version });
   setInterval(() => { fastPos(); }, FAST_MS);

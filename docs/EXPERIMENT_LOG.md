@@ -154,3 +154,10 @@ Recorded so the count of variants stays honest. Version 1 = frozen spec, `bt39` 
 - Stock order book (book_output_20261130_121049.json, 13:05:44-13:10:50 ET): SPY and QQQ gave 60 levels a side when asked for 60; order count 0 at all levels; some snapshots crossed (SPY 43/2058, QQQ 75/2083), unexplained; SPY option book 1 level a side.
 - Against Alpaca SIP 1-minute bars for the same window (prorated): Moomoo day-volume rise matched 97% (SPY) and 99% (QQQ); pushed stock trades summed to only 45% and 50%. Cause unknown.
 - About 55% of stock trades by count were marked NEUTRAL. No evidence about predictive value.
+
+## 2026-11-30 — Requested review: auto and manual timing (read-only; forward-paper, simulated fills, before commissions)
+Facts, today: auto 3 trades -$40 (all entered 9:33-9:37 ET, then blocked by the since-removed 2-loss rule). Manual 28 closed rows -$372: own sells 15 +$339, trail stop 2 +$192, guard stop 9 -$479, 15:59 time exit 2 -$424 (both PLTR 12/04 expiry). 7 of 9 guard stops had been up 19-49% before stopping; trigger +50 (one missed by 1 cent). man_guard saved 17:12Z, so earlier trades may have used other settings.
+All manual days (4: 11-24, 25, 27, 30): -24, +875, +626, -372 = +$1,105, average +$276 a day; 58 rows; own sells +$2,124, guard stops 19 -$975, trail +$256, time exits -$448. Auto: 1 day; no day yet under the new no-limit rules.
+Check timing: exits sold below the rule line by $29 (auto, 2 trades; $24 is one give-back) and $40 (manual, 11 stop/trail exits). Upper bound on what faster checks could save; line fills are not guaranteed. Auto exits are checked every 20 s, James's manual every 5 s.
+Hypothetical later-sale comparisons (1-minute trade close minus half the exit spread; not bids; one day; all tried): own sells +5m +$186, +15m -$176, last -$1,308; guard stops +$263, +$160, +$61; trail stops -$95, +$5, -$333. Not evidence for a rule change.
+Spread cost vs midpoint, 31 rows: about $273. Prices come from Alpaca's indicative option feed.
