@@ -214,3 +214,8 @@ bt39 Stage 1 FAILED (EXPERIMENT_LOG). Stage 2 (real option prices) not run; it n
 - All 41 test files passed, including new test/alpaca_timeout.test.js (11 cases, real Node fetch against a fake local server). Not run against Alpaca before the push; deploy evidence is in the Supabase notes item.
 - Watch the first session for alpaca timed out, alpaca_order_adopted and alpaca_order_unknown.
 - Record for the earlier AUTO push (a88bcfe, 67af939): Render deploy dep-dc5j8t0ae00c73et5ol0 reached live 2026-11-28T20:07:39Z.
+
+## 2026-11-30 — Order-flow footnote shortened (James: "push now", market open)
+- public/deck.html: removed the first footnote sentence under the order-flow chart (English and Spanish). Text only; no trading rule changed.
+- Six deck page tests exited 0 (auto_live, deck_calendar, deck_levels, deck_page, gf_page, order_flow); node --check server.js ok.
+- Pre-push open-trade check: every book in rec:2026-11-30 was empty. Manual trades are stored under mank, which the CLAUDE.md checklist does not list; check it too.
