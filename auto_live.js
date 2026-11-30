@@ -11,11 +11,19 @@ const hours = close => ({ first: L.FIRST_MIN, last: close - L.LAST_BEFORE_CLOSE,
 const r2 = v => Math.round(v * 100) / 100;
 const book = r => { const k = r.autok = r.autok || { open: [], trades: [], pnl: 0 }; k.last = k.last || {}; k.notes = k.notes || []; return k; };
 
-/* the day's limits are rebuilt from the journal, so a restart cannot forget them */
+/* open tickers and last exit times are rebuilt from the journal, so a restart cannot forget them */
 function dayState(k, minOf) {
   const s = R.newDay(); s.entries = k.open.length + k.trades.length; s.losses = k.trades.filter(t => t.pnl < 0).length;
   k.open.forEach(p => { s.open[p.sym] = p; }); k.trades.forEach(t => { const m = minOf(Date.parse(t.exitT)); if (s.lastExit[t.sym] === undefined || m > s.lastExit[t.sym]) s.lastExit[t.sym] = m; });
   return s;
+}
+/* NO DAILY LIMITS (James 2026-11-30: "no limit trading ... trade as much as possible to work out the bugs and get as much data as possible", then "yes" to the table).
+   Removed here: 4 entries a day, stop after 2 losing trades, 2 open at once. Kept: 1 open per ticker (so at most one per ticker in SYMS) and the 15-minute wait after an exit.
+   auto_rules.js keeps its frozen numbers for the study; only this live book stops using the three. The $400 premium cap and the SPY/QQQ combined cap are checked in enter(). */
+function blocked(day, sym, min) {
+  if (day.open[sym]) return 'already open in this symbol';
+  if (day.lastExit[sym] !== undefined && min - day.lastExit[sym] < R.K.COOLDOWN_MIN) return 'waiting 15 minutes after the last exit';
+  return null;
 }
 /* James's preference: most signals (all seven) pointing the trade's way, then more trend signals, then more room per dollar risked, then list order */
 function rank(a, b) { return (b.agree - a.agree) || (b.trendN - a.trendN) || (a.room === b.room ? 0 : a.room > b.room ? -1 : 1) || SYMS.indexOf(a.sym) - SYMS.indexOf(b.sym); }
@@ -70,12 +78,12 @@ function create(d) {
     ready.sort(rank);
     for (const c of ready) {
       const side = c.side === 1 ? 'call' : 'put', tag = c.sym + ' ' + side;
-      const why = offWhy(r) || R.blocked(dayState(k, d.minOf), c.sym, d.minOf(d.now())); if (why) { note(k, tag + ': skipped, ' + why); continue; }
+      const why = offWhy(r) || blocked(dayState(k, d.minOf), c.sym, d.minOf(d.now())); if (why) { note(k, tag + ': skipped, ' + why); continue; }
       let pk; try { pk = await d.pick(c.sym, c.side, c.price, R.K.MAX_PREM); } catch (e) { pk = { why: 'could not load option data' }; }
       if (pk.why) { note(k, tag + ': skipped, ' + pk.why); continue; }
       const cost = r2(pk.ask * 100);
       if (cost > R.K.MAX_PREM) { note(k, tag + ': skipped, costs $' + cost.toFixed(0) + ', over the $' + R.K.MAX_PREM + ' limit'); continue; }
-      const now = d.now(), m = d.minOf(now), late = d.rec() !== r ? 'the day changed' : offWhy(r) || R.blocked(dayState(k, d.minOf), c.sym, m) || (m > H.last ? 'too late in the day' : null); // everything is checked again after the wait for the option quote
+      const now = d.now(), m = d.minOf(now), late = d.rec() !== r ? 'the day changed' : offWhy(r) || blocked(dayState(k, d.minOf), c.sym, m) || (m > H.last ? 'too late in the day' : null); // everything is checked again after the wait for the option quote
       if (late) { note(k, tag + ': skipped, ' + late); continue; }
       const corr = d.corrBlocks(r, c.sym, cost); if (corr) { note(k, tag + ': skipped, SPY/QQQ open risk would be $' + corr.next.toFixed(0) + ', over the combined cap'); continue; }
       k.open.push({ book: 'auto', sym: c.sym, dir: c.side, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, qty: 1, t0: now, entryAsk: pk.ask, entryBid: pk.bid, entryU: c.price, qAge: pk.qAge, iv: pk.iv, delta: pk.delta, peak: pk.bid, flatMin: H.flat, agree: c.agree, trendN: c.trendN, tr: R.openTrade(c.side, c.price, c.plan, m) });
@@ -112,4 +120,4 @@ function create(d) {
   }
   return { look, manage, observe, enter };
 }
-module.exports = { levelList: R.levelList, SYMS, L, hours, book, dayState, rank, exitReason, create };
+module.exports = { levelList: R.levelList, SYMS, L, hours, book, dayState, blocked, rank, exitReason, create };

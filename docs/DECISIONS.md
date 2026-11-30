@@ -299,3 +299,6 @@ James, verbatim: "yes, add the time limits to the Alpaca calls and test". First 
 
 ## 2026-11-30 — Manual trades checked every 5 s; chart preview before a trade (James)
 James, verbatim: "yes build the preview", then "yes on all three and push even with open trades". The three were: add mank and the AUTO and guest books to the CLAUDE.md open-trade check; move the breakeven label under the true breakeven point; check manual trades every 5 seconds (told it changes when stops can trigger; scope given as manual trades only unless guest books were wanted).
+
+## 2026-11-30 — AUTO: daily limits removed (James)
+James, verbatim: "also, tonight, let's change the auto trade feature on for no limit trading. we want it to trade as much as possible to work out the bugs and get as much data as possible. i think right now it is set for max of 4 trades per session." Then "yes" to this table: remove 4 trades a day, the 2-loss stop and the 2-open limit; keep 1 per ticker, the 15-minute wait, 1 contract up to $400 and the SPY/QQQ combined cap; entry and exit rules unchanged. Told first: no daily cap on simulated losses; up to $4,000 of option cost open at once; SPY/QQQ auto trades use shared-cap room; no broker orders, so it does not test Moomoo orders; the first version failed its historical test.

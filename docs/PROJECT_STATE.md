@@ -236,3 +236,8 @@ bt39 Stage 1 FAILED (EXPERIMENT_LOG). Stage 2 (real option prices) not run; it n
 
 ## 2026-11-30 — Trade buttons above the order flow (James: "push"). Pushed during market hours with 2 manual trades open
 - Open-trade card: the sell-how-many / close block now sits above the order flow (shared page: James, son, gf). Preview: CALL, PUT and the tap-twice line sit above the chart. Order only; no change to what the buttons do. Checked in the local test copy with made-up data at 1320 and 390 px.
+
+## 2026-11-30 — AUTO: daily limits removed (James: "no limit trading"; "yes" to the table)
+- Removed in `auto_live.js`: 4 entries a day, stop after 2 losing trades, 2 open at once. Kept: 1 open per ticker, 15-minute wait, 1 contract up to $400, SPY/QQQ combined cap. Entry and exit rules unchanged. The switch still starts OFF each day.
+- Why: on 2026-11-30 AUTO's two losses had closed by 9:38 ET, so the 2-loss stop blocked new auto entries for the rest of the session (3 trades, simulated -$40 at the 13:15 ET read).
+- Watch on the first session after the push: `auto_error`, Alpaca 429 or timeouts, skipped ticks, duplicate rows, and the skip notes. AUTO sends no broker order, so this does not test broker orders.

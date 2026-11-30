@@ -2118,7 +2118,7 @@ const openOut = o => ({ sym: o.sym, type: o.type, strike: o.strike, exp: o.exp, 
 const closedOut = t => ({ sym: t.sym, type: t.type, strike: t.strike, qty: t.qty, entryT: t.entryT, exitT: t.exitT, entryAsk: t.entryAsk, exitBid: t.exitBid, pnl: t.pnl, reason: t.reason });
 function autoOut(r) { // James's page only: the auto book, its switch and why it last skipped something
   const k = (r && r.autok) || { open: [], trades: [], pnl: 0 };
-  return { on: !!(r && r.autoOn === true), master: AUTO_ON, pnl: k.pnl || 0, entries: k.open.length + k.trades.length, maxEntries: 4, losses: k.trades.filter(t => t.pnl < 0).length, open: k.open.map(o => Object.assign(openOut(o), { qty: 1, auto: true, stopU: o.tr && o.tr.stop, targetU: o.tr && o.tr.target, entryU: o.entryU, u: o.u || null, agree: o.agree })), closed: k.trades.map(closedOut), notes: (k.notes || []).slice(-4), err: P.autoErr || '' };
+  return { on: !!(r && r.autoOn === true), master: AUTO_ON, pnl: k.pnl || 0, entries: k.open.length + k.trades.length, losses: k.trades.filter(t => t.pnl < 0).length, open: k.open.map(o => Object.assign(openOut(o), { qty: 1, auto: true, stopU: o.tr && o.tr.stop, targetU: o.tr && o.tr.target, entryU: o.entryU, u: o.u || null, agree: o.agree })), closed: k.trades.map(closedOut), notes: (k.notes || []).slice(-4), err: P.autoErr || '' };
 }
 function deckOthers(r) { // every open position of the OTHER books, so the deck can show and close them (read and close only)
   const o = []; if (!r) return o; const leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P');

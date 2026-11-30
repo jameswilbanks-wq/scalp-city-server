@@ -54,7 +54,14 @@ t('preference: the ticker with the most signals pointing the trade way goes firs
   const h = harness({ rec: { autoOn: true } });
   await h.pass(600, { SPY: flatRow, NVDA: flatRow, PLTR: flatRow, AAPL: flatRow });
   await h.pass(601, { SPY: up(3), NVDA: up(5), PLTR: down(6, { n: 4 }), AAPL: up(4) });
-  assert.deepStrictEqual(h.rec.autok.open.map(p => p.sym), ['PLTR', 'NVDA'], 'two open at most, best first');
+  assert.deepStrictEqual(h.rec.autok.open.map(p => p.sym), ['PLTR', 'NVDA', 'AAPL', 'SPY'], 'all four, best first');
+});
+t('every ticker on the list can be open at the same time, one each (James 2026-11-30: no limit on open trades)', async () => {
+  const h = harness({ rec: { autoOn: true } }), rows = x => A.SYMS.reduce((o, s) => { o[s] = x; return o; }, {});
+  await h.pass(600, rows(flatRow)); await h.pass(601, rows(up(4)));
+  assert.deepStrictEqual(h.rec.autok.open.map(p => p.sym).sort(), A.SYMS.slice().sort());
+  await h.pass(602, rows(flatRow)); await h.pass(603, rows(up(4))); assert.strictEqual(h.rec.autok.open.length, A.SYMS.length, 'a second one in the same ticker is never opened');
+  assert.ok(h.rec.autok.notes.some(n => /already open in this symbol/.test(n.text)));
 });
 t('a ticker with no contract under the cap is skipped and the next one is tried', async () => {
   const h = harness({ rec: { autoOn: true } }); const real = h.d.pick; h.d.pick = async (sym, ...r) => (sym === 'NVDA' ? { why: 'nothing near the money under $400 with a tight spread (cheapest ask $612)' } : real(sym, ...r));
@@ -94,12 +101,16 @@ t('exits: option stop, give-back, stock stop on a fresh price, trend flip, no pr
 t('hours: entries run to 5 minutes before the close, early close included', async () => {
   for (const [close, bar, n] of [[960, 953, 1], [960, 955, 0], [780, 773, 1], [780, 775, 0]]) { const h = harness({ rec: { autoOn: true } }); h.close = close; await openOne(h, 'SPY', bar - 1); assert.strictEqual(h.rec.autok.open.length, n, close + ' ' + bar); }
 });
-t('day limits come from the journal, so a restart keeps them: 4 entries, 2 losses, 15 minute wait', async () => {
+t('no daily limit: many earlier trades and losses in the journal do not stop a new entry (James 2026-11-30)', async () => {
   const closed = (sym, pnl, min) => ({ sym, pnl, exitT: new Date(at(min)).toISOString() });
-  for (const trades of [[closed('QQQ', 5, 570), closed('QQQ', 5, 575), closed('AAPL', 5, 580), closed('META', 5, 585)], [closed('QQQ', -5, 570), closed('AAPL', -5, 575)], [closed('SPY', 5, 595)]]) {
-    const h = harness({ rec: { autoOn: true, autok: { open: [], trades, pnl: 0 } } }); await openOne(h, 'SPY'); assert.strictEqual(h.rec.autok.open.length, 0, JSON.stringify(trades));
-    assert.ok(h.rec.autok.notes.some(n => /SPY call: skipped/.test(n.text)));
-  }
+  const many = []; for (let i = 0; i < 12; i++) many.push(closed(['QQQ', 'AAPL', 'META'][i % 3], -5, 570 + i));
+  const h = harness({ rec: { autoOn: true, autok: { open: [], trades: many, pnl: -60 } } }); await openOne(h, 'SPY'); assert.strictEqual(h.rec.autok.open.length, 1);
+});
+t('the 15 minute wait after an exit still holds after a restart, and ends at 15 minutes', async () => {
+  const trades = [{ sym: 'SPY', pnl: 5, exitT: new Date(at(595)).toISOString() }];
+  const h = harness({ rec: { autoOn: true, autok: { open: [], trades, pnl: 0 } } }); await openOne(h, 'SPY'); assert.strictEqual(h.rec.autok.open.length, 0);
+  assert.ok(h.rec.autok.notes.some(n => /SPY call: skipped, waiting 15 minutes/.test(n.text)));
+  assert.strictEqual(A.blocked({ open: {}, lastExit: { SPY: 595 } }, 'SPY', 609), 'waiting 15 minutes after the last exit'); assert.strictEqual(A.blocked({ open: {}, lastExit: { SPY: 595 } }, 'SPY', 610), null);
 });
 
 /* ---- server wiring ---- */
