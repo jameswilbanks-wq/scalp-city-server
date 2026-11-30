@@ -148,3 +148,9 @@ Pass (a) and (b) fail in both periods. Negative for SPY and QQQ, for the put sid
 
 ## 2026-11-28 — AUTO version 2 (live paper variant, no backtest)
 Recorded so the count of variants stays honest. Version 1 = frozen spec, `bt39` Stage 1 FAILED. Version 2 = same signals, levels and exits; ten tickers; entries from the open to 5 minutes before the close; ranking by signals agreeing; +100% sell. Made at James's request, with no historical, out-of-sample or option-price test. Its only evidence will be forward paper trades.
+
+## 2026-11-30 — Moomoo data probes (read-only, no orders; data checks, not strategy tests)
+- Option trades (output probe_output_20261130_115446.json): 23,213 trades, 99.9% of day volume, 94% marked BUY or SELL. How accurate the marks are is not established by this count.
+- Stock order book (book_output_20261130_121049.json, 13:05:44-13:10:50 ET): SPY and QQQ gave 60 levels a side when asked for 60; order count 0 at all levels; some snapshots crossed (SPY 43/2058, QQQ 75/2083), unexplained; SPY option book 1 level a side.
+- Against Alpaca SIP 1-minute bars for the same window (prorated): Moomoo day-volume rise matched 97% (SPY) and 99% (QQQ); pushed stock trades summed to only 45% and 50%. Cause unknown.
+- About 55% of stock trades by count were marked NEUTRAL. No evidence about predictive value.
