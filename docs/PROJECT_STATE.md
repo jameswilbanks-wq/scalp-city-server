@@ -233,3 +233,6 @@ bt39 Stage 1 FAILED (EXPERIMENT_LOG). Stage 2 (real option prices) not run; it n
 
 ## 2026-11-30 — Open-trade card same width as the chart preview (James: "push"). Pushed during market hours with 1 manual trade open
 - `.cards` in public/deck.html is now one column (was auto-fill, 310 px minimum). Measured in the local test copy with made-up data: at a 1320 px window the card went from 410 to 833 px, matching the preview. Several open trades now stack. Applies to the shared page (James, son, gf). No change at 390 px.
+
+## 2026-11-30 — Trade buttons above the order flow (James: "push"). Pushed during market hours with 2 manual trades open
+- Open-trade card: the sell-how-many / close block now sits above the order flow (shared page: James, son, gf). Preview: CALL, PUT and the tap-twice line sit above the chart. Order only; no change to what the buttons do. Checked in the local test copy with made-up data at 1320 and 390 px.

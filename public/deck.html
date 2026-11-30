@@ -482,10 +482,10 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     +'<div><div class="meter"><span class="stop" data-f="stopmk"></span><span class="zero" data-f="zero"></span><span class="fill" data-f="fill"></span><span class="trail" data-f="trail"></span><span class="mk" data-f="mk"></span></div>'
     +'<div class="mlab"><span data-f="lblL"></span><span data-f="lblR"></span></div><div class="mbe"><span data-f="lblZ">'+L('breakeven','ni ganas ni pierdes')+'</span></div></div>'
     +'<div class="facts"><div><small>'+L('Paid','Pagaste')+'</small><b data-f="paid"></b></div><div><small>'+L('Now (sell price)','Ahora (precio de venta)')+'</small><b data-f="bid"></b></div><div><small>'+L('Best so far','Mejor precio')+'</small><b data-f="peak"></b></div></div>'
+    +'<div data-f="act"></div>' /* sell / close buttons sit above the order flow (James 2026-11-30) */
     +flowHTML(true)
     +'<div class="lv"><div class="lvh"><span class="lvt" data-f="lvt"></span><span class="lvb" data-f="lvb"></span></div><div class="lvtrack" data-f="lvtr"><div class="lvticks" data-f="lvtk"></div><i data-f="lvdot"></i></div><div class="lvl"><span data-f="lvS"></span><span data-f="lvR"></span></div><div class="lvn" data-f="lvn"></div><details class="lvx"><summary data-f="lvxs">'+L('All levels','Todos los niveles')+'</summary><div class="lvxl" data-f="lvxl"></div></details></div>'
-    +'<div class="guard" data-f="guard"></div>'
-    +'<div data-f="act"></div>'}
+    +'<div class="guard" data-f="guard"></div>'}
   /* the order flow block: on every open trade card, and in the preview before a trade (no Hide button there) */
   function flowHTML(withHide){
     return '<section class="flow" data-f="flow" hidden><div class="flh"><b>'+L('Order flow · stock','Flujo de órdenes · acción')+'</b>'+(withHide?'<button type="button" data-f="flbtn" aria-expanded="true"></button>':'')+'</div><div class="flbody" data-f="flbody"><div class="flst" data-f="flst" aria-live="polite"></div><div class="flchart" data-f="flchart"></div><div class="flinfo" data-f="flinfo" aria-live="polite"></div>'
@@ -649,7 +649,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
   function pvClose(){if(!PV)return;PV=null;var el=$('pv');el.hidden=true;el.innerHTML=''}
   function pvOpen(sym){
     if(GUEST||FLoff)return;
-    var el=$('pv');el.innerHTML='<div class="ch"><span class="sym">'+esc(sym)+'</span><span class="pill paper">'+L('preview','vista previa')+'</span><button type="button" class="pvx" data-f="pvx" style="margin-left:auto" aria-label="'+L('Close the preview','Cerrar la vista previa')+'">&#10005;</button></div>'+flowHTML(false)+'<div class="pvbuy" data-f="pvbuy"></div><div class="pvn" data-f="pvn"></div>';
+    var el=$('pv');el.innerHTML='<div class="ch"><span class="sym">'+esc(sym)+'</span><span class="pill paper">'+L('preview','vista previa')+'</span><button type="button" class="pvx" data-f="pvx" style="margin-left:auto" aria-label="'+L('Close the preview','Cerrar la vista previa')+'">&#10005;</button></div>'+'<div class="pvbuy" data-f="pvbuy"></div><div class="pvn" data-f="pvn"></div>'+flowHTML(false);
     el.hidden=false;PV={el:el,sym:sym,flPick:null,_flk:''};
     var f=FL[sym];if(!f||!f.d||Date.now()-f.at>45000)FL[sym]={d:null,state:'loading',at:0,stale:false,note:''}; /* never open on an old picture */
     flowTaps(PV);fld(PV,'pvx').addEventListener('click',pvClose);fld(PV,'pvbuy').addEventListener('click',buyTap);
