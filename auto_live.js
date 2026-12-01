@@ -7,7 +7,8 @@ const R = require('./auto_rules.js');
 
 /* James 2026-11-30: "auto buys will be same day only and spy qqq only". New entries: these two, and only an option that expires today (checked after the pick, in enter()). */
 const SYMS = ['SPY', 'QQQ'];
-const L = Object.freeze({ FIRST_MIN: 570, LAST_BEFORE_CLOSE: 5, FLAT_BEFORE_CLOSE: 1, TARGET: 1.0, SIG_FRESH_MS: 150000, PRICE_FRESH_MS: 120000, QUOTE_STALE_MS: 180000 });
+/* James 2026-12-01 (VERSION 3, after the 12-01 review of 18 trades): "a yes, b. yes c. yes". (a) first entry 9:45 ET (was 9:30: the 5 entries before 9:38 ET went 1 won, -$160). (b) BE_ARM: once the bid has been up 15% on the price paid, sell if it falls back to the price paid. (c) exits are also checked every 5 s (server.js fastAuto). Untested, picked from the same 18 trades; forward paper only. */
+const L = Object.freeze({ FIRST_MIN: 585, BE_ARM: 0.15, LAST_BEFORE_CLOSE: 5, FLAT_BEFORE_CLOSE: 1, TARGET: 1.0, SIG_FRESH_MS: 150000, PRICE_FRESH_MS: 120000, QUOTE_STALE_MS: 180000 });
 const hours = close => ({ first: L.FIRST_MIN, last: close - L.LAST_BEFORE_CLOSE, flat: close - L.FLAT_BEFORE_CLOSE });
 const r2 = v => Math.round(v * 100) / 100;
 const book = r => { const k = r.autok = r.autok || { open: [], trades: [], pnl: 0 }; k.last = k.last || {}; k.notes = k.notes || []; return k; };
@@ -36,6 +37,7 @@ function exitReason(p, o) {
   if (o.min >= p.flatMin) return 'time';
   if (!o.fresh) return null;
   const prem = R.premiumExit(p.entryAsk, p.peak, o.bid); if (prem) return prem;
+  if ((p.peak || 0) >= p.entryAsk * (1 + L.BE_ARM) - 1e-9 && o.bid <= p.entryAsk + 1e-9) return 'break-even'; // version 3: was up 15%, now back to the price paid (the +50% give-back above fires first when both apply)
   if (o.u > 0) { if (R.stopHit(p.tr, o.u)) return 'stock stop'; R.advance(p.tr, o.u); }
   if (p.flip) return 'trend flip';
   if (R.noProgress(p.tr, o.min)) return 'no progress';
@@ -102,7 +104,12 @@ function create(d) {
     try { seenPass = passAt; await enter(r, observe(r, rows || {})); d.save(); } finally { busy = false; }
   }
 
+  let managing = false; // the 5 s loop, the 20 s tick and a manual close all call manage(); only one pass at a time, so one position can never be closed twice
   async function manage() {
+    if (managing) return; managing = true;
+    try { await manageOnce(); } finally { managing = false; }
+  }
+  async function manageOnce() {
     const r = d.rec(), k = r && r.autok; if (!k || !k.open.length) return;
     const by = await d.quotes(k.open.map(p => p.inst));
     let px = {}; try { px = await d.latest(Array.from(new Set(k.open.map(p => p.sym)))); } catch (e) { /* option and time exits still run */ }

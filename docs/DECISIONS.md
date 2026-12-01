@@ -342,3 +342,9 @@ James, verbatim: "1. yes 2. how 3. yes fresher 4. yes....also, update where we c
 ## 2026-12-01 — AUTO scoreboard card on James's page (James)
 James, verbatim: "can you give me a scoreboard card for 'auto' at the top panel", then "push", then "push now" (during market hours, after being told 1 manual TSLA trade and 4 CSK spreads were open).
 - A card under the manual tiles: auto today (closed + open), open now, closed today, win rate, switch state, and the closed total for all days with auto trades. Simulated, before fees. Display only; shown only on James's page. No change to server.js or trading.
+
+## 2026-12-01 (evening) — AUTO version 3: 9:45 ET start, break-even at +15%, 5 s exit checks (James)
+James, verbatim: "1. yes build and push 2. a yes, b. yes c. yes 3. maybe we push this line and have two options with the charts. the buble chart or the line chart." Answers to my follow-up: first entry "9:45 ET"; break-even "Arm at +15%"; line chart "Wait for v2".
+- Built: AUTO's first entry moves from 9:30 to 9:45 ET; new `break-even` exit (up 15%, then sell at the price paid); price exits checked every 5 s. Details and the in-sample caveat: STRATEGY_REGISTRY 2026-12-01. Forward paper only; not a test.
+- Line chart option on the cards: James chose to wait for v2 rules; study continues (docs/knowledge/algo-levels.md).
+- Overnight hold: James said "yes build and push" (rules approved 2026-11-30; separate commit).

@@ -30,7 +30,11 @@ async function openOne(h, sym, min) { min = min || 600; await h.pass(min, { [sym
 t('auto buys SPY and QQQ only (James 2026-11-30); the manual list keeps all ten; the session is 9:30 to close, flat one minute before it', () => {
   assert.deepStrictEqual(A.SYMS, ['SPY', 'QQQ']);
   const m = /\bMAN = \{ syms: (\[[^\]]*\])/.exec(SRC);assert.deepStrictEqual(JSON.parse(m[1].replace(/'/g, '"')), ['SPY', 'QQQ', 'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA', 'PLTR']);
-  assert.deepStrictEqual(A.hours(960), { first: 570, last: 955, flat: 959 }); assert.deepStrictEqual(A.hours(780), { first: 570, last: 775, flat: 779 });
+  assert.deepStrictEqual(A.hours(960), { first: 585, last: 955, flat: 959 }); assert.deepStrictEqual(A.hours(780), { first: 585, last: 775, flat: 779 }); // first entry 9:45 ET (James 2026-12-01, "a yes" and "9:45 ET")
+});
+t('version 3: no entry before 9:45 ET, entry allowed from 9:45', async () => {
+  const early = harness({ rec: { autoOn: true } }); await openOne(early, 'SPY', 582); assert.strictEqual(early.rec.autok.open.length, 0, 'an entry attempted at 9:43-9:44 is skipped');
+  const ok = harness({ rec: { autoOn: true } }); await openOne(ok, 'SPY', 584); assert.strictEqual(ok.rec.autok.open.length, 1, 'an entry at 9:45 goes through');
 });
 t('switch: a day record without the flag is OFF (no entry), only a real true turns it on, AUTO_ON=0 and Stop for the day block it', async () => {
   for (const [rec, master] of [[{}, true], [{ autoOn: 'false' }, true], [{ autoOn: 1 }, true], [{ autoOn: true }, false], [{ autoOn: true, shut: 'stopped by you' }, true]]) {
@@ -107,6 +111,25 @@ t('exits: option stop, give-back, stock stop on a fresh price, trend flip, no pr
   assert.deepStrictEqual(await run(async h => { await h.pass(602, { SPY: up(4) }); await h.pass(603, { SPY: down(4) }); await step(h, 1.9, 100); }), ['trend flip']);
   assert.deepStrictEqual(await run(h => step(h, 1.9, 100, 31 * 60000)), ['no progress']);
   assert.deepStrictEqual(await run(async h => { h.now = at(959, 5); h.setQuote('SPY', 1.9); h.px = { SPY: 100 }; await h.engine.manage(); }), ['time']);
+});
+t('version 3 break-even: once the bid has reached +15%, a fall back to the price paid sells; give-back, option stop and the +100% sell keep their place', async () => {
+  const run = async setup => { const h = harness({ rec: { autoOn: true } }); const p = await openOne(h, 'SPY'); assert.strictEqual(p.entryAsk, 2); await setup(h); return { reasons: h.rec.autok.trades.map(x => x.reason), open: h.rec.autok.open.length, pnl: h.rec.autok.pnl }; };
+  const step = async (h, bid, u) => { h.now += 20000; h.setQuote('SPY', bid); h.px = { SPY: u || 100.2 }; await h.engine.manage(); };
+  assert.deepStrictEqual(await run(async h => { await step(h, 2.3); await step(h, 2.0); }), { reasons: ['break-even'], open: 0, pnl: 0 }, 'peak exactly +15%, back to 2.00: sells at 0');
+  assert.deepStrictEqual(await run(async h => { await step(h, 2.29); await step(h, 2.0); }), { reasons: [], open: 1, pnl: 0 }, 'peak +14.5%: not armed');
+  assert.deepStrictEqual(await run(async h => { await step(h, 2.4); await step(h, 2.01); }), { reasons: [], open: 1, pnl: 0 }, 'armed but still above the price paid: held');
+  assert.deepStrictEqual(await run(async h => { await step(h, 2.4); await step(h, 1.4); }), { reasons: ['option stop'], open: 0, pnl: -60 }, 'a gap straight through the stop is the option stop');
+  assert.deepStrictEqual(await run(async h => { await step(h, 3.2); await step(h, 2.6); }).then(x => x.reasons), ['option give-back'], 'give-back is checked first');
+  assert.deepStrictEqual(await run(async h => { await step(h, 2.4); await step(h, 2.0, 99.6); }).then(x => x.reasons), ['break-even'], 'break-even comes before the stock stop');
+  assert.strictEqual(A.L.BE_ARM, 0.15);
+});
+t('version 3: the 5 s loop and the tick can never close one position twice; the 5 s loop is on the shared busy lock with a rate-limit rest', async () => {
+  const h = harness({ rec: { autoOn: true } }); await openOne(h, 'SPY'); h.now += 20000; h.setQuote('SPY', 1.40); h.px = { SPY: 100 };
+  await Promise.all([h.engine.manage(), h.engine.manage(), h.engine.manage()]); assert.strictEqual(h.rec.autok.trades.length, 1); assert.strictEqual(h.rec.autok.pnl, -60);
+  const fa = SRC.slice(SRC.indexOf('async function fastAuto()'), SRC.indexOf('async function manageSon()'));
+  assert.ok(/if \(P\.busy \|\| !P\.ctl\.running \|\| !S\.connected \|\| !ak \|\| !ak\.open\.length \|\| !marketOpen\(now\)/.test(fa) && fa.includes('P.busy = true') && fa.includes('finally { P.busy = false') && fa.includes('AF.pausedUntil = Date.now() + 60000') && fa.includes('await AUTO.manage()'), 'same guards as fastMan');
+  assert.ok(!/AUTO\.look|manageManB|mank/.test(fa), 'only the auto exits run in the 5 s loop');
+  assert.ok(/AUTO_FAST_MS > 0\) setInterval\(\(\) => \{ fastAuto\(\); \}, Math\.max\(2000, AUTO_FAST_MS\)\)/.test(SRC));
 });
 t('hours: entries run to 5 minutes before the close, early close included', async () => {
   for (const [close, bar, n] of [[960, 953, 1], [960, 955, 0], [780, 773, 1], [780, 775, 0]]) { const h = harness({ rec: { autoOn: true } }); h.close = close; await openOne(h, 'SPY', bar - 1); assert.strictEqual(h.rec.autok.open.length, n, close + ' ' + bar); }

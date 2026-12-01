@@ -460,6 +460,7 @@ function heartbeat() {
       busyS: P.busySince ? Math.round((Date.now() - P.busySince) / 1000) : 0, lastTickAgoS: P.lastTick ? Math.round((Date.now() - P.lastTick) / 1000) : null,
       msg: P.msg, tickErr: P.tickErr, saveErr: P.saveErr,
       manFast: typeof MF === 'undefined' ? null : { n: MF.n, last: MF.last, paused: Date.now() < MF.pausedUntil },
+      autoFast: typeof AF === 'undefined' ? null : { n: AF.n, last: AF.last, paused: Date.now() < AF.pausedUntil },
       bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '' },
       books: (typeof bookDiag === 'function') ? bookDiag() : null,
       scanBars, day: rec.day || null, trades: (rec.trades || []).length, shut: rec.shut || '',
@@ -1574,6 +1575,15 @@ async function fastMan() {
   P.busy = true; P.busySince = now; P.stage = 'fastMan';
   try { await manageManB(MANCFG, true); MF.n++; MF.last = new Date().toISOString(); } catch (e) { /* the 20 s tick will retry */ } finally { P.busy = false; P.busySince = 0; P.stage = ''; }
 }
+/* FAST CHECK OF AUTO TRADES (James 2026-12-01, "c. yes": 5 s instead of the 20 s tick, for the price-based exits: option stop, give-back, break-even, +100% sell, stock stop). Trend flip and no-progress are bar based and stay as they are. Same P.busy lock and 429 rest as fastMan; AUTO.manage also refuses to run twice at once. AUTO_FAST_MS=0 turns it off. Costs 2 extra requests per pass while an auto trade is open (option quote and latest stock price). */
+const AUTO_FAST_MS = process.env.AUTO_FAST_MS === undefined ? 5000 : +process.env.AUTO_FAST_MS || 0, AF = { n: 0, last: null, pausedUntil: 0 };
+async function fastAuto() {
+  const ak = P.rec && P.rec.autok, now = Date.now();
+  if (P.busy || !P.ctl.running || !S.connected || !ak || !ak.open.length || !marketOpen(now) || P.rec.day !== nowET().day) return;
+  if (!P.lastTick || now - P.lastTick > TICK_MS - 1500 || now < AF.pausedUntil) return;
+  P.busy = true; P.busySince = now; P.stage = 'fastAuto';
+  try { await AUTO.manage(); AF.n++; AF.last = new Date().toISOString(); } catch (err) { if (/\b429\b/.test(String(err && err.message))) AF.pausedUntil = Date.now() + 60000; /* the 20 s tick retries */ } finally { P.busy = false; P.busySince = 0; P.stage = ''; }
+}
 async function manageSon() { return manageManB(SONCFG); }
 async function manageGf() { return manageManB(GFCFG); }
 const MANUAL_BOOKS = { auto: ['autok', () => AUTO.manage()], man: ['mank', manageMan], son: ['sonk', manageSon], gf: ['gfk', manageGf], orb: ['orbk', manageOrb], orbn: ['orbnk', manageOrbN], x9: ['x9k', x9Manage], fp: ['fpk', fpManage], csk: ['csk', cskManage], cdr: ['cdrk', cdrManage] };
@@ -2275,6 +2285,7 @@ function load(){api('/api/status').then(function(x){s=x;draw()}).catch(function(
   slog('boot', { alpacaData: USE_ALPACA, db: !!pool, tickMs: TICK_MS, running: !!P.ctl.running, node: process.version });
   setInterval(() => { fastPos(); }, FAST_MS);
   if (MAN_FAST_MS > 0) setInterval(() => { fastMan(); }, Math.max(2000, MAN_FAST_MS));
+  if (AUTO_FAST_MS > 0) setInterval(() => { fastAuto(); }, Math.max(2000, AUTO_FAST_MS));
   setInterval(() => { if (!S.connected && !S.connecting && !S.needsLogin) connect(); }, 60000);
   server.listen(PORT, () => console.log('listening on ' + PORT + ' paper mode, running=' + P.ctl.running));
 setTimeout(async () => { try { if (await kget('bt5')) return; await kset('bt5', await backtest5(+process.env.BT2_DAYS || 365)); } catch (e) { try { await kset('bt5', { error: String(e && e.message || e) }); } catch (e2) {} } }, 100000); // ORB re-check once, saved to kv 'bt5'
