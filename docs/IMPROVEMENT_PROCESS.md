@@ -36,3 +36,4 @@ James says "run a review". Same steps, covering the period he names (default: si
 | Date | Period | Findings in EXPERIMENT_LOG | Proposals sent |
 |---|---|---|---|
 | 2026-11-30 (James asked) | 11-30, plus all manual days | 2026-11-30 review entry | Auto exit check every 5 s (offered); questions on 15:59 sale of later expiries |
+| 2026-12-01 (James asked) | auto, 11-30 and 12-01 (18 trades) | 2026-12-01 AUTO review entry | Candidates only: no entries in the first minutes, a break-even rule once up 15-30%, 5 s checks. None approved |

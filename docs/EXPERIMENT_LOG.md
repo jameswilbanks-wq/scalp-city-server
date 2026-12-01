@@ -161,3 +161,23 @@ All manual days (4: 11-24, 25, 27, 30): -24, +875, +626, -372 = +$1,105, average
 Check timing: exits sold below the rule line by $29 (auto, 2 trades; $24 is one give-back) and $40 (manual, 11 stop/trail exits). Upper bound on what faster checks could save; line fills are not guaranteed. Auto exits are checked every 20 s, James's manual every 5 s.
 Hypothetical later-sale comparisons (1-minute trade close minus half the exit spread; not bids; one day; all tried): own sells +5m +$186, +15m -$176, last -$1,308; guard stops +$263, +$160, +$61; trail stops -$95, +$5, -$333. Not evidence for a rule change.
 Spread cost vs midpoint, 31 rows: about $273. Prices come from Alpaca's indicative option feed.
+
+## 2026-12-01 — Requested review: AUTO trades (read-only; forward-paper, simulated fills, before commissions; descriptive only)
+James asked what could be improved. Data: every `autok.trades` row, 2 trading days (11-30: 3 trades on 10 tickers; 12-01: 15 trades, SPY/QQQ same-day, no daily limit). All tried cuts are listed. Far below the project minimum of 100 trades for any claim.
+- **Total -$5 over 18 trades (7 won), average -$2.50 per trading day (2 days).** 12-01 +$35 on 15 trades (6 won); 11-30 -$40. Without the single best trade (QQQ +$253, hit the +100% sell) the 17 others total -$258.
+- **By exit:** option stop (-30%) 6 trades -$217; stock stop 5 trades -$180 (none of the 11 stop exits won); option give-back 5 trades +$124; +100% target 1 trade +$253; no progress 1 trade +$15. Average loss about -$36, average give-back win +$25.
+- **Entries in the first 8 minutes after the open (before 9:38 ET): 5 trades, 1 won, -$160** (11-30: 3, 12-01: 2). Later entries: 13 trades, +$155 (+$253 of it one trade; without it -$98). The 12-01 pair at 9:32 and 9:33 ET were stopped out within 1-2 minutes for -$61 and -$59 (premium $2.47 and $2.91, a larger dollar loss per stop than later trades at $0.60-1.50).
+- **By signals agreeing (the server's ranking count):** 5 agreeing 3 trades, 0 won, -$100; 4 agreeing 11 trades +$194 (the +$253 trade is in this group); 3 agreeing 4 trades, 1 won, -$99. Counts too small to tell; the 5-agreeing result is the opposite of "more agreement ranks first".
+- **Reversals:** three losers had been up 5-29% before they fell to a stop (SPY 739 at 10:04 CT peak +15%, QQQ 667 +29%, QQQ 668 +5%). The give-back sell arms only at +50%, so these were never protected. A rule to change that is untested and is the sort that tends to cut winners too.
+- **Check timing:** the 6 option stops filled $21 in total below the -30% line; the one give-back overshoot was AMZN 11-30 (sold at +9% against a +30% line, about $21). That is an upper bound for 5-second checks; indicative quotes mean a fill is not guaranteed.
+- **Same contract repeated:** SPY 739 was bought 6 times on 12-01 (net -$49).
+- **Not checked:** whether price recovered after each stop (needs underlying bars), and fees.
+- **Candidates, nothing changed, each needs James's yes and a pre-registered test first:** (a) no entries in the first N minutes; (b) a break-even or trailing rule once up 15-30%; (c) 5-second exit checks (offered 11-30, still open). The original frozen spec limited entries to 2 losing trades a day and began at 10:00 ET; both were removed for v2 on purpose, to gather data. Had the 2-loss limit applied on 12-01, the first 2 trades lost -$120 and the 13 later trades (+$155) would not have been taken.
+
+## 2026-12-01 — Algo lines study (research only; nothing built, no trading change)
+Notes in `docs/knowledge/algo-levels.md`, sample code in `docs/knowledge/replay-sample/`. Not scored yet; no result about profit. Facts so far:
+- v1 line engine (two consecutive turns joined): 3 channels in 95 minutes of 12-01, first line 10:07 ET, the host's chart had about 20. No match by eye. No-hindsight check passed.
+- The host's new lines are copies of angles already on the chart, placed on a recent turn (4 of 4 measured on 12-01, 1-14 minutes after the turn). Angles are set per day from early turns (11-20, 12-01 and Sept 24 all differ). Thickness changes after drawing (seen once on 12-01, 10:00-10:02 ET).
+- The 12-01 stream replay (76 frames, 09:32-12:02 ET) is the best source; about 12 of 76 reviewed. The 38 `live2_` frames were pre-market and are unusable.
+- Dev days fixed before chart viewing: 12-01 and 11-20. Holdout (not viewed): 11-05, 11-09, 11-24. The scoring rule and two random baselines are written in the note before any holdout view. v2 rules are drafts, not coded.
+- Variants tried so far: v1 (one run, one rule set, did not match). No v2 variant run.

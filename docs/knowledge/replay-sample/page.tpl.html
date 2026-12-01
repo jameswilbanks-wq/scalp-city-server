@@ -1,0 +1,162 @@
+<title>SPY Channel Replay</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* One column: status line, chart, replay controls, what happened, rules. */
+:root{--bg:#f4f6f8;--panel:#fff;--fg:#16202b;--mut:#5b6875;--line:#d9dfe5;--up:#12856f;--dn:#c23b4a;--rise:#2563c9;--fall:#b35c00;--flat:#7a4fb5;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f141b;--panel:#171e27;--fg:#e8eef4;--mut:#98a6b4;--line:#2a3542;--up:#2fc2a4;--dn:#f06a78;--rise:#6ea8ff;--fall:#ffa94d;--flat:#c3a1f5;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f141b;--panel:#171e27;--fg:#e8eef4;--mut:#98a6b4;--line:#2a3542;--up:#2fc2a4;--dn:#f06a78;--rise:#6ea8ff;--fall:#ffa94d;--flat:#c3a1f5;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:900px;margin:0 auto;padding-block:18px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+h1{font-size:1.35rem;margin:0}h2{font-size:1rem;margin:0 0 6px}p{margin:0}
+.mut{color:var(--mut);font-size:.88rem}
+.tag{display:inline-block;border:1px solid var(--fall);color:var(--fall);border-radius:4px;padding:0 6px;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle;margin-left:6px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+#now{font-variant-numeric:tabular-nums;font-weight:600}
+#chart{width:100%;display:block;margin-top:6px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+button{font:inherit;font-size:.9rem;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;min-height:38px}
+button[aria-pressed="true"]{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--rise);outline-offset:2px}
+input[type=range]{width:100%;margin-top:10px}
+label{display:inline-flex;gap:6px;align-items:center;font-size:.9rem}
+.key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;color:var(--mut);margin-top:8px}
+.key i{display:inline-block;width:18px;border-top:3px solid;vertical-align:middle;margin-right:5px}
+ul{margin:0;padding-left:18px;display:grid;gap:4px}
+#log{list-style:none;padding:0}
+#log button{width:100%;text-align:left;font-variant-numeric:tabular-nums}
+</style>
+<main>
+  <header>
+    <h1>SPY channel replay <span class="tag">untested</span></h1>
+    <p class="mut">Tuesday, Dec 1, 2026. One-minute prices from the IEX exchange feed, 9:30 to 11:04 AM Eastern. These are my rules copying the idea in the videos, not the host's own lines. Nothing in your trading app uses this.</p>
+  </header>
+  <section class="panel">
+    <p id="now" aria-live="polite"></p>
+    <svg id="chart" role="img" aria-label="SPY one-minute chart with channel lines as they stood at the selected minute"></svg>
+    <input id="scrub" type="range" min="0" step="1" aria-label="Minute of the replay">
+    <div class="row">
+      <button id="play">Play</button><button id="back">Back 1 min</button><button id="fwd">Ahead 1 min</button>
+    </div>
+    <div class="row">
+      <button data-win="30">30 min</button><button data-win="60">60 min</button><button data-win="0">All day</button>
+      <label><input type="checkbox" id="all"> Show every active line</label>
+      <label><input type="checkbox" id="flat" checked> Flat lines</label>
+    </div>
+    <div class="key">
+      <span><i style="border-color:var(--rise)"></i>Rising channel</span>
+      <span><i style="border-color:var(--fall)"></i>Falling channel</span>
+      <span>Thin and faded: the stretch used to draw it</span>
+      <span>Solid: after it appeared</span>
+      <span>Dashed: broken</span>
+      <span><i style="border-color:var(--flat)"></i>Flat line</span>
+    </div>
+    <p class="mut" id="off"></p>
+  </section>
+  <section class="panel">
+    <h2>What happened at the lines, up to this minute</h2>
+    <ul id="log"></ul>
+    <p class="mut">Tap an entry to jump to it. One morning can't show whether these reactions happen more often than chance.</p>
+  </section>
+  <section class="panel">
+    <h2>The rules used here</h2>
+    <ul>
+      <li>A turn counts only after 3 more minutes (small channels) or 8 more minutes (large channels) fail to go past it.</li>
+      <li>Rising channel: two low turns in a row, the second higher. Falling channel: two high turns in a row, the second lower. The parallel line runs through the farthest point on the other side.</li>
+      <li>No channel if price already closed more than 10 cents outside it, or if it is under 20 cents wide.</li>
+      <li>Rejected: price comes within 10 cents of a line, closes back more than 10 cents inside, and the candle points away from the line.</li>
+      <li>Broken: a close more than 10 cents outside on a large candle (body 1.5 times the recent middle size), or two such closes in a row.</li>
+      <li>Failed return: within 15 minutes of a break, price comes back to the line and turns away on the broken side.</li>
+      <li>An unbroken line is dropped 90 minutes (small) or 180 minutes (large) after its second turn.</li>
+    </ul>
+    <p class="mut" style="margin-top:8px">I chose these numbers before running them on today and haven't changed them since. The host gives no numbers for any of these.</p>
+  </section>
+</main>
+<script>
+/*ENGINE*/
+var D = /*DATA*/;
+var B = D.min, E = makeEngine(B);
+B.forEach(function (_, i) { E.step(i); });
+var $ = function (id) { return document.getElementById(id); };
+var cur = 0, win = 60, timer = null;
+function clock(i) { var t = 570 + B[i][0], h = Math.floor(t / 60); return ((h + 11) % 12 + 1) + ':' + String(t % 60).padStart(2, '0'); }
+var closes = D.day.map(function (d) { return d[3]; }), prev = D.day[D.day.length - 1];
+function flats(i) {
+  var f = [['Prior day high', prev[1]], ['Prior day low', prev[2]], ['Prior day close', prev[3]]];
+  [5, 20, 200].forEach(function (n) { var s = closes.slice(-(n - 1)).reduce(function (a, b) { return a + b; }, 0); f.push([n + '-day average', (s + B[i][4]) / n]); });
+  return f;
+}
+function active(i) {
+  var live = E.lines.filter(function (l) { return l.born <= i && (l.dead === null || l.dead > i); });
+  if ($('all').checked) return live;
+  var c = B[i][4], above = [], below = [];
+  live.forEach(function (l) { (val(l, i) >= c ? above : below).push(l); });
+  var near = function (a, b) { return Math.abs(val(a, i) - c) - Math.abs(val(b, i) - c); };
+  return above.sort(near).slice(0, 2).concat(below.sort(near).slice(0, 2));
+}
+var WORDS = { 'rejected': 'rejected at', 'break-big': 'broke on a large candle through', 'break-two': 'broke (two closes) through', 'failed-return': 'failed to get back through', 'false-break': 'came back inside after breaking' };
+function evText(v) {
+  return clock(v.i) + '  Price ' + WORDS[v.kind] + ' the ' + (v.rail === 'base' ? (v.dir > 0 ? 'bottom' : 'top') : (v.dir > 0 ? 'top' : 'bottom')) + ' of a ' + (v.scale === 'long' ? 'large ' : 'small ') + (v.dir > 0 ? 'rising' : 'falling') + ' channel near $' + v.price.toFixed(2);
+}
+function draw() {
+  var svg = $('chart'), W = Math.max(280, svg.parentNode.clientWidth - 26), H = W < 520 ? 340 : 440, R = 52, pad = 8, ahead = 6;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H);
+  var from = win ? Math.max(0, cur - win + 1) : 0, to = Math.max(from + (win || 40), cur + 1) + ahead;
+  var seen = B.slice(from, cur + 1);
+  var lo = Math.min.apply(null, seen.map(function (b) { return b[3]; })), hi = Math.max.apply(null, seen.map(function (b) { return b[2]; }));
+  var m = Math.max(0.4, (hi - lo) * 0.12); lo -= m; hi += m;
+  var X = function (i) { return pad + (i - from + 0.5) / (to - from) * (W - R - pad); }, Y = function (p) { return 8 + (hi - p) / (hi - lo) * (H - 30); };
+  var s = '<defs><clipPath id="cp"><rect x="' + pad + '" y="4" width="' + (W - R - pad) + '" height="' + (H - 24) + '"/></clipPath></defs>';
+  var step = [0.25, 0.5, 1, 2, 5].filter(function (g) { return (hi - lo) / g <= 7; })[0] || 5;
+  for (var g = Math.ceil(lo / step) * step; g < hi; g += step) s += '<line x1="' + pad + '" x2="' + (W - R) + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="var(--line)"/><text x="' + (W - R + 5) + '" y="' + (Y(g) + 4) + '" font-size="11" fill="var(--mut)">' + g.toFixed(2) + '</text>';
+  var every = (to - from) > 70 ? 30 : 10;
+  for (var t = from; t < to; t++) if ((570 + t) % every === 0 && t < B.length) s += '<text x="' + X(t) + '" y="' + (H - 6) + '" font-size="11" text-anchor="middle" fill="var(--mut)">' + clock(t) + '</text>';
+  s += '<g clip-path="url(#cp)">';
+  var off = [];
+  if ($('flat').checked) flats(cur).forEach(function (f) {
+    if (f[1] > lo && f[1] < hi) s += '<line x1="' + pad + '" x2="' + (W - R) + '" y1="' + Y(f[1]) + '" y2="' + Y(f[1]) + '" stroke="var(--flat)" stroke-dasharray="2 4"/><text x="' + (pad + 3) + '" y="' + (Y(f[1]) - 3) + '" font-size="11" fill="var(--flat)">' + f[0] + ' ' + f[1].toFixed(2) + '</text>';
+    else off.push(f[0] + ' $' + f[1].toFixed(2));
+  });
+  var cw = Math.max(1.5, (W - R - pad) / (to - from) * 0.65);
+  for (var i = from; i <= cur; i++) {
+    var b = B[i], c = b[4] >= b[1] ? 'var(--up)' : 'var(--dn)';
+    s += '<line x1="' + X(i) + '" x2="' + X(i) + '" y1="' + Y(b[2]) + '" y2="' + Y(b[3]) + '" stroke="' + c + '"/><rect x="' + (X(i) - cw / 2) + '" y="' + Y(Math.max(b[1], b[4])) + '" width="' + cw + '" height="' + Math.max(1, Math.abs(Y(b[1]) - Y(b[4]))) + '" fill="' + c + '"/>';
+  }
+  var shown = active(cur);
+  shown.forEach(function (l) {
+    var col = l.dir > 0 ? 'var(--rise)' : 'var(--fall)', w = l.scale === 'long' ? 2.8 : 1.7, broke = l.broke !== null && l.broke <= cur;
+    var seg = function (a, z, extra) { return '<line x1="' + X(a) + '" y1="' + Y(val(l, a)) + '" x2="' + X(z) + '" y2="' + Y(val(l, z)) + '" stroke="' + col + '" ' + extra + '/>'; };
+    s += seg(l.a, l.born, 'stroke-width="1" opacity="0.45"') + seg(l.born, cur + ahead, 'stroke-width="' + w + '"' + (broke ? ' stroke-dasharray="6 4"' : ''));
+    if (l.rail === 'base') [l.a, l.b].forEach(function (a) { s += '<circle cx="' + X(a) + '" cy="' + Y(val(l, a)) + '" r="3" fill="' + col + '"/>'; });
+  });
+  var ids = {}; shown.forEach(function (l) { ids[l.id] = 1; });
+  E.events.forEach(function (v) { if (v.i <= cur && v.i >= from && ids[v.id]) s += '<circle cx="' + X(v.i) + '" cy="' + Y(v.price) + '" r="6" fill="none" stroke="var(--fg)" stroke-width="1.5"/>'; });
+  s += '</g>';
+  var last = B[cur][4];
+  s += '<rect x="' + (W - R + 1) + '" y="' + (Y(last) - 9) + '" width="' + (R - 2) + '" height="18" rx="3" fill="var(--fg)"/><text x="' + (W - R + 5) + '" y="' + (Y(last) + 4) + '" font-size="11" fill="var(--bg)">' + last.toFixed(2) + '</text>';
+  svg.innerHTML = s;
+  var live = E.lines.filter(function (l) { return l.born <= cur && (l.dead === null || l.dead > cur); }).length;
+  $('now').textContent = clock(cur) + ' AM Eastern  ·  SPY $' + last.toFixed(2) + '  ·  ' + (live ? shown.length + ' of ' + live + ' active lines shown' : 'no channel lines yet at this minute');
+  $('off').textContent = off.length ? 'Flat lines beyond this view: ' + off.join(', ') + '.' : '';
+  $('scrub').value = cur;
+  var past = E.events.filter(function (v) { return v.i <= cur; }).reverse();
+  $('log').innerHTML = past.length ? past.map(function (v) { return '<li><button data-i="' + v.i + '">' + evText(v) + '</button></li>'; }).join('') : '<li class="mut">Nothing yet.</li>';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-win]'), function (el) { el.setAttribute('aria-pressed', String(+el.dataset.win === win)); });
+}
+function go(i) { cur = Math.max(0, Math.min(B.length - 1, i)); draw(); }
+function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; }
+$('play').onclick = function () {
+  if (timer) return stop();
+  if (cur >= B.length - 1) go(0);
+  $('play').textContent = 'Pause';
+  timer = setInterval(function () { if (cur >= B.length - 1) stop(); else go(cur + 1); }, 450);
+};
+$('back').onclick = function () { stop(); go(cur - 1); };
+$('fwd').onclick = function () { stop(); go(cur + 1); };
+$('scrub').max = B.length - 1;
+$('scrub').oninput = function () { stop(); go(+this.value); };
+$('all').onchange = $('flat').onchange = draw;
+Array.prototype.forEach.call(document.querySelectorAll('[data-win]'), function (el) { el.onclick = function () { win = +el.dataset.win; draw(); }; });
+$('log').onclick = function (e) { var b = e.target.closest('button'); if (b) { stop(); go(+b.dataset.i); } };
+window.addEventListener('resize', draw);
+go(51); // 10:21, the first failed return
+</script>
