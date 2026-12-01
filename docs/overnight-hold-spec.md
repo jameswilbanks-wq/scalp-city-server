@@ -1,6 +1,12 @@
-# Holding a manual trade overnight (RULES APPROVED by James 2026-11-30; NOT built yet)
+# Holding a manual trade overnight (RULES APPROVED by James 2026-11-30; BUILT 2026-12-01)
 
-James: "yes, let's look into holding over night.", then "2. yes, rules look correct. approved." Separate build and deploy. Until then every manual trade is still sold at 15:59 ET.
+James: "yes, let's look into holding over night.", then "2. yes, rules look correct. approved." and on 2026-12-01 "1. yes build and push".
+**Built (code `hold_overnight.js`, wired in `server.js`; tests `test/overnight_hold.test.js`, 14 cases).** Against the "Needed before live" list below:
+- Carry: at the first tick of each ET day (and after any restart) held trades are copied from earlier `rec:` rows into today's `mank.open` (dedupe by contract + first-buy time; today's row saved before the old row gets `carriedTo`; retried every 30 s on a database error). An option that expired while the server was down is journaled at 0 and flagged `unmanaged`.
+- Held trades are never touched outside 9:30 to the close; a carried trade also waits for a quote updated today; automatic stops and the trail arm wait until 9:35 ET and the opening quote does not change the high; manual sell works from 9:31 once a quote from today exists.
+- Sell time: held and expiring later = no time sale; on expiry day 15:59 or one minute before the calendar close (early close). Not held = unchanged.
+- Switch: James's page only, two taps, only for an option that expires after today, off on every new trade; `POST /api/hold`.
+- Unknowns: not yet run through a real overnight; the calendar close is read from Alpaca; a quote with no `updated_at` counts as "not from today" for a carried trade.
 
 ## What the code does today
 - Every manual book (James, son, gf) sells all open trades at 15:59 ET, whatever the expiry (`flatMin: MAN.flat`).

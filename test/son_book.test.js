@@ -14,7 +14,7 @@ function build(o) {
   const pickContract = async (sym, dir) => { calls.pick++; return { qAge: 1000, inst: 'opt-' + sym + (env.k || ''),strike: 710, exp: '2026-11-27', type: dir > 0 ? 'call' : 'put', ask: env.ask, bid: env.bid, iv: 0.2, delta: dir * 0.5 }; };
   const rh = async (n, a) => ({ results: a.instrument_ids.map(i => ({ quote: { instrument_id: i, bid_price: String(env.bid), ask_price: String(env.ask), updated_at: new Date(Date.now() - (env.stale ? 600000 : 1000)).toISOString() } })) });
   const stubs = [P, { syms: ['SPY', 'QQQ'] }, () => env.open, () => ({ min: env.min, day: '2026-11-27' }), pickContract, (...a) => { calls.sig.push(a); }, () => {}, rh, d => new Date(d).toISOString(), ['SPY', 'QQQ'], o.cap === undefined ? 1200 : o.cap, false, { syms: ['SPY', 'QQQ'], width: 2, min: 660 }, { on: true, min: 750 }, async () => [{ t: Date.now() - 30000, c: 200 }]];
-  const api = new Function(...NAMES, CODE + '\nreturn { manualEnter, manualEnterSon, manageMan, manageSon, manualCloseBook, guardCfg, cleanGuard, MAN, MANCFG, SONCFG };')(...stubs);
+  const api = new Function(...NAMES, 'HO', 'autoCloseMin', CODE + '\nreturn { manualEnter, manualEnterSon, manageMan, manageSon, manualCloseBook, guardCfg, cleanGuard, MAN, MANCFG, SONCFG };')(...stubs, require('../hold_overnight.js'), async () => null);
   return Object.assign({ P, env, calls }, api);
 }
 

@@ -15,6 +15,7 @@ const Orb15 = require('./orb15.js');
 const AiOverlay = require('./ai_overlay.js');
 const OrderFlow = require('./orderflow.js');
 const AutoLive = require('./auto_live.js');
+const HO = require('./hold_overnight.js'); // James's manual book: hold a trade overnight (James 2026-12-01 "yes build and push"); pure rules, see docs/overnight-hold-spec.md
 const OL = require('./openlog.js');
 
 const PORT = +process.env.PORT || 3000;
@@ -542,6 +543,24 @@ async function pickContract(sym, dir, px, maxPrem, dteOverride) { // dteOverride
 
 function newRec(day) { return { day, cskOff: true /* James 2026-11-27: CSK auto entries start OFF each new day; the deck switch turns them on */, trades: [], signals: [], pnl: 0, losers: 0, shut: '', pos: null, blockUntil: 0, sh: { open: [], trades: [], pnl: 0 }, orbk: { open: [], trades: [], pnl: 0, done: {} }, cdrk: { open: [], trades: [], pnl: 0, done: {}, haltedToday: false } }; }
 async function loadDay(day) { P.rec = (await kget('rec:' + day)) || newRec(day); P.rec.sh = P.rec.sh || { open: [], trades: [], pnl: 0 }; P.rec.orbk = P.rec.orbk || { open: [], trades: [], pnl: 0, done: {} }; P.rec.cdrk = P.rec.cdrk || { open: [], trades: [], pnl: 0, done: {}, haltedToday: false }; }
+/* HOLD OVERNIGHT, carry step (James 2026-12-01). Held trades are copied from the newest earlier day rows into today's record, once (hold_overnight.js dedupes by contract and first-buy time). Today's record is saved BEFORE the old rows are marked carriedTo. P.carryDay is set only when it worked, so a database error is retried by the tick. */
+async function carryHeldTrades(day) {
+  try {
+    const rows = (await kscan('rec:', 14)).filter(x => x.key < 'rec:' + day);
+    const r = HO.carry(P.rec, rows, day, ms => Engine.et(ms).day);
+    if (r.carried || r.expired) await saveRec();
+    if (P.saveErr) throw new Error(P.saveErr);
+    if (process.env.FREEZE_SAVE === '1') throw new Error('saves are frozen (FREEZE_SAVE=1): old rows are not marked');
+    for (const m of r.marks) { const v = await kget(m.key), ids = new Set(m.ids); let n = 0; ((v && v.mank && v.mank.open) || []).forEach(p => { if (ids.has(HO.idOf(p)) && !p.carriedTo) { p.carriedTo = day; n++; } }); if (n) await kset(m.key, v); }
+    P.carryDay = day; if (r.carried || r.expired) slog('hold_carry', { day, carried: r.carried, expired: r.expired });
+  } catch (e) { slog('hold_carry_error', { day, e: String((e && e.message) || e).slice(0, 100) }); }
+}
+async function refreshNextSess(day) { // the next trading day after `day` from Alpaca's calendar, for the "Hold overnight" label (display only)
+  if (!USE_ALPACA || P.nextSessDay === day || Date.now() - (P.nextSessTry || 0) < 60000) return;
+  P.nextSessTry = Date.now();
+  const end = new Date(Date.parse(day + 'T12:00:00Z') + 12 * 86400000).toISOString().slice(0, 10), rows = await apTradeGet('/v2/calendar', { start: day, end });
+  const nx = (rows || []).map(x => x.date).filter(d => d > day).sort()[0]; if (nx) { P.nextSess = nx; P.nextSessDay = day; }
+}
 let saveQ = Promise.resolve();
 function saveRec() {
   if (!P.rec) return saveQ;
@@ -1363,8 +1382,10 @@ async function tick() {
         if (P.rec.pos.trig === 'sweep' && P.rec.pos.real) { try { await alpacaSell1(P.rec.pos.inst, P.rec.pos.qty || 1, 'sweep-flatten-eod-' + Date.now()); } catch (e) { /* best effort: log the gap below either way */ } }
         P.rec.trades.push({ sym: P.rec.pos.sym, type: P.rec.pos.type, strike: P.rec.pos.strike, exp: P.rec.pos.exp, entryT: iso(P.rec.pos.t0), entryAsk: P.rec.pos.entryAsk, exitBid: null, pnl: 0, reason: 'unmanaged: left open overnight (paper)', unmanaged: true, inst: P.rec.pos.inst }); P.rec.pos = null; await saveRec();
       }
-      P.stage = 'loadDay'; P.seenSig = {}; await loadDay(day); slog('new_day', { day });
+      P.stage = 'loadDay'; P.seenSig = {}; if (P.rec && P.rec.mank && P.rec.mank.open.some(x => x.hold)) { try { await saveRec(); } catch (e) { /* the carry below reads the saved row */ } } await loadDay(day); slog('new_day', { day });
     }
+    if (P.carryDay !== day && Date.now() - (P.carryTry || 0) > 30000) { P.carryTry = Date.now(); P.stage = 'carry'; await carryHeldTrades(day); } // held trades come from the saved earlier row: after a restart, a weekend or a holiday too; retried every 30 s until it works
+    refreshNextSess(day).catch(() => {});
     // limits are off for paper: lift any automatic stop-for-the-day left in today's journal (keeps the manual one)
     if (process.env.ENFORCE_LIMITS !== '1' && P.rec && ['trades', 'losers', 'loss', 'target'].includes(P.rec.shut)) { P.rec.shut = ''; saveRec(); }
     if (!P.ctl.running) { P.msg = 'Stopped. Press START on the dashboard to begin.'; return; }
@@ -1551,21 +1572,38 @@ async function manageManB(cfg, lazy) { // lazy (the 5 s manual loop only): save 
   try {
     const qd = await rh('get_option_quotes', { instrument_ids: mk.open.map(x => x.inst) }), by = {};
     (qd.results || []).forEach(z => { if (z.quote) by[z.quote.instrument_id] = z.quote; });
-    const e = nowET(), g = guardCfg(cfg), row = (p, bid, n, reason) => { const pnl = Math.round((bid - p.entryAsk) * 100 * n * 100) / 100, u = P.info[p.sym] && P.info[p.sym].bar && P.info[p.sym].bar.c; mk.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, pnl, peakBid: p.peak, reason, trailArmT: p.trailAt ? iso(p.trailAt) : null, inst: p.inst, trig: 'manual', qty: n, entryU: p.entryU, exitU: u || null, entryQAge: p.qAge, exitQAge: p.live.age, lots: p.lots ? p.lots.slice() : undefined }); mk.pnl = Math.round((mk.pnl + pnl) * 100) / 100; };
+    const e = nowET(), now0 = Date.now(), inSession = marketOpen(now0), closeMin = mk.open.some(x => x.hold) ? await autoCloseMin(e.day) : null, g = guardCfg(cfg), row = (p, bid, n, reason) => { const pnl = Math.round((bid - p.entryAsk) * 100 * n * 100) / 100, u = P.info[p.sym] && P.info[p.sym].bar && P.info[p.sym].bar.c; mk.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, pnl, peakBid: p.peak, reason, trailArmT: p.trailAt ? iso(p.trailAt) : null, inst: p.inst, trig: 'manual', qty: n, entryU: p.entryU, exitU: u || null, entryQAge: p.qAge, exitQAge: p.live.age, lots: p.lots ? p.lots.slice() : undefined }); mk.pnl = Math.round((mk.pnl + pnl) * 100) / 100; };
     for (const p of mk.open.slice()) {
       const q = by[p.inst]; if (!q) continue; const bid = +q.bid_price; if (!(bid >= 0)) continue;
-      const due = e.min >= p.flatMin; // a stale quote never blocks a manual close or the 15:59 flat
+      const pl = HO.plan(p, { e, inSession, closeMin, qMs: q.updated_at ? Date.parse(q.updated_at) : null, nowMs: now0 }); // HOLD OVERNIGHT (James 2026-12-01): a held trade is never touched outside 9:30 to the close, waits for a quote from today, and has no automatic stop before 9:35 ET; a trade that is not held behaves as before
+      if (pl.skip) continue;
+      const due = pl.due, wait = pl.wait; // a stale quote never blocks a manual close or the 15:59 flat
       if (!p.manual && !p.sellQty && !due && q.updated_at && Date.now() - Date.parse(q.updated_at) > 180000) continue;
-      p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {} // open-position price log, logging only (openlog.js)
+      if (!wait) p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {} // open-position price log, logging only (openlog.js)
       if (p.sellQty) { const n = p.sellQty; p.sellQty = 0; if (Number.isInteger(n) && n >= 1 && n < p.qty) { row(p, bid, n, 'manual partial'); p.qty -= n; continue; } p.manual = true; }
-      if (!p.manual && !due && g.on && !p.trailAt && g.mode === 'trail' && bid >= p.entryAsk * (1 + g.gain / 100)) { p.trailAt = Date.now(); p.trailArmBid = bid; } // +gain% ARMS the trailing stop, it does not sell (James 2026-11-27)
-      const reason = p.manual ? 'manual' : due ? 'time' : !g.on ? null : p.trailAt ? (bid <= p.peak * (1 - g.trail / 100) ? 'trail stop' : null) : g.mode === 'close' && bid >= p.entryAsk * (1 + g.gain / 100) ? 'guard target' : bid <= p.entryAsk * (1 - g.loss / 100) ? 'guard stop' : null;
+      if (!p.manual && !due && !wait && g.on && !p.trailAt && g.mode === 'trail' && bid >= p.entryAsk * (1 + g.gain / 100)) { p.trailAt = Date.now(); p.trailArmBid = bid; } // +gain% ARMS the trailing stop, it does not sell (James 2026-11-27)
+      const reason = p.manual ? 'manual' : due ? 'time' : (!g.on || wait) ? null : p.trailAt ? (bid <= p.peak * (1 - g.trail / 100) ? 'trail stop' : null) : g.mode === 'close' && bid >= p.entryAsk * (1 + g.gain / 100) ? 'guard target' : bid <= p.entryAsk * (1 - g.loss / 100) ? 'guard stop' : null;
       if (reason) { row(p, bid, p.qty, reason); mk.open = mk.open.filter(x => x !== p); }
     }
     if (lazy && mk.trades.length === n0) saveRecSoon(); else saveRec();
   } catch (err) { if (/\b429\b/.test(String(err && err.message))) MF.pausedUntil = Date.now() + 60000; /* never disturb another book; after a rate limit the 5 s loop rests, the 20 s tick carries on */ }
 }
 async function manageMan() { return manageManB(MANCFG); }
+/* HOLD OVERNIGHT switch (James 2026-12-01). One open trade of James's manual book: on = keep it past 15:59 ET (only if it expires after today), off = sold at 15:59 ET as before. Off by default on every new trade. */
+function setHold(sym, t0, on) {
+  const r = P.rec, mk = r && r.mank; sym = String(sym).toUpperCase();
+  if (on !== '1' && on !== '0') return { ok: false, error: 'on must be 1 or 0' };
+  const p = mk && mk.open.find(x => x.sym === sym && String(x.t0) === String(t0));
+  if (!p) return { ok: false, error: 'that position is not open (it may have just closed)' };
+  if (p.manual || p.sellQty) return { ok: false, error: 'that trade is being sold right now' };
+  if (on === '1') {
+    if (r.day !== nowET().day) return { ok: false, error: 'the trading day is changing; try again in a moment' };
+    if (!HO.canHold(p, r.day)) return { ok: false, error: 'this option expires today, so it is sold at 3:59 PM ET; only an option that expires after today can be held overnight' };
+  }
+  p.hold = on === '1'; p.holdAt = p.hold ? iso(Date.now()) : null; saveRec();
+  slog('hold_set', { sym, on: p.hold, exp: p.exp });
+  return { ok: true, hold: p.hold, exp: p.exp };
+}
 /* FAST CHECK OF JAMES'S MANUAL TRADES (James's yes 2026-11-30: "check manual trades every 5 seconds"). Re-prices mank and runs its guardrails between ticks, so its stops can trigger on prices the 20 s tick never saw. Guest, auto and strategy books stay on the tick. Same P.busy lock as the tick and a manual close, so one position cannot be closed twice. It stands down when the next tick is nearly due (a tick that finds P.busy is skipped for every book). MAN_FAST_MS=0 turns it off. */
 const MAN_FAST_MS = process.env.MAN_FAST_MS === undefined ? 5000 : +process.env.MAN_FAST_MS || 0, MF = { n: 0, last: null, pausedUntil: 0 };
 async function fastMan() {
@@ -2159,6 +2197,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && u.pathname === '/api/cskday') { const on = u.searchParams.get('on'); if (on !== '1' && on !== '0') return send(res, 400, { ok: false, error: 'on must be 1 or 0' }); if (!P.rec) return send(res, 503, { ok: false, error: 'no record for today yet' }); P.rec.cskOff = on === '0'; try { saveRec(); } catch (e) { slog('csk_day_save_error', { e: String((e && e.message) || e).slice(0, 80) }); } slog('csk_day', { on: !P.rec.cskOff }); return send(res, 200, { ok: true, on: !P.rec.cskOff, master: CSK_ON }); }
     if (req.method === 'POST' && u.pathname === '/api/autoday') { const on = u.searchParams.get('on'); if (on !== '1' && on !== '0') return send(res, 400, { ok: false, error: 'on must be 1 or 0' }); if (!P.rec) return send(res, 503, { ok: false, error: 'no record for today yet' }); if (on === '1' && !AUTO_ON) return send(res, 200, { ok: false, error: 'auto trading is disabled on the server (AUTO_ON=0)' }); P.rec.autoOn = on === '1'; try { saveRec(); } catch (e) { slog('auto_day_save_error', { e: String((e && e.message) || e).slice(0, 80) }); } slog('auto_day', { on: P.rec.autoOn }); return send(res, 200, { ok: true, on: P.rec.autoOn, master: AUTO_ON }); }
     if (req.method === 'POST' && u.pathname === '/api/manguard') { const on = u.searchParams.get('on'); if (on !== '1' && on !== '0') return send(res, 400, { ok: false, error: 'on must be 1 or 0' }); P.manGuard = on === '1'; const ga = guardApply(u, P.manG); if (ga.error) return send(res, 400, { ok: false, error: ga.error }); P.manG = ga.g; try { await kset('man_guard', Object.assign({ on: P.manGuard, at: new Date().toISOString() }, P.manG)); } catch (e) { slog('man_guard_save_error', { e: String((e && e.message) || e).slice(0, 80) }); } slog('man_guard', { on: P.manGuard }); { const gc = guardCfg(MANCFG); return send(res, 200, { ok: true, on: P.manGuard, loss: gc.loss, gain: gc.gain, trail: gc.trail, mode: gc.mode }); } }
+    if (req.method === 'POST' && u.pathname === '/api/hold') return send(res, 200, setHold(u.searchParams.get('sym') || '', u.searchParams.get('t0') || '', u.searchParams.get('on'))); // James's key only (the son and gf keys never get past the checks above)
     if (req.method === 'POST' && u.pathname === '/api/ondemand') { const sy = (u.searchParams.get('sym') || '').toUpperCase(); if (!/^[A-Z.]{1,6}$/.test(sy)) return send(res, 400, { ok: false, error: 'bad symbol' }); return send(res, 200, await manualEnter(sy, (u.searchParams.get('side') || '').toLowerCase(), u.searchParams.get('qty'), u.searchParams.get('add') || '')); }
     return send(res, 404, 'Not found', 'text/plain');
   } catch (e) { return send(res, 500, { error: String(e && e.message || e) }); }
@@ -2172,7 +2211,7 @@ const GF_KEY = process.env.GF_KEY || '';
 const gfAuthed = (u, req) => !!GF_KEY && GF_KEY !== ADMIN_KEY && GF_KEY !== (process.env.SON_KEY || '') && (u.searchParams.get('key') === GF_KEY || req.headers['x-key'] === GF_KEY);
 function guardQ(u) { const q = {}; ['loss', 'gain', 'trail', 'mode'].forEach(k => { const v = u.searchParams.get(k); if (v !== null) q[k] = v; }); return q; }
 function guardApply(u, cur) { const q = guardQ(u), c = cleanGuard(q), bad = Object.keys(q).filter(k => c[k] === undefined); return bad.length ? { error: 'out of range or invalid: ' + bad.join(', ') + ' (loss 5-90, gain 10-1000, trail 5-60, mode trail or close)' } : { g: Object.assign({}, cur, c) }; }
-const openOut = o => ({ sym: o.sym, type: o.type, strike: o.strike, exp: o.exp, qty: o.qty, entryAsk: o.entryAsk, t0: o.t0, peak: o.peak || null, trail: !!o.trailAt, flat: o.flatMin, live: o.live || null, buys: o.lots ? o.lots.length : 1 });
+const openOut = o => ({ sym: o.sym, type: o.type, strike: o.strike, exp: o.exp, qty: o.qty, entryAsk: o.entryAsk, t0: o.t0, peak: o.peak || null, trail: !!o.trailAt, flat: o.flatMin, live: o.live || null, buys: o.lots ? o.lots.length : 1, hold: o.hold === true, from: o.heldFrom || null });
 const closedOut = t => ({ sym: t.sym, type: t.type, strike: t.strike, qty: t.qty, entryT: t.entryT, exitT: t.exitT, entryAsk: t.entryAsk, exitBid: t.exitBid, pnl: t.pnl, reason: t.reason });
 function autoOut(r) { // James's page only: the auto book, its switch and why it last skipped something
   const k = (r && r.autok) || { open: [], trades: [], pnl: 0 };
@@ -2207,6 +2246,7 @@ function deckOut(cfg) { // one light payload per page poll (today only); history
   const r = P.rec, k = (r && r[cfg.key]) || { open: [], trades: [], pnl: 0 };
   const out = { now: Date.now(), who: cfg.guest ? cfg.who : 'james', market: marketOpen(Date.now()), day: r ? r.day : null, shut: (r && r[cfg.shut]) || '', tickAt: P.lastTick || null, pnl: k.pnl || 0, g: guardCfg(cfg), bounds: { loss: [5, 90], gain: [10, 1000], trail: [5, 60] }, syms: MAN.syms, idx: MAN.idx, maxQty: MAN.maxQty, maxCombined: MAN.maxCombined, maxTotal: MAN.maxTotal, maxOpen: MAN.maxOpen, open: k.open.map(openOut), closed: k.trades.map(closedOut), sg: sigOut(), lv: P.lv || {}, lvx: lvxOut() };
   if (!cfg.guest) { lpxPoll(); out.lpx = P.lpx || {}; }
+  if (!cfg.guest) out.nextSess = P.nextSess || null; // the next trading day, for the "Hold overnight" label
   if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.exps = nextExps(); out.auto = autoOut(r);out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
   return out;
 }

@@ -177,6 +177,7 @@ How it works: the server flags the position (`manual: true`) and the book's own 
 On the web page, the PAPER | REAL switch is at the top next to SCALP CITY (it remembers your choice in the browser). REAL opens a separate red page showing why it is not connected and the readiness list. It cannot place orders; there is no real-account code in this version. To go back, tap PAPER on the Real page.
 
 ## 2026-11-24 — On-demand order book (`mank`)
+Hold overnight (2026-12-01, James's page only): `POST /api/hold?book=man&sym=&t0=&on=1|0`. Held trades carry into the next day's `rec:` row at the first tick (log `hold_carry`; `hold_carry_error` is retried every 30 s). A held trade that shows open in an older row with `carriedTo` set is already in a newer row. Open-position check before a deploy: held trades count in `mank.open`.
 City page panel "ON-DEMAND 0DTE (PAPER)", `POST /api/ondemand?sym=&side=call|put&qty=1..3` (optional `&add=<t0 of an open trade>` buys more of that exact contract; since 2026-11-30: 3 per buy, 9 per trade, 9 contracts open per manual book; guest routes take the same `add`) (behind the key). Journal list `rec:YYYY-MM-DD` -> `mank` (`open`, `trades`, `pnl`); signals log as trig `manual`. Close via the Close button (`/api/closebook?book=man`) or automatically at 15:59 ET. Add `mank.open` to the open-position check before a market-hours deploy (the heartbeat open map now includes `mank`). Env: `MAN_ON` (0 = off), `MAN_MAXPREM` (default 400), `MAN_STOP` (default 0 = no stop).
 
 ## 2026-11-24 — Pause / resume books, on-demand env

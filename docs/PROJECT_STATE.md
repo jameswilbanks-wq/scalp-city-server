@@ -264,6 +264,9 @@ AUTO no-daily-limits and combined manual trades (commit aa868dd) are live: Rende
 ## 2026-11-30 (night) — Open-trade tabs on James's page
 - Page-only change (public/deck.html), see DECISIONS. New test test/trade_tabs.test.js. Checked on a local practice page with made-up trades at phone and desktop width; first use with real open trades is the 2026-12-01 session.
 
+## 2026-12-01 (night) — Overnight hold built for James's manual book
+- James: "1. yes build and push". Rules and what was built: docs/overnight-hold-spec.md. Per-trade "Hold overnight" switch (two taps, off by default, later expiry only). Tests: 49 test files exit 0 (new test/overnight_hold.test.js, 14 cases; four older harnesses got two extra stub names). Watch the first real overnight: `hold_carry` log line, the carried card ("Held from ..."), nothing sold before 9:35 ET except by hand, the expiry-day 15:59 sale.
+
 ## 2026-12-01 (evening) — AUTO version 3 (9:45 ET start, break-even at +15%, 5 s exit checks)
 - See DECISIONS and STRATEGY_REGISTRY 2026-12-01. Tests: node --check server.js ok; 48 test files exit 0 (auto_live 27 cases, 4 new). Takes effect from the next session.
 - Watch on the first session: no AUTO entry before 9:45 ET; `break-even` rows; heartbeat `autoFast.n` rising while an auto trade is open; no 429 or `auto_error`; no duplicate trade rows. Overnight hold is a separate build (docs/overnight-hold-spec.md).

@@ -347,4 +347,4 @@ James, verbatim: "can you give me a scoreboard card for 'auto' at the top panel"
 James, verbatim: "1. yes build and push 2. a yes, b. yes c. yes 3. maybe we push this line and have two options with the charts. the buble chart or the line chart." Answers to my follow-up: first entry "9:45 ET"; break-even "Arm at +15%"; line chart "Wait for v2".
 - Built: AUTO's first entry moves from 9:30 to 9:45 ET; new `break-even` exit (up 15%, then sell at the price paid); price exits checked every 5 s. Details and the in-sample caveat: STRATEGY_REGISTRY 2026-12-01. Forward paper only; not a test.
 - Line chart option on the cards: James chose to wait for v2 rules; study continues (docs/knowledge/algo-levels.md).
-- Overnight hold: James said "yes build and push" (rules approved 2026-11-30; separate commit).
+- Overnight hold: James said "yes build and push" (rules approved 2026-11-30). Built and pushed as its own commit; see docs/overnight-hold-spec.md. James's manual book only; per-trade switch, off by default; no protection while the market is closed (known risk, accepted in the 2026-11-30 approval).
