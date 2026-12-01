@@ -115,7 +115,7 @@ function create(d) {
       p.live = { bid, ask: +q.ask_price, t: now, age }; if (u) p.u = u;
       const reason = exitReason(p, { bid, u, min, fresh }); if (!reason) continue;
       const pnl = r2((bid - p.entryAsk) * 100);
-      k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, qty: 1, entryT: new Date(p.t0).toISOString(), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: new Date(now).toISOString(), exitBid: bid, exitAsk: +q.ask_price, pnl, peakBid: p.peak, reason, trig: 'auto', entryU: p.entryU, exitU: u, stopU: p.tr.stop, targetU: p.tr.target, agree: p.agree, trendN: p.trendN, entryQAge: p.qAge, exitQAge: age });
+      k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, qty: 1, entryT: new Date(p.t0).toISOString(), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: new Date(now).toISOString(), exitBid: bid, exitAsk: +q.ask_price, pnl, peakBid: p.peak, reason, inst: p.inst, trig: 'auto', entryU: p.entryU, exitU: u, stopU: p.tr.stop, targetU: p.tr.target, agree: p.agree, trendN: p.trendN, entryQAge: p.qAge, exitQAge: age });
       k.pnl = r2(k.pnl + pnl); k.open = k.open.filter(x => x !== p);
     }
     d.save();

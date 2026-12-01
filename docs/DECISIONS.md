@@ -331,3 +331,10 @@ James, verbatim: "how about if i have more than one open order instead of stacki
 - Changing tabs cancels a sale or add waiting for a second tap. His own buy from the signals list opens that trade's tab unless the shown card is waiting on a tap or an order; an AUTO entry never moves the tab.
 - Sell buttons on his page now name the trade (with the strike when two trades share stock and side).
 - Display only. No change to entries, exits, stops, limits or server.js.
+
+## 2026-12-01 — Peak-price fix, buy contract check, fresher card price, CSK P&L (James)
+James, verbatim: "1. yes 2. how 3. yes fresher 4. yes....also, update where we can see the p&l for csk", then "update now all" (push during market hours).
+- Fix: from the 2026-11-29 price-log change (517dbfb) until this update, `managePos` did not record the main book's best or worst bid (the line sat inside a comment). Trailing stops that read the best bid could not arm; the Sweep run's stock-price trail does not read it. The main book had no trades on 11-30 or 12-01.
+- Buy check: a manual-page buy is refused if the contract code's call/put type does not match the button. Closed-trade rows now save the contract code(s).
+- James's cards use the latest IEX trade (asked at most every 4 s while his page is open); older than 60 s falls back to the 1-minute bar and says so. Guest pages unchanged. Read only by the page.
+- "Other books" shows each open CSK spread's profit or loss if bought back now at the natural price (book numbers, not the Alpaca paper fill).

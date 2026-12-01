@@ -24,6 +24,10 @@ Income of about $4,000/month from options, reached step by step. 0DTE options on
 
 Contribution amount not yet set by James. Yields are historical/estimated, not promised.
 
+## 2026-12-01 (midday) — Update: peak-price fix, buy contract check, fresher price on James's cards, CSK P&L
+- The main book's best/worst bid was not recorded from the 11-29 change until this update (no main trades on 11-30 or 12-01). Details: DECISIONS 2026-12-01. Deploy proof is in the Supabase `notes` key.
+- Checked: James's 10:20 CT SPY 738 put was a put (log and code; closed rows did not yet save the contract code). The card's stock price could trail the option price by 1-2 minutes.
+
 ## 2026-11-19 (night) — Sweep improvement pack (SWEEPX) live from 2026-11-20; strategy version sweep-run-2
 
 James approved ideas 1, 2 and 4 from the Sweep discussion, all live at once for 2026-11-20 ("we can see which of these improves or not and adjust"). **Untested hypotheses, not a validated edge.** Basis: bt30 showed the live rule beats a coin flip by only about $0.50-$2 per trade and loses after costs at both $0.01 and $0.03 per fill. (1) Cost: entry is a limit order at the quote mid rounded up to the cent (never above the ask), canceled after 30 s and not chased (exits stay market); skip if the quoted spread is above $0.03; signal bars only 10:00-14:59 ET. (2) Levels: the sweep bar must also poke through and close back across the prior-day high/low or the 9:30-9:44 opening-range high/low (a filter on the existing signal; premarket levels are not in the feed). (4) Volume: sweep-bar volume at least 1.5x the mean of the prior 20 bars. Thresholds fixed in advance, missing data fails open. Every sweep signal (taken, blocked, no contract) is journaled in `r.sweepx` of the day's `rec:` row with its features, the blocking gates and the limit-fill outcome, so each idea can be judged separately later. `SWEEPX_ON=0` restores the old behavior exactly (original data and `sweep-run-1` rows are untouched). Expect far fewer trades than before: the gates stack. Test `test/sweepx.test.js` (21 pass, two deliberate breakages caught).

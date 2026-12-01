@@ -262,7 +262,7 @@ async function wheel2CspTick() {
             ] });
           }
           const pnl = Math.round((o.credit - spreadVal) * 100 * o.qty * 100) / 100;
-          st.trades.push({ sym: o.sym, shortStrike: o.shortStrike, longStrike: o.longStrike, expiry: o.expiry, entryDate: o.entryDate, exitDate: today, credit: o.credit, exitValue: Math.round(spreadVal * 100) / 100, qty: o.qty, pnl, why, placed: WHEEL2_CSP_ON });
+          st.trades.push({ sym: o.sym, shortStrike: o.shortStrike, longStrike: o.longStrike, expiry: o.expiry, entryDate: o.entryDate, exitDate: today, credit: o.credit, exitValue: Math.round(spreadVal * 100) / 100, qty: o.qty, pnl, why, placed: WHEEL2_CSP_ON, shortSym: o.shortSym, longSym: o.longSym });
           st.pnl = Math.round((st.pnl + pnl) * 100) / 100;
           st.open = null;
         }
@@ -661,7 +661,7 @@ async function managePos() {
   const qd = await rh('get_option_quotes', { instrument_ids: [p.inst] }), q = ((qd.results || [])[0] || {}).quote; if (!q) return;
   const bid = +q.bid_price; if (!(bid >= 0)) return;
   if (q.updated_at && Date.now() - Date.parse(q.updated_at) > 180000) return;
-  p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {} // open-position price log, logging only (openlog.js) p.peak = Math.max(p.peak || 0, bid); try { p.trough = p.trough === undefined ? bid : Math.min(p.trough, bid); } catch (e) {} // Part 2 logging only (mae); never read by any entry/exit rule
+  p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {} p.peak = Math.max(p.peak || 0, bid); try { p.trough = p.trough === undefined ? bid : Math.min(p.trough, bid); } catch (e) {} // OL.note is the open-position price log (openlog.js); trough is Part 2 logging only (mae), never read by any entry/exit rule
   const reason = exitReason(p, CFG, bid, info, bars);
   if (reason === 'target' && (p.qty || 1) > 1 && !p.half) { p.half = { t: iso(Date.now()), bid, pnl: Math.round((bid - p.entryAsk) * 10000) / 100, qty: 1 }; return; } // sold 1 of 2 at the target, the other rides
   if (!reason) return;
@@ -696,7 +696,7 @@ async function manageShadows() {
       const reason = exitReason(s, PROFB, bid, P.info[s.sym], P.bars[s.sym]);
       if (reason) {
         const pnl = Math.round((bid - s.entryAsk) * 10000) / 100;
-        sh.trades.push({ sym: s.sym, type: s.type, strike: s.strike, exp: s.exp, entryT: iso(s.t0), entryAsk: s.entryAsk, exitT: iso(Date.now()), exitBid: bid, pnl, peakBid: s.peak, reason, trig: s.trig, prof: 'B' });
+        sh.trades.push({ sym: s.sym, type: s.type, strike: s.strike, exp: s.exp, entryT: iso(s.t0), entryAsk: s.entryAsk, exitT: iso(Date.now()), exitBid: bid, pnl, peakBid: s.peak, reason, trig: s.trig, prof: 'B', inst: s.inst });
         sh.pnl = Math.round((sh.pnl + pnl) * 100) / 100; sh.open = sh.open.filter(x => x !== s);
       }
     }
@@ -752,7 +752,7 @@ async function manageOrb() {
       const reason = p.manual ? 'manual' : exitReason(p, {}, bid, P.info[p.sym], P.bars[p.sym]);
       if (reason) {
         const pnl = Math.round((bid - p.entryAsk) * 10000) / 100;
-        ob.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, spreadIn: Math.round((p.entryAsk - p.entryBid) * 100) / 100, spreadOut: Math.round((p.live.ask - bid) * 100) / 100, delta: p.delta, iv: p.iv, pnl, peakBid: p.peak, reason: reason === 'stop' && p.beT ? 'breakeven' : reason, trig: 'orb5', orbV: p.orbV, qty: 1, entryU: p.entryU, stopU: p.stopU, tgtU: p.tgtU, riskU: p.riskU, entryQAge: p.qAge, exitQAge: p.live.age });
+        ob.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, spreadIn: Math.round((p.entryAsk - p.entryBid) * 100) / 100, spreadOut: Math.round((p.live.ask - bid) * 100) / 100, delta: p.delta, iv: p.iv, pnl, peakBid: p.peak, reason: reason === 'stop' && p.beT ? 'breakeven' : reason, trig: 'orb5', inst: p.inst, orbV: p.orbV, qty: 1, entryU: p.entryU, stopU: p.stopU, tgtU: p.tgtU, riskU: p.riskU, entryQAge: p.qAge, exitQAge: p.live.age });
         ob.pnl = Math.round((ob.pnl + pnl) * 100) / 100; ob.open = ob.open.filter(x => x !== p);
       }
     }
@@ -790,7 +790,7 @@ async function manageOrbN() {
       const reason = p.manual ? 'manual' : exitReason(p, {}, bid, P.info[p.sym], P.bars[p.sym]);
       if (reason) {
         const pnl = Math.round((bid - p.entryAsk) * 10000) / 100;
-        ob.trades.push({ book: 'orbn', sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, spreadIn: Math.round((p.entryAsk - p.entryBid) * 100) / 100, spreadOut: Math.round((p.live.ask - bid) * 100) / 100, delta: p.delta, iv: p.iv, pnl, peakBid: p.peak, reason: reason === 'stop' && p.beT ? 'breakeven' : reason, trig: 'orbn', orbV: p.orbV, qty: 1, entryU: p.entryU, stopU: p.stopU, tgtU: p.tgtU, riskU: p.riskU, entryQAge: p.qAge, exitQAge: p.live.age });
+        ob.trades.push({ book: 'orbn', sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, spreadIn: Math.round((p.entryAsk - p.entryBid) * 100) / 100, spreadOut: Math.round((p.live.ask - bid) * 100) / 100, delta: p.delta, iv: p.iv, pnl, peakBid: p.peak, reason: reason === 'stop' && p.beT ? 'breakeven' : reason, trig: 'orbn', inst: p.inst, orbV: p.orbV, qty: 1, entryU: p.entryU, stopU: p.stopU, tgtU: p.tgtU, riskU: p.riskU, entryQAge: p.qAge, exitQAge: p.live.age });
         ob.pnl = Math.round((ob.pnl + pnl) * 100) / 100; ob.open = ob.open.filter(x => x !== p);
       }
     }
@@ -833,7 +833,7 @@ async function cskLook() {
 }
 function cskClose(p, costNat, costMid, u, reason) {
   const k = P.rec.csk, pnl = Math.round((p.creditNat - costNat) * 10000) / 100, pnlMid = Math.round((p.creditMid - costMid) * 10000) / 100;
-  k.trades.push({ sym: p.sym, type: 'call spread', strike: p.ks, kl: p.kl, exp: p.exp, entryT: iso(p.t0), exitT: iso(Date.now()), entryU: p.entryU, closeU: u, creditNat: p.creditNat, creditMid: p.creditMid, sBid: p.sBid, sAsk: p.sAsk, lBid: p.lBid, lAsk: p.lAsk, closeNat: costNat, closeMid: costMid, pnl, pnlMid, reason, trig: 'cspread', qty: 1, slot: p.slot || 1, at330: p.at330 || null, ustop: p.ustop || null, pnl330: p.at330 ? Math.round((p.creditNat - p.at330.closeNat) * 10000) / 100 : null, pnlUstop: p.ustop ? Math.round((p.creditNat - p.ustop.closeNat) * 10000) / 100 : null });
+  k.trades.push({ sym: p.sym, type: 'call spread', strike: p.ks, kl: p.kl, exp: p.exp, entryT: iso(p.t0), exitT: iso(Date.now()), entryU: p.entryU, closeU: u, creditNat: p.creditNat, creditMid: p.creditMid, sBid: p.sBid, sAsk: p.sAsk, lBid: p.lBid, lAsk: p.lAsk, closeNat: costNat, closeMid: costMid, pnl, pnlMid, reason, instS: p.instS, instL: p.instL, trig: 'cspread', qty: 1, slot: p.slot || 1, at330: p.at330 || null, ustop: p.ustop || null, pnl330: p.at330 ? Math.round((p.creditNat - p.at330.closeNat) * 10000) / 100 : null, pnlUstop: p.ustop ? Math.round((p.creditNat - p.ustop.closeNat) * 10000) / 100 : null });
   k.pnl = Math.round((k.pnl + pnl) * 100) / 100; k.open = k.open.filter(x => x !== p);
   try { cskRealOnClose(p, costNat, reason, /^expired/.test(reason), u); } catch (err) { P.cskRealErr = String(err && err.message || err).slice(0, 120); }
 }
@@ -1019,7 +1019,7 @@ async function cdrLook() {
 }
 function cdrClose(p, debit, reason) {
   const k = P.rec.cdrk, pnl = Math.round((p.credit - debit) * 10000) / 100;
-  k.trades.push({ sym: p.sym, type: 'condor', width: p.width, ksp: p.ksp, klp: p.klp, ksc: p.ksc, klc: p.klc, exp: p.exp, entryT: iso(p.t0), exitT: iso(Date.now()), credit: p.credit, closeDebit: debit, pnl, reason, trig: 'condor', qty: 1 });
+  k.trades.push({ sym: p.sym, type: 'condor', width: p.width, ksp: p.ksp, klp: p.klp, ksc: p.ksc, klc: p.klc, exp: p.exp, entryT: iso(p.t0), exitT: iso(Date.now()), credit: p.credit, closeDebit: debit, pnl, reason, instSP: p.instSP, instLP: p.instLP, instSC: p.instSC, instLC: p.instLC, trig: 'condor', qty: 1 });
   k.pnl = Math.round((k.pnl + pnl) * 100) / 100; k.open = k.open.filter(x => x !== p);
 }
 async function cdrManage() {
@@ -1137,7 +1137,7 @@ async function x9Manage() {
       if (p.manual) reason = 'manual';
       if (reason) {
         const pnl = Math.round((bid - p.entryAsk) * 10000) / 100;
-        k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, exitT: iso(Date.now()), exitBid: bid, pnl, peakBid: p.peak, reason, trig: 'x9', qty: 1, entryU: p.entryU, exitU: last ? last.c : null, entryQAge: p.qAge, exitQAge: p.live.age });
+        k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, exitT: iso(Date.now()), exitBid: bid, pnl, peakBid: p.peak, reason, inst: p.inst, trig: 'x9', qty: 1, entryU: p.entryU, exitU: last ? last.c : null, entryQAge: p.qAge, exitQAge: p.live.age });
         k.pnl = Math.round((k.pnl + pnl) * 100) / 100; k.open = k.open.filter(x => x !== p);
       }
     }
@@ -1207,7 +1207,7 @@ async function fpManage() {
       if (p.manual) reason = 'manual';
       if (reason) {
         const pnl = Math.round((bid - p.entryAsk) * 10000) / 100, st = k.st[p.sym] || {};
-        k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, kind: p.kind, entryT: iso(p.t0), entryAsk: p.entryAsk, exitT: iso(Date.now()), exitBid: bid, pnl, peakBid: p.peak, reason, trig: 'fp', qty: 1, entryU: p.entryU, stopU: p.stopU, tgtU: p.tgtU, fair: p.fair, entryQAge: p.qAge, exitQAge: p.live.age });
+        k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, kind: p.kind, entryT: iso(p.t0), entryAsk: p.entryAsk, exitT: iso(Date.now()), exitBid: bid, pnl, peakBid: p.peak, reason, inst: p.inst, trig: 'fp', qty: 1, entryU: p.entryU, stopU: p.stopU, tgtU: p.tgtU, fair: p.fair, entryQAge: p.qAge, exitQAge: p.live.age });
         k.pnl = Math.round((k.pnl + pnl) * 100) / 100; k.open = k.open.filter(x => x !== p);
         if (p.kind === 'rev') st.losses = pnl > 0 ? 0 : (st.losses || 0) + 1;
       }
@@ -1360,7 +1360,7 @@ async function tick() {
     if (!P.rec || P.rec.day !== day) {
       if (P.rec && P.rec.pos) {
         if (P.rec.pos.trig === 'sweep' && P.rec.pos.real) { try { await alpacaSell1(P.rec.pos.inst, P.rec.pos.qty || 1, 'sweep-flatten-eod-' + Date.now()); } catch (e) { /* best effort: log the gap below either way */ } }
-        P.rec.trades.push({ sym: P.rec.pos.sym, type: P.rec.pos.type, strike: P.rec.pos.strike, exp: P.rec.pos.exp, entryT: iso(P.rec.pos.t0), entryAsk: P.rec.pos.entryAsk, exitBid: null, pnl: 0, reason: 'unmanaged: left open overnight (paper)', unmanaged: true }); P.rec.pos = null; await saveRec();
+        P.rec.trades.push({ sym: P.rec.pos.sym, type: P.rec.pos.type, strike: P.rec.pos.strike, exp: P.rec.pos.exp, entryT: iso(P.rec.pos.t0), entryAsk: P.rec.pos.entryAsk, exitBid: null, pnl: 0, reason: 'unmanaged: left open overnight (paper)', unmanaged: true, inst: P.rec.pos.inst }); P.rec.pos = null; await saveRec();
       }
       P.stage = 'loadDay'; P.seenSig = {}; await loadDay(day); slog('new_day', { day });
     }
@@ -1477,6 +1477,12 @@ function mergeLot(p, pk, qty, now, u) {
   p.peak = p.trailAt ? Math.max(p.peak || 0, pk.bid) : pk.bid;
   return p;
 }
+/* BUY CHECK (James 2026-12-01: block a buy if the contract's call/put type does not match the button). With Alpaca the contract code itself is read, not only the label. Returns '' when it matches, else the reason. */
+function contractMismatch(pk, side) {
+  const code = USE_ALPACA ? occ(String(pk.inst)) : null;
+  if (pk.type === side && (!USE_ALPACA || (code && code.type === side))) return '';
+  return 'not bought: you pressed ' + side + ' but the contract picked was ' + (code ? code.type : pk.type === side ? 'unreadable' : pk.type) + ' (' + pk.inst + ')';
+}
 async function heldPick(p, cap) { // the exact contract already held, with the same quote, premium and spread checks pickContract makes
   const qd = await rh('get_option_quotes', { instrument_ids: [p.inst] }), q = (((qd.results || [])[0]) || {}).quote;
   if (!q) return { why: 'no live quotes' };
@@ -1511,6 +1517,7 @@ async function manualEnterB(cfg, sym, side, qty, add) { // add (optional): t0 of
     const cap = MAN.idx.includes(sym) ? MAN.maxPrem : MAN.maxPremStk;
     let pk; try { const h = add ? heldT() : null; if (add && !h) return { ok: false, error: gone }; pk = h ? await heldPick(h, cap) : await pickContract(sym, dir, px, cap, 0); } catch (err) { pk = { why: 'could not load option data (' + ((err && err.code) || 'error') + ')' }; }
     if (pk.why) { lg(sym, sig, px, 'skipped', 'on-demand ' + side + ': ' + pk.why); saveRec(); return { ok: false, error: pk.why }; }
+    const wrong = contractMismatch(pk, side); if (wrong) { lg(sym, sig, px, 'skipped', 'on-demand ' + side + ': ' + wrong); saveRec(); return { ok: false, error: wrong }; }
     if (P.rec !== r || r[cfg.shut]) return { ok: false, error: 'the trading day changed or stopped while the order was being placed' };
     const same = add ? heldT() : r[cfg.key].open.find(x => x.inst === pk.inst); // looked up again after the wait for the quote
     if (add && !same) return { ok: false, error: gone };
@@ -1543,7 +1550,7 @@ async function manageManB(cfg, lazy) { // lazy (the 5 s manual loop only): save 
   try {
     const qd = await rh('get_option_quotes', { instrument_ids: mk.open.map(x => x.inst) }), by = {};
     (qd.results || []).forEach(z => { if (z.quote) by[z.quote.instrument_id] = z.quote; });
-    const e = nowET(), g = guardCfg(cfg), row = (p, bid, n, reason) => { const pnl = Math.round((bid - p.entryAsk) * 100 * n * 100) / 100, u = P.info[p.sym] && P.info[p.sym].bar && P.info[p.sym].bar.c; mk.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, pnl, peakBid: p.peak, reason, trailArmT: p.trailAt ? iso(p.trailAt) : null, trig: 'manual', qty: n, entryU: p.entryU, exitU: u || null, entryQAge: p.qAge, exitQAge: p.live.age, lots: p.lots ? p.lots.slice() : undefined }); mk.pnl = Math.round((mk.pnl + pnl) * 100) / 100; };
+    const e = nowET(), g = guardCfg(cfg), row = (p, bid, n, reason) => { const pnl = Math.round((bid - p.entryAsk) * 100 * n * 100) / 100, u = P.info[p.sym] && P.info[p.sym].bar && P.info[p.sym].bar.c; mk.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, pnl, peakBid: p.peak, reason, trailArmT: p.trailAt ? iso(p.trailAt) : null, inst: p.inst, trig: 'manual', qty: n, entryU: p.entryU, exitU: u || null, entryQAge: p.qAge, exitQAge: p.live.age, lots: p.lots ? p.lots.slice() : undefined }); mk.pnl = Math.round((mk.pnl + pnl) * 100) / 100; };
     for (const p of mk.open.slice()) {
       const q = by[p.inst]; if (!q) continue; const bid = +q.bid_price; if (!(bid >= 0)) continue;
       const due = e.min >= p.flatMin; // a stale quote never blocks a manual close or the 15:59 flat
@@ -2165,7 +2172,7 @@ function deckOthers(r) { // every open position of the OTHER books, so the deck 
   const o = []; if (!r) return o; const leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P');
   if (r.pos) o.push({ book: 'main', label: 'Sweep', sym: r.pos.sym, desc: leg(r.pos) + ' x' + (r.pos.qty || 1), t0: r.pos.t0, entry: r.pos.entryAsk, bid: r.pos.live && r.pos.live.bid });
   [['orb', 'ORB', 'orbk'], ['orbn', 'ORBN', 'orbnk'], ['x9', 'X9', 'x9k'], ['fp', 'FP', 'fpk']].forEach(([bk, lb, key]) => ((r[key] && r[key].open) || []).forEach(p => o.push({ book: bk, label: lb, sym: p.sym, desc: leg(p), t0: p.t0, entry: p.entryAsk, bid: p.live && p.live.bid })));
-  ((r.csk && r.csk.open) || []).forEach(p => o.push({ book: 'csk', label: 'CSK', sym: p.sym, desc: p.sym + ' call spread ' + p.ks + '/' + p.kl, t0: p.t0 }));
+  ((r.csk && r.csk.open) || []).forEach(p => o.push({ book: 'csk', label: 'CSK', sym: p.sym, desc: p.sym + ' call spread ' + p.ks + '/' + p.kl, t0: p.t0, pl: p.live && Number.isFinite(p.live.closeNat) && Number.isFinite(p.creditNat) ? Math.round((p.creditNat - p.live.closeNat) * 10000) / 100 : null, plAt: (p.live && p.live.t) || null })); // pl: same sum cskClose journals if bought back now at the natural price
   ((r.cdrk && r.cdrk.open) || []).forEach(p => o.push({ book: 'cdr', label: 'CDR', sym: p.sym, desc: p.sym + ' condor', t0: p.t0 }));
   return o;
 }
@@ -2180,9 +2187,16 @@ async function flowOut(cfg, u) { // a symbol that THIS book has open, or (James 
   if (!marketOpen(Date.now())) return { ok: true, state: 'closed' };
   const v = await FLOW.view(sym); delete v.err; return Object.assign({ ok: true, sym }, v);
 }
+/* LATEST STOCK PRICE for James's trade cards (James 2026-12-01). The levels price is the last 1-minute bar close, refreshed once a minute, so it could trail the option quote by 1-2 minutes. DISPLAY ONLY: P.lpx is read by deckOut and nothing else. One request for all symbols, at most every 4 s, only while James's page is polling and the market is open. Not sent to guest pages (Alpaca data terms). */
+function lpxPoll() {
+  const now = Date.now(); if (!USE_ALPACA || P.lpxBusy || !marketOpen(now) || now - (P.lpxAsk || 0) < 4000) return;
+  P.lpxBusy = true; P.lpxAsk = now;
+  ap('/v2/stocks/trades/latest', { symbols: MAN.syms.join(','), feed: 'iex' }).then(d => { const o = {}; Object.keys((d && d.trades) || {}).forEach(s => { const x = d.trades[s], at = Date.parse(x.t); if (+x.p > 0 && at > 0) o[s] = { p: +x.p, t: at }; }); P.lpx = o; }).catch(() => {}).then(() => { P.lpxBusy = false; });
+}
 function deckOut(cfg) { // one light payload per page poll (today only); history is a separate, slower call
   const r = P.rec, k = (r && r[cfg.key]) || { open: [], trades: [], pnl: 0 };
   const out = { now: Date.now(), who: cfg.guest ? cfg.who : 'james', market: marketOpen(Date.now()), day: r ? r.day : null, shut: (r && r[cfg.shut]) || '', tickAt: P.lastTick || null, pnl: k.pnl || 0, g: guardCfg(cfg), bounds: { loss: [5, 90], gain: [10, 1000], trail: [5, 60] }, syms: MAN.syms, idx: MAN.idx, maxQty: MAN.maxQty, maxCombined: MAN.maxCombined, maxTotal: MAN.maxTotal, maxOpen: MAN.maxOpen, open: k.open.map(openOut), closed: k.trades.map(closedOut), sg: sigOut(), lv: P.lv || {}, lvx: lvxOut() };
+  if (!cfg.guest) { lpxPoll(); out.lpx = P.lpx || {}; }
   if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.exps = nextExps(); out.auto = autoOut(r);out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
   return out;
 }

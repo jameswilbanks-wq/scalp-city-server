@@ -454,7 +454,8 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
       if(V){add('Prior-day volume POC',V.poc,3);add('Prior value area high',V.vah,2);add('Prior value area low',V.val,2)}
       if(O){add('OI call wall',O.callWall&&O.callWall.strike,4);add('OI put wall',O.putWall&&O.putWall.strike,4);add('OI max pin',O.max&&O.max.strike,3)}
       if(G){add('GEX call wall (est.)',G.callWall,2,1);add('GEX put wall (est.)',G.putWall,2,1);add('Gamma flip (est.)',G.flip,2,1)}}
-    return{px:L.px,list:a,oiDate:X&&X.oi&&X.oi.oiDate?String(X.oi.oiDate):''}}
+    var T=S.lpx&&S.lpx[sym],live=!!(T&&S.now-T.t<60000); /* latest trade, James's page only; older than 60 s falls back to the 1-minute bar */
+    return{px:live?T.p:L.px,live:live,list:a,oiDate:X&&X.oi&&X.oi.oiDate?String(X.oi.oiDate):''}}
   function lvCluster(list,tol){var s=list.slice().sort(function(x,y){return x.v-y.v}),out=[],g=null;
     s.forEach(function(l){if(g&&(l.v-g.lo)/g.lo<=tol)g.items.push(l);else{g={lo:l.v,items:[l]};out.push(g)}});
     return out.map(function(g){var mj=g.items.filter(function(i){return i.major}),oth=g.items.filter(function(i){return!i.major}),all=mj.concat(oth),lead=all[0],nm=all.map(function(i){return i.n}),mw=Math.max.apply(null,g.items.map(function(i){return i.w}));
@@ -467,7 +468,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     var rel=call?up:dn,dist=rel?Math.abs(rel.v-u)/u:null,st=!rel?'clear':dist<=thr?'near':dist<=thr*2.5?'near2':'clear';
     b.className='lvb '+st;
     b.textContent=st==='near'?L('Near '+(call?'resistance':'support'),'Cerca de '+(call?'resistencia':'soporte')):st==='near2'?L('Approaching '+(call?'resistance':'support'),'Acercándose a '+(call?'resistencia':'soporte')):!rel?L('No level '+(call?'above':'below'),'Sin nivel '+(call?'arriba':'abajo')):L('Room '+(call?'above':'below'),'Espacio '+(call?'arriba':'abajo'));
-    fld(p,'lvt').textContent=p.sym+L(' stock ',' acción ')+u.toFixed(2);
+    fld(p,'lvt').textContent=p.sym+L(' stock ',' acción ')+u.toFixed(2)+(Lv.live||GUEST?'':' (last 1-min bar, may lag)');
     var d=function(l){var v=(Math.abs(l.v-u)/u*100).toFixed(2);return L(v+'% away','a '+v+'%')};
     fld(p,'lvS').innerHTML=dn?L('Support ','Soporte ')+dn.v.toFixed(2)+'<br>'+esc(clName(dn))+', '+d(dn):L('No support below','Sin soporte abajo');
     fld(p,'lvR').innerHTML=up?L('Resistance ','Resistencia ')+up.v.toFixed(2)+'<br>'+esc(clName(up))+', '+d(up):L('No resistance above','Sin resistencia arriba');
@@ -780,7 +781,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     if(!every.length&&!$('cards').querySelector('.empty')){$('cards').innerHTML='<div class="empty"><b>'+L('No open trades','Sin operaciones abiertas')+'</b>'+(S&&S.shut?L('Trading is stopped for today.','Las operaciones están detenidas por hoy.'):(S&&!S.market?L('The market is closed.','El mercado está cerrado.'):L('Pick a ticker on the right and tap CALL or PUT twice.','Elige una acción en la lista de señales y toca CALL o PUT dos veces.')))+'</div>'}
     $('tape').innerHTML=rows.map(function(c){return '<div class="tr"><span class="w">'+(c.exitT?hm(Date.parse(c.exitT)):'')+'</span><span>'+(c.auto?'<span class="pill paper">AUTO</span> ':'')+'<b>'+esc(c.sym)+'</b> '+esc(c.type).toUpperCase()+(c.qty>1?' x'+c.qty:'')+' <span class="r">&middot; '+esc(RS[c.reason]||c.reason)+'</span></span><span></span><span class="m '+cls(c.pnl)+'">'+money(c.pnl,true)+'</span></div>'}).join('')||'<div class="tr"><span class="r" style="grid-column:1/-1">'+L('Nothing closed yet today.','Todavía no cerraste nada hoy.')+'</span></div>';
     var oth=(S&&S.others)||[];$('othersWrap').style.display=oth.length?'block':'none';
-    $('others').innerHTML=oth.map(function(x,i){var pl=x.entry&&x.bid!=null?(x.bid-x.entry)*100:null;return '<div class="orow"><span class="lb">'+esc(x.label)+'</span><span>'+esc(x.desc)+' <span class="r" style="color:var(--dim)">&middot; held '+held({t0:x.t0})+'</span></span><span class="m '+(pl==null?'flat':cls(pl))+'">'+(pl==null?'':money(pl,true))+'</span><button type="button" data-o="'+i+'">Close</button></div>'}).join('')}
+    $('others').innerHTML=oth.map(function(x,i){var pl=x.pl!==undefined?x.pl:x.entry&&x.bid!=null?(x.bid-x.entry)*100:null,old=x.plAt&&S.now-x.plAt>120000?' &middot; price '+Math.round((S.now-x.plAt)/60000)+' min old':'';return '<div class="orow"><span class="lb">'+esc(x.label)+'</span><span>'+esc(x.desc)+' <span class="r" style="color:var(--dim)">&middot; held '+held({t0:x.t0})+old+'</span></span><span class="m '+(pl==null?'flat':cls(pl))+'">'+(pl==null?'':money(pl,true))+'</span><button type="button" data-o="'+i+'">Close</button></div>'}).join('')}
   $('others').addEventListener('click',function(e){
     var b=e.target.closest('button[data-o]');if(!b)return;var x=S.others[+b.getAttribute('data-o')];if(!x)return;
     if(!b.dataset.ask){b.dataset.ask='1';b.textContent='Tap again';b.classList.add('ask');setTimeout(function(){if(b.isConnected){delete b.dataset.ask;b.textContent='Close';b.classList.remove('ask')}},4000);return}
