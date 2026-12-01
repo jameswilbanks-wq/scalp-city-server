@@ -256,3 +256,6 @@ AUTO no-daily-limits and combined manual trades (commit aa868dd) are live: Rende
 - James's page shows each stock's nearest expiry before a buy; later dates highlighted. First live check of both: 2026-12-01 session.
 - Overnight holding: rules approved (docs/overnight-hold-spec.md), NOT built. Manual trades are still sold at 15:59 ET.
 - AUTO entries now all count toward the SPY/QQQ combined cap (shared with James's manual SPY/QQQ trades), so the cap may skip AUTO entries.
+
+## 2026-11-30 (night) — Open-trade tabs on James's page
+- Page-only change (public/deck.html), see DECISIONS. New test test/trade_tabs.test.js. Checked on a local practice page with made-up trades at phone and desktop width; first use with real open trades is the 2026-12-01 session.

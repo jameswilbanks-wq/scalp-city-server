@@ -247,6 +247,20 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <style>
+/* open-trade tabs, James's page only: one card at a time, a tab for each open trade (James 2026-11-30) */
+.card[hidden],.otabs[hidden]{display:none}
+.main>section:first-child{min-width:0}
+.otabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;padding:0 2px;margin-bottom:-1px;position:relative;z-index:1}
+@media (hover:hover) and (pointer:fine){.otabs{scrollbar-width:thin}}
+.otab{flex:1 0 auto;min-width:104px;max-width:220px;min-height:62px;text-align:left;cursor:pointer;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:10px 10px 0 0;padding:7px 10px 6px;display:flex;flex-direction:column;gap:2px}
+.otab .t1{display:flex;align-items:center;gap:6px;font:700 17px/1 var(--f-disp);letter-spacing:.04em;white-space:nowrap}
+.otab .k{font:600 9px var(--f-body);letter-spacing:.08em;padding:2px 5px;border-radius:4px}
+.otab .k.call{background:var(--upBg);color:var(--up)}.otab .k.put{background:var(--downBg);color:var(--down)}.otab .k.auto{border:1px solid var(--accent);color:var(--accent)}
+.otab .v{font:600 15px var(--f-mono);white-space:nowrap}.otab .v.up{color:var(--up)}.otab .v.dn{color:var(--down)}.otab .v.flat{color:var(--dim)}
+.otab .f{display:flex;align-items:center;gap:6px;min-height:14px;font:600 10px var(--f-body);color:var(--warn);white-space:nowrap}
+.otab.warn{border-color:var(--warn)}
+.otab[aria-selected=true]{background:var(--panel);border-bottom-color:var(--panel);box-shadow:inset 0 3px 0 var(--accent)}
+.otabs:not([hidden])+.cards>.card{border-top-left-radius:4px;border-top-right-radius:4px}
 .sr .b button.armed{outline:2px solid var(--accent);outline-offset:1px;font-weight:700}
 .orow{display:grid;grid-template-columns:54px 1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
 .orow:first-child{border-top:0}
@@ -316,6 +330,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
       </div>
       <div class="card pv" id="pv" hidden></div>
       <div class="hd"><h2>Open trades</h2><span id="openCount"></span></div>
+      <div class="otabs" id="otabs" role="tablist" aria-label="Open trades" hidden></div>
       <div class="cards" id="cards"></div>
       <div id="othersWrap" style="display:none;margin-top:18px"><div class="hd"><h2>Other books</h2><span>strategy trades, read and close only</span></div><div class="tape" id="others"></div></div>
     </section>
@@ -571,12 +586,56 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     if(p.buying)return '<div class="confirm"><button class="no" type="button" disabled>'+L('Buying...','Comprando...')+'</button></div>';
     if(p.addAsk&&addMax(p)>=p.addAsk)return '<div class="confirm"><button class="go buy" data-a="addyes" data-id="'+id+'" type="button">'+L('Yes, buy '+p.addAsk+' more now','Sí, comprar '+p.addAsk+' más ahora')+'</button><button class="no" data-a="no" data-id="'+id+'" type="button">'+L('Cancel','Cancelar')+'</button></div>';
     if(p.busy)return '<div class="confirm"><button class="no" type="button" disabled>'+L('Selling...','Vendiendo...')+'</button></div>';
-    if(p.confirm){var part=p.pick<p.qty;return '<div class="confirm"><button class="go" data-a="yes" data-id="'+id+'" type="button">'+L('Yes, sell ','Sí, vender ')+p.pick+(part?L(' of ',' de ')+p.qty:'')+L(' now',' ahora')+'</button><button class="no" data-a="no" data-id="'+id+'" type="button">'+L('Cancel','Cancelar')+'</button></div>'}
+    if(p.confirm){var part=p.pick<p.qty;return '<div class="confirm"><button class="go" data-a="yes" data-id="'+id+'" type="button">'+L('Yes, sell ','Sí, vender ')+p.pick+(part?L(' of ',' de ')+p.qty:'')+(GUEST?'':' '+esc(tradeName(p)))+L(' now',' ahora')+'</button><button class="no" data-a="no" data-id="'+id+'" type="button">'+L('Cancel','Cancelar')+'</button></div>'}
     if(p.addPick&&addMax(p))return addHTML(p);
-    if(p.qty===1)return addHTML(p)+'<button class="close" data-a="pick" data-n="1" data-id="'+id+'" type="button">'+L('Close position','Cerrar operación')+'</button>';
+    if(p.qty===1)return addHTML(p)+'<button class="close" data-a="pick" data-n="1" data-id="'+id+'" type="button">'+(GUEST?L('Close position','Cerrar operación'):'Sell 1 '+esc(tradeName(p)))+'</button>';
     var h=addHTML(p)+'<div class="pick"><span class="lab">'+L('Sell how many of '+p.qty+'?','¿Cuántos de '+p.qty+' quieres vender?')+'</span><div class="row">';
     for(var i=1;i<p.qty;i++)h+='<button data-a="pick" data-n="'+i+'" data-id="'+id+'" type="button">'+i+'</button>';
-    return h+'<button class="all" data-a="pick" data-n="'+p.qty+'" data-id="'+id+'" type="button">'+L('All ','Los ')+p.qty+'</button></div></div>'}
+    return h+'<button class="all" data-a="pick" data-n="'+p.qty+'" data-id="'+id+'" type="button">'+(GUEST?L('All ','Los ')+p.qty:'Sell all '+p.qty+' '+esc(tradeName(p)))+'</button></div></div>'}
+  /* ---- open-trade tabs (James 2026-11-30): James's page only, display only. The server watches every stop whichever tab is showing. ---- */
+  var selId=null,wantId=null,tabOrder=[];
+  function tradeName(p){var n=p.sym+' '+p.type.toUpperCase(),twins=list().filter(function(q){return q.sym===p.sym&&q.type===p.type});if(twins.length>1){n=p.sym+' '+p.strike+' '+p.type.toUpperCase();if(p.auto)n+=' (auto)'}return n}
+  function trailArmed(p){return !p.auto&&G.on&&G.mode==='trail'&&(p.trailOn||p.peak/p.entry-1>=G.gain/100)}
+  /* "near stop" = two thirds of the way to the stop that applies to this trade (30% stop: down 20%). A mark on the tab only; it sells nothing. */
+  function nearStop(p){var s=p.auto?30:(G.on?G.loss:0);return !!(p.has&&s&&pct(p)<=-(s*2/3)/100)}
+  /* which tab shows next. ids: open trades, oldest first. A trade he just bought wins unless the shown card is waiting on a tap or an order; otherwise stay put; if the shown trade closed, take the one that slid into its place. */
+  function tabNext(ids,prev,sel,want,locked){
+    if(want&&ids.indexOf(want)>=0&&!(locked&&ids.indexOf(sel)>=0))return want;
+    if(ids.indexOf(sel)>=0)return sel;
+    var i=prev.indexOf(sel),k;
+    if(i>=0){for(k=i+1;k<prev.length;k++)if(ids.indexOf(prev[k])>=0)return prev[k];for(k=i-1;k>=0;k--)if(ids.indexOf(prev[k])>=0)return prev[k]}
+    return ids.length?ids[ids.length-1]:null}
+  function tabLocked(p){return !!(p&&(p.confirm||p.addPick||p.addAsk||p.busy||p.buying))}
+  function tabsShow(){var many=!GUEST&&tabOrder.length>1;tabOrder.forEach(function(id){var q=byId[id];if(q&&q.el)q.el.hidden=many&&id!==selId});$('otabs').hidden=!many}
+  function tabsSync(){
+    if(GUEST)return;var ids=list().reverse().map(function(p){return p.id}),was=selId;
+    selId=tabNext(ids,tabOrder,selId,wantId,tabLocked(byId[selId]));
+    if(wantId&&ids.indexOf(wantId)>=0)wantId=null;
+    if(was!==selId&&byId[was])tabDrop(byId[was]);
+    tabOrder=ids;tabsShow();if(was!==selId)tabsDraw.reveal=true}
+  /* leaving a card cancels anything waiting for a second tap; an order already sent is not touched */
+  function tabDrop(p){clearTimeout(p.ch);p.confirm=false;addOff(p)}
+  function tabHTML(p){
+    var v=pnl(p),flags=[];
+    if(nearStop(p))flags.push('Near stop');if(trailArmed(p))flags.push('Trail on');if(p.exp&&p.exp!==(S&&S.day))flags.push('Exp '+expDay(p.exp).split(' ')[1]);
+    var dup=list().filter(function(q){return q.sym===p.sym&&q.type===p.type}).length>1;
+    return '<span class="t1">'+esc(p.sym)+(dup?' '+esc(p.strike):'')+' <span class="k '+esc(p.type)+'">'+esc(p.type).toUpperCase()+'</span></span>'
+      +'<span class="v '+(p.has?cls(v):'flat')+'">'+(p.has?money(v,true):'--')+'</span>'
+      +'<span class="f">'+(p.auto?'<span class="k auto">AUTO</span>':'')+flags.join(' &middot; ')+'</span>'}
+  function tabsDraw(){
+    if(GUEST)return;var bar=$('otabs'),have={};
+    Array.prototype.slice.call(bar.children).forEach(function(b){var id=b.getAttribute('data-id');if(tabOrder.indexOf(id)<0)bar.removeChild(b);else have[id]=b});
+    tabOrder.forEach(function(id,i){
+      var p=byId[id],b=have[id];if(!p)return;
+      if(!b){b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.setAttribute('data-id',id)}
+      if(bar.children[i]!==b)bar.insertBefore(b,bar.children[i]||null);
+      var h=tabHTML(p);if(b._h!==h){b._h=h;b.innerHTML=h}
+      b.className='otab'+(nearStop(p)||trailArmed(p)?' warn':'');b.setAttribute('aria-selected',id===selId?'true':'false')});
+    if(tabsDraw.reveal&&!bar.hidden){tabsDraw.reveal=false;var on=bar.querySelector('[aria-selected=true]');if(on){var l=on.offsetLeft-bar.offsetLeft;if(l<bar.scrollLeft)bar.scrollLeft=l;else if(l+on.offsetWidth>bar.scrollLeft+bar.clientWidth)bar.scrollLeft=l+on.offsetWidth-bar.clientWidth}}}
+  $('otabs').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-id]');if(!b)return;var id=b.getAttribute('data-id');if(id===selId||!byId[id])return;
+    var old=byId[selId],p=byId[id];if(old){tabDrop(old);if(old.el)paint(old)}
+    selId=id;wantId=null;tabDrop(p);tabsShow();paint(p);tabsDraw()}); /* paint after showing: the order flow chart measures its own width */
   function addCard(p){
     var d=document.createElement('article');d.className='card';d.innerHTML=cardHTML(p);
     var em=$('cards').querySelector('.empty');if(em)em.parentNode.removeChild(em);
@@ -596,7 +655,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     fld(p,'stopmk').style.opacity=p.auto||G.on?1:.25;
     fld(p,'lblL').textContent=G.on?L('-'+G.loss+'% stop','stop -'+G.loss+'%'):L('stop is off','stop apagado');
     fld(p,'lblR').textContent='+'+G.gain+(G.mode==='trail'?L('% arms trail','% activa stop móvil'):L('% sells all','% vende todo'));
-    var g=fld(p,'guard'),tr=fld(p,'trail'),armedT=G.on&&G.mode==='trail'&&(p.trailOn||p.peak/p.entry-1>=hi);
+    var g=fld(p,'guard'),tr=fld(p,'trail'),armedT=trailArmed(p);
     if(p.auto){tr.style.display='none';g.className='guard';fld(p,'lblL').textContent='-30% option stop';fld(p,'lblR').textContent='+100% sells';
       g.textContent='Auto exits (your manual guardrails do not apply): sells at +100% ('+m2(p.entry*2)+') or -30% ('+m2(p.entry*.7)+'). Once up 50%, sells if half of the best gain is lost. Stock stop now '+(p.stopU?(+p.stopU).toFixed(2):'--')+(p.targetU?', next level '+(+p.targetU).toFixed(2):'')+'. Also sells on a trend flip, no progress in 30 minutes, or just before the close. Checked about every 20 seconds, so a fill can miss these prices.'}
     else if(!G.on){tr.style.display='none';g.className='guard off';g.textContent=L('Guardrails are OFF. Nothing sells for you on this trade, so a loss can keep growing. Everything still closes at 3:59 PM ET.','Las protecciones están APAGADAS. Nada se vende solo en esta operación, así que la pérdida puede seguir creciendo. De todos modos todo se cierra a las 3:59 PM, hora de Nueva York.')}
@@ -606,7 +665,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     var h=p.hist.length>1?p.hist:[p.entry,p.entry],mn=Math.min.apply(null,h.concat([p.entry])),mx=Math.max.apply(null,h.concat([p.entry])),r=(mx-mn)||1,d='';
     h.forEach(function(x,i){d+=(i?'L':'M')+(i/(h.length-1)*96).toFixed(1)+' '+(36-(x-mn)/r*34).toFixed(1)});
     var sp=fld(p,'sp');sp.setAttribute('d',d);sp.setAttribute('stroke',k==='dn'?'var(--down)':'var(--up)');
-    var ak=[p.qty,p.confirm,p.pick,p.busy,p.addPick,p.addAsk,p.buying,addMax(p)].join('|');if(ak!==p.actKey){p.actKey=ak;fld(p,'act').innerHTML=actHTML(p)}}
+    var ak=[p.qty,p.confirm,p.pick,p.busy,p.addPick,p.addAsk,p.buying,addMax(p),GUEST?'':tradeName(p)].join('|');if(ak!==p.actKey){p.actKey=ak;fld(p,'act').innerHTML=actHTML(p)}}
 
   function doClose(p,n){
     if(p.busy)return;p.busy=true;p.confirm=false;paint(p);
@@ -692,7 +751,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     var s=b.getAttribute('data-s'),side=b.getAttribute('data-e'),key=s+side;
     if(armed.key===key&&Date.now()<armed.until){armed={key:'',until:0};renderTickers();
       call(EP.enter(s,side,qty),'POST').then(function(r){
-        if(r&&r.ok)pvClose();toast(r&&r.ok?boughtMsg(r,s,side):srv(r&&r.error)||L('Order refused','Orden rechazada'));poll()}).catch(function(){toast(L('Cannot reach the server; the order was not confirmed','No hay conexión con el servidor; la orden no se confirmó'));poll()});return}
+        if(r&&r.ok){pvClose();if(!GUEST)wantId=s+'|'+r.t0}toast(r&&r.ok?boughtMsg(r,s,side):srv(r&&r.error)||L('Order refused','Orden rechazada'));poll()}).catch(function(){toast(L('Cannot reach the server; the order was not confirmed','No hay conexión con el servidor; la orden no se confirmó'));poll()});return}
     armed={key:key,until:Date.now()+5000};renderTickers();setTimeout(renderTickers,5100)}
   $('tickers').addEventListener('click',buyTap);
   $('qm').onclick=function(){qty=Math.max(1,qty-1);$('qv').textContent=qty;renderTickers()};
@@ -762,7 +821,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
       if(p.has&&p.lt!==p.lastLt){p.lastLt=p.lt;p.hist.push(p.bid);if(p.hist.length>30)p.hist.shift()}
       seen[id]=1;if(isNew)addCard(p)});
     Object.keys(byId).forEach(function(id){if(!seen[id]){var p=byId[id];if(p.el&&p.el.parentNode)p.el.parentNode.removeChild(p.el);delete byId[id]}});
-    list().forEach(paint);if(PV)flowPaint(PV);syncGR();fillInputs();renderTickers();renderAll();
+    tabsSync();list().forEach(paint);tabsDraw();if(PV)flowPaint(PV);syncGR();fillInputs();renderTickers();renderAll();
     var b=$('banner');b.className='banner'+(S.shut?' show':'');b.textContent=S.shut?(GUEST?L('Your trading is stopped for today ('+S.shut+').','Tus operaciones están detenidas por hoy'+(S.shut==='stopped by you'?' (las detuviste tú).':'.')):'Trading is stopped for today ('+S.shut+'). Open manual trades are still watched by their stops.'):'';
     $('mkt').textContent=S.market?L('Market open','Mercado abierto'):L('Market closed','Mercado cerrado');
     var lp=$('livePill'),fresh=S.tickAt&&Date.now()-S.tickAt<180000;lp.textContent=S.market?(fresh?L('Server scanning','Servidor activo'):L('Server quiet','Servidor sin respuesta')):L('Market closed','Mercado cerrado');lp.style.opacity=S.market&&fresh?1:.6;

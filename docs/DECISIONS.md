@@ -323,3 +323,11 @@ James: "1. yes, auto buys will be same day only and spy qqq only. other manual o
 - AUTO new entries: SPY and QQQ only, and only an option expiring that day (a later one is skipped and noted). Exits unchanged. Manual, guest and strategy picking unchanged.
 - James's page: expiry under each stock, in the preview, in the after-buy message; a later date highlighted on the open card. Display only. Guest pages get no new lines.
 - Overnight holding: the rules in docs/overnight-hold-spec.md are approved. NOT built yet; separate build and deploy. Until then every manual trade is still sold at 15:59 ET.
+
+## 2026-11-30 (night) — One card with a tab for each open trade, James's page only (James)
+James, verbatim: "how about if i have more than one open order instead of stacking them like it is now, let's put them all on the same card but with tabs at the top you can click on to see the other orders. make sense?", then "give me a sample to look at, an actual sample", then, after the clickable sample, "build it".
+- Two or more open trades (manual and AUTO): one card shows, with a tab for each. One trade: no tab bar. /son and /gf unchanged.
+- A tab shows stock, CALL/PUT, live P/L, and marks: AUTO, Near stop, Trail on, a later expiry date. "Near stop" is two thirds of the stop in force (30% stop: down 20%); AUTO uses its 30% option stop; off when guardrails are off. It sells nothing.
+- Changing tabs cancels a sale or add waiting for a second tap. His own buy from the signals list opens that trade's tab unless the shown card is waiting on a tap or an order; an AUTO entry never moves the tab.
+- Sell buttons on his page now name the trade (with the strike when two trades share stock and side).
+- Display only. No change to entries, exits, stops, limits or server.js.
