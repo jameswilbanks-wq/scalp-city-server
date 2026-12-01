@@ -338,3 +338,7 @@ James, verbatim: "1. yes 2. how 3. yes fresher 4. yes....also, update where we c
 - Buy check: a manual-page buy is refused if the contract code's call/put type does not match the button. Closed-trade rows now save the contract code(s).
 - James's cards use the latest IEX trade (asked at most every 4 s while his page is open); older than 60 s falls back to the 1-minute bar and says so. Guest pages unchanged. Read only by the page.
 - "Other books" shows each open CSK spread's profit or loss if bought back now at the natural price (book numbers, not the Alpaca paper fill).
+
+## 2026-12-01 — AUTO scoreboard card on James's page (James)
+James, verbatim: "can you give me a scoreboard card for 'auto' at the top panel", then "push", then "push now" (during market hours, after being told 1 manual TSLA trade and 4 CSK spreads were open).
+- A card under the manual tiles: auto today (closed + open), open now, closed today, win rate, switch state, and the closed total for all days with auto trades. Simulated, before fees. Display only; shown only on James's page. No change to server.js or trading.
