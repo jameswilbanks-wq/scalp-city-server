@@ -24,6 +24,9 @@ Income of about $4,000/month from options, reached step by step. 0DTE options on
 
 Contribution amount not yet set by James. Yields are historical/estimated, not promised.
 
+## 2026-12-01 (night) — CSK scoreboard, running totals, Auto and CSK in the calendar (display only)
+- James's page: a CSK scoreboard card (same shape as the AUTO card), a "Running totals" strip at the top (Manual, Auto, CSK, each over every day on record plus today), and in the month calendar each day, each week box and the month line now show Auto and CSK on their own lines. The bold day figure and the month headline stay the manual book. Details: DECISIONS 2026-12-01 (night). Tests: node test/deck_scoreboards.test.js (5 cases); 51 test files exit 0. Not yet seen on the live page with real rows.
+
 ## 2026-12-01 (midday) — Update: peak-price fix, buy contract check, fresher price on James's cards, CSK P&L
 - The main book's best/worst bid was not recorded from the 11-29 change until this update (no main trades on 11-30 or 12-01). Details: DECISIONS 2026-12-01. Deploy proof is in the Supabase `notes` key.
 - Checked: James's 10:20 CT SPY 738 put was a put (log and code; closed rows did not yet save the contract code). The card's stock price could trail the option price by 1-2 minutes.

@@ -348,3 +348,12 @@ James, verbatim: "1. yes build and push 2. a yes, b. yes c. yes 3. maybe we push
 - Built: AUTO's first entry moves from 9:30 to 9:45 ET; new `break-even` exit (up 15%, then sell at the price paid); price exits checked every 5 s. Details and the in-sample caveat: STRATEGY_REGISTRY 2026-12-01. Forward paper only; not a test.
 - Line chart option on the cards: James chose to wait for v2 rules; study continues (docs/knowledge/algo-levels.md).
 - Overnight hold: James said "yes build and push" (rules approved 2026-11-30). Built and pushed as its own commit; see docs/overnight-hold-spec.md. James's manual book only; per-trade switch, off by default; no protection while the market is closed (known risk, accepted in the 2026-11-30 approval).
+
+## 2026-12-01 (night) — CSK scoreboard, running totals at the top, Auto and CSK lines in the calendar (James)
+James, verbatim: "we need a scoreboard for csk also. in the monthly calendar at the bottom also include a place for auto and csk for each day (separated) and at the top a running total for each, manual, auto, and csk. you can push this update since we're after hours". Pushed after the Alpaca clock showed the market closed (21:32 ET) and all books had 0 open positions.
+- New CSK card under the AUTO card: CSK today (closed + open), open now, closed today, win rate, switch state, closed total for all CSK days. Open spreads use the natural-price buy-back P&L the Other-books list already shows; a spread with no price yet counts as waiting.
+- New "Running totals" strip at the top of the page: Manual, Auto, CSK, each = every earlier day on record + today's live closed trades (a saved row for today is replaced, not added). Shows trading days and average per trading day for each.
+- Calendar: every day, every week box and a month line show Auto and CSK on separate lines under the manual figure. The bold day figure, week figure and month headline are still the manual book only; the three books are never added together. Phones show A and C instead of Auto and CSK.
+- Server (display only): `cskOut(r)` in the page payload (James's page only) and `csk` next to `auto` in /api/deck/history. No trading, risk or strategy code touched. Guest pages (son, girlfriend) unchanged.
+- Tests: node test/deck_scoreboards.test.js (new, 5 cases) and node test/deck_calendar.test.js (label text kept); 51 test files exit 0.
+- Not verified: how it looks on the live page with real rows (only run in a fake page); first live check is the next page load.

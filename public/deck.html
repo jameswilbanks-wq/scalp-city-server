@@ -59,6 +59,10 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ascore .k{font:600 11px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
 .ascore .v{font:600 24px/1.2 var(--f-mono);letter-spacing:-.02em;white-space:nowrap}
 @media (max-width:980px){.ascore{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ascore.r3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:640px){.ascore.r3 .v{font-size:17px}}
+.cg .sub{font:600 10px var(--f-mono);white-space:nowrap;overflow:hidden}.cg .sub u{text-decoration:none;color:var(--dim);font-weight:400}.cg .sub .sf{display:none}.cg .sub.up{color:var(--up)}.cg .sub.dn{color:var(--down)}
+@media (max-width:640px){.cg .sub{font-size:8px;letter-spacing:-.04em}.cg .sub .lf{display:none}.cg .sub .sf{display:inline}}
 .goals{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 .goals .gl{font:600 11px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
 .ladder{display:flex;gap:6px;flex-wrap:wrap}
@@ -312,6 +316,12 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
   <div class="banner show" id="neterr" style="display:none">Cannot reach the server. The numbers below may be old.</div>
 
   <section class="score" aria-label="Today">
+    <div class="ascore r3" id="runTot" role="group" aria-label="Running totals" style="display:none">
+      <div class="ah"><span class="pill paper">Running totals</span><span class="s" id="rtS">closed trades on every day on record, plus today so far</span></div>
+      <div class="af"><div class="k">Manual</div><div class="v num" id="rtM">$0</div><div class="s" id="rtMS"></div></div>
+      <div class="af"><div class="k">Auto</div><div class="v num" id="rtA">$0</div><div class="s" id="rtAS"></div></div>
+      <div class="af"><div class="k">CSK</div><div class="v num" id="rtC">$0</div><div class="s" id="rtCS"></div></div>
+    </div>
     <div class="tile big"><div class="k">Today total</div><div class="v num" id="tTotal">$0</div><div class="s" id="tTotalS">realized + open</div></div>
     <div class="tile"><div class="k">Open now</div><div class="v num" id="tOpen">$0</div><div class="s" id="tOpenS">0 positions</div></div>
     <div class="tile"><div class="k">Closed today</div><div class="v num" id="tReal">$0</div><div class="s" id="tRealS">0 trades</div></div>
@@ -328,6 +338,13 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
       <div class="af"><div class="k">Auto open now</div><div class="v num" id="aOpen">$0</div><div class="s" id="aOpenS">0 positions</div></div>
       <div class="af"><div class="k">Auto closed today</div><div class="v num" id="aReal">$0</div><div class="s" id="aRealS">0 trades</div></div>
       <div class="af"><div class="k">Auto win rate</div><div class="v num" id="aWin">--</div><div class="s" id="aWinS">of closed trades</div></div>
+    </div>
+    <div class="ascore" id="cskScore" role="group" aria-label="CSK scoreboard" style="display:none">
+      <div class="ah"><span class="pill paper">CSK</span><span class="s" id="cState">Off today</span></div>
+      <div class="af"><div class="k">CSK today</div><div class="v num" id="cTotal">$0</div><div class="s">realized + open</div></div>
+      <div class="af"><div class="k">CSK open now</div><div class="v num" id="cOpen">$0</div><div class="s" id="cOpenS">0 positions</div></div>
+      <div class="af"><div class="k">CSK closed today</div><div class="v num" id="cReal">$0</div><div class="s" id="cRealS">0 trades</div></div>
+      <div class="af"><div class="k">CSK win rate</div><div class="v num" id="cWin">--</div><div class="s" id="cWinS">of closed trades</div></div>
     </div>
   </section>
   <div class="histline" id="hist"></div><div class="histline" id="allDay"></div><div class="histline" id="autoLine" style="display:none"></div>
@@ -364,7 +381,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     <section class="closedWrap"><div class="hd"><h2>Closed today</h2><span id="closedCount"></span></div>
       <div class="tape" id="tape"></div></section>
   </div>
-  <section class="cal" id="cal" aria-label="Calendar"><div class="ch2"><h2 id="calT">Calendar</h2><span class="mt" id="calM"></span><span class="ms" id="calS"></span></div><div class="cg" id="calG"></div><div class="ms" style="margin-top:8px" id="calN"></div></section>
+  <section class="cal" id="cal" aria-label="Calendar"><div class="ch2"><h2 id="calT">Calendar</h2><span class="mt" id="calM"></span><span class="ms" id="calS"></span><span class="ms" id="calX"></span></div><div class="cg" id="calG"></div><div class="ms" style="margin-top:8px" id="calN"></div></section>
   <p class="note2">Paper trading only: simulated fills at the ask and the bid from Robinhood option quotes, no orders are sent to any broker. Prices refresh about every 20 seconds. Stops and guardrails run on the server only while it is running; there is no broker-held stop. Support and resistance lines are plain reference prices (prior-day, opening-range, VWAP, day high and low), not a tested edge.</p>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -858,6 +875,24 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     $('aWin').textContent=cl.length?Math.round(w/cl.length*100)+'%':'--';
     $('aWinS').textContent=cl.length?w+' won, '+(cl.length-w)+' lost':'of closed trades';
     var ha=H&&H.auto;$('aState').textContent=(a.master===false?'Disabled':(a.on?'On today':'Off today'))+' · simulated, before fees'+(ha&&ha.nDays?' · closed, all auto days: '+money(ha.total,true)+' ('+ha.nDays+' day'+(ha.nDays===1?'':'s')+')':'')}
+  /* CSK SCOREBOARD + RUNNING TOTALS (James 2026-12-01): display only, James's page only. Same shape as the auto scoreboard. */
+  function cskScore(){
+    var box=$('cskScore'),c=S.csk;if(!c){box.style.display='none';return}box.style.display='';
+    var op=c.open||[],cl=c.closed||[],unp=op.filter(function(p){return p.pl==null}).length;
+    var o=op.reduce(function(s,p){return s+(+p.pl||0)},0),r=cl.reduce(function(s,t){return s+(+t.pnl||0)},0),w=cl.filter(function(t){return t.pnl>0}).length;
+    function set(id,n){var e=$(id);e.textContent=money(n,true);e.className='v num '+cls(n)}
+    set('cTotal',r+o);set('cOpen',o);set('cReal',r);
+    $('cOpenS').textContent=op.length+' position'+(op.length===1?'':'s')+(unp?', '+unp+' waiting for a price':'');
+    $('cRealS').textContent=cl.length+' trade'+(cl.length===1?'':'s');
+    $('cWin').textContent=cl.length?Math.round(w/cl.length*100)+'%':'--';
+    $('cWinS').textContent=cl.length?w+' won, '+(cl.length-w)+' lost':'of closed trades';
+    var hc=H&&H.csk;$('cState').textContent=(c.master===false?'Disabled':(c.on?'On today':'Off today'))+' · simulated, before fees'+(hc&&hc.nDays?' · closed, all CSK days: '+money(hc.total,true)+' ('+hc.nDays+' day'+(hc.nDays===1?'':'s')+')':'')}
+  function runTotals(){
+    var box=$('runTot');if(!S||!S.auto||!S.csk||!S.day){box.style.display='none';return}box.style.display='';
+    var day=S.day;
+    function roll(h,cl,tp){var t=0,n=0;((h&&h.days)||[]).forEach(function(d){if(d.day!==day){t+=d.pnl;n++}});if(cl&&cl.length){t+=tp!=null?tp:cl.reduce(function(s,c){return s+(+c.pnl||0)},0);n++}return{t:Math.round(t*100)/100,n:n}}
+    var m=roll(H,S.closed,+S.pnl||0),a=roll(H&&H.auto,S.auto.closed),c=roll(H&&H.csk,S.csk.closed);
+    [['rtM',m],['rtA',a],['rtC',c]].forEach(function(x){var e=$(x[0]);e.textContent=money(x[1].t,true);e.className='v num '+cls(x[1].t);$(x[0]+'S').textContent=x[1].n?x[1].n+' trading day'+(x[1].n===1?'':'s')+', average '+money(x[1].t/x[1].n,true)+' per trading day':'no closed trades yet'})}
   $('cskOn').addEventListener('click',function(){
     if(!S||!S.cd||!S.cd.master)return;var on=!S.cd.on;
     call('/api/cskday?on='+(on?1:0),'POST').then(function(r){toast(r&&r.ok?(r.on?'CSK on: its automatic entries can fire today':'CSK off: no new automatic entries today'):(r&&r.error)||'Could not change CSK');poll()})});
@@ -877,7 +912,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     $('mkt').textContent=S.market?L('Market open','Mercado abierto'):L('Market closed','Mercado cerrado');
     var lp=$('livePill'),fresh=S.tickAt&&Date.now()-S.tickAt<180000;lp.textContent=S.market?(fresh?L('Server scanning','Servidor activo'):L('Server quiet','Servidor sin respuesta')):L('Market closed','Mercado cerrado');lp.style.opacity=S.market&&fresh?1:.6;
     if(!GUEST)autoPaint();
-    if(!GUEST)autoScore();
+    if(!GUEST){autoScore();cskScore();runTotals()}
     if(!GUEST){$('classic').style.display='flex';$('classic').href='/city?key='+encodeURIComponent(KEY);var c=$('cskOn'),cd=S.cd||{};c.style.display='';c.setAttribute('aria-checked',cd.on?'true':'false');$('cskState').textContent=cd.master===false?'CSK disabled':(cd.on?'CSK on':'CSK off');c.disabled=cd.master===false}
     $('whoPill').textContent=SON?'Paper account, his own stats':L('Paper account','Cuenta de práctica, tus propios resultados');
     if(!GUEST){var KL={tTotal:'Manual book today',tOpen:'Manual open now',tReal:'Manual closed today'};Object.keys(KL).forEach(function(i){$(i).parentNode.querySelector('.k').textContent=KL[i]});document.querySelector('.goals .gl').textContent='Manual goal';$('allDay').textContent='All books today, realized: '+money(S.dayAll||0,true)+' (Sweep, ORB, ORBN, X9, FP, CSK, CDR, auto and manual). The tiles above are the manual book only.'}
@@ -886,27 +921,36 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
   var polling=false;
   function poll(){if(polling)return;polling=true;
     call(EP.state).then(function(d){polling=false;if(!d||d.error||!d.g){throw new Error(d&&d.error||'bad data')}S=d;netBad=0;$('neterr').style.display='none';apply();renderCal()}).catch(function(e){polling=false;netBad++;if(netBad>=2)$('neterr').style.display='block'})}
-  function loadHist(){call(EP.hist).then(function(h){if(!h||h.error)return;H=h;renderCal();$('hist').textContent=h.nDays?L('This deck so far: '+h.nDays+' trading day'+(h.nDays===1?'':'s')+', total '+money(h.total,true)+', average '+money(h.avgPerDay,true)+' per trading day. '+h.note+'.','Hasta ahora: '+h.nDays+(h.nDays===1?' día con operaciones':' días con operaciones')+', total '+money(h.total,true)+', promedio '+money(h.avgPerDay,true)+' por día con operaciones. Dinero de práctica con compras y ventas simuladas; el promedio cuenta solo los días en que operaste.'):L('No closed trades on earlier days yet.','Todavía no hay operaciones cerradas de días anteriores.')}).catch(function(){})}
+  function loadHist(){call(EP.hist).then(function(h){if(!h||h.error)return;H=h;renderCal();if(!GUEST&&S&&S.auto&&S.csk){cskScore();runTotals()}$('hist').textContent=h.nDays?L('This deck so far: '+h.nDays+' trading day'+(h.nDays===1?'':'s')+', total '+money(h.total,true)+', average '+money(h.avgPerDay,true)+' per trading day. '+h.note+'.','Hasta ahora: '+h.nDays+(h.nDays===1?' día con operaciones':' días con operaciones')+', total '+money(h.total,true)+', promedio '+money(h.avgPerDay,true)+' por día con operaciones. Dinero de práctica con compras y ventas simuladas; el promedio cuenta solo los días en que operaste.'):L('No closed trades on earlier days yet.','Todavía no hay operaciones cerradas de días anteriores.')}).catch(function(){})}
   /* ---- month calendar: this deck's book only, realized P&L per day, weekly totals, month total ---- */
   function renderCal(){
     var day=(S&&S.day)||'';if(day.length!==10)return;
     var y=+day.slice(0,4),mo=+day.slice(5,7),pre=day.slice(0,7),by={};
     ((H&&H.days)||[]).forEach(function(d){by[d.day]={pnl:d.pnl,n:d.n}});
     if(S.closed&&S.closed.length)by[day]={pnl:S.pnl,n:S.closed.length};
+    /* James's page only: Auto and CSK get their own line in each day (separate books, never added to the manual figure) */
+    var ex=!GUEST&&!!S.auto&&!!S.csk,byA={},byC={},totA=0,totC=0,ndA=0,ndC=0,wkA=0,wkC=0,waN=0,wcN=0;
+    if(ex){
+      ((H&&H.auto&&H.auto.days)||[]).forEach(function(d){byA[d.day]={pnl:d.pnl,n:d.n}});((H&&H.csk&&H.csk.days)||[]).forEach(function(d){byC[d.day]={pnl:d.pnl,n:d.n}});
+      var ac=S.auto.closed||[],cc=S.csk.closed||[],sm=function(a){return Math.round(a.reduce(function(s,c){return s+(+c.pnl||0)},0)*100)/100};
+      if(ac.length)byA[day]={pnl:sm(ac),n:ac.length};if(cc.length)byC[day]={pnl:sm(cc),n:cc.length}}
+    var sub=function(l,s,v){return v?'<span class="sub '+(v.pnl>0?'up':v.pnl<0?'dn':'')+'"><u><span class="lf">'+l+'</span><span class="sf">'+s+'</span></u> '+money(v.pnl,true).replace('$','<i class="usd" style="font-style:normal">$</i>')+'</span>':''};
     var first=new Date(Date.UTC(y,mo-1,1)),dim=new Date(Date.UTC(y,mo,0)).getUTCDate(),lead=first.getUTCDay(),tot=0,nd=0,wins=0,h='';
     L(['Sun','Mon','Tue','Wed','Thu','Fri','Sat','Week'],['Dom','Lun','Mar','Mié','Jue','Vie','Sáb','Sem']).forEach(function(n){h+='<div class="dh">'+n+'</div>'});
     var cells=lead+dim,rows=Math.ceil(cells/7),wk=0,wn=0;
     for(var i=0;i<rows*7;i++){
       var dn=i-lead+1,ok=dn>=1&&dn<=dim,key=ok?pre+'-'+('0'+dn).slice(-2):'',e=ok?by[key]:null;
       if(!ok)h+='<div class="d off"></div>';
-      else{var p=e?e.pnl:null;if(e){tot+=p;nd++;wk+=p;wn++;if(p>0)wins++}
-        h+='<div class="d '+(p>0?'up':p<0?'dn':'')+(key===day?' today':'')+'"><span>'+dn+'</span>'+(e?'<b class="'+(p>0?'up':p<0?'dn':'')+'">'+money(p,true).replace('$','<i class="usd" style="font-style:normal">$</i>')+'</b><span class="n">'+e.n+L(' trade'+(e.n===1?'':'s'),' oper.')+'</span>':'<span></span>')+'</div>'}
-      if(i%7===6){h+='<div class="w"><span>'+(wn?wn+L(' day'+(wn===1?'':'s'),wn===1?' día':' días'):'')+'</span><b class="'+(wk>0?'up':wk<0?'dn':'')+'">'+(wn?money(wk,true).replace('$','<i class="usd" style="font-style:normal">$</i>'):'--')+'</b></div>';wk=0;wn=0}}
+      else{var p=e?e.pnl:null,ea=ex?byA[key]:null,ec=ex?byC[key]:null;if(e){tot+=p;nd++;wk+=p;wn++;if(p>0)wins++}
+        if(ea){totA+=ea.pnl;ndA++;wkA+=ea.pnl;waN++}if(ec){totC+=ec.pnl;ndC++;wkC+=ec.pnl;wcN++}
+        h+='<div class="d '+(p>0?'up':p<0?'dn':'')+(key===day?' today':'')+'"><span>'+dn+'</span>'+(e?'<b class="'+(p>0?'up':p<0?'dn':'')+'">'+money(p,true).replace('$','<i class="usd" style="font-style:normal">$</i>')+'</b><span class="n">'+e.n+L(' trade'+(e.n===1?'':'s'),' oper.')+'</span>':'<span></span>')+sub('Auto','A',ea)+sub('CSK','C',ec)+'</div>'}
+      if(i%7===6){h+='<div class="w"><span>'+(wn?wn+L(' day'+(wn===1?'':'s'),wn===1?' día':' días'):'')+'</span><b class="'+(wk>0?'up':wk<0?'dn':'')+'">'+(wn?money(wk,true).replace('$','<i class="usd" style="font-style:normal">$</i>'):'--')+'</b>'+sub('Auto','A',waN?{pnl:wkA}:null)+sub('CSK','C',wcN?{pnl:wkC}:null)+'</div>';wk=0;wn=0;wkA=0;wkC=0;waN=0;wcN=0}}
     $('calG').innerHTML=h;
     $('calT').textContent=new Intl.DateTimeFormat(L('en-US','es-419'),{timeZone:'UTC',month:'long',year:'numeric'}).format(first);
     var m=$('calM');m.textContent=L('Month ','Mes ')+money(tot,true);m.className='mt '+(tot>0?'up':tot<0?'dn':'');
     $('calS').textContent=nd?L(nd+' trading day'+(nd===1?'':'s')+' with trades, '+wins+' up, average '+money(tot/nd,true)+' per trading day',nd+(nd===1?' día con operaciones, ':' días con operaciones, ')+wins+' en ganancia, promedio '+money(tot/nd,true)+' por día'):L('No closed trades this month yet','Todavía no hay operaciones cerradas este mes');
-    $('calN').textContent=(GUEST?L('Your book only.','Solo tus operaciones.'):'Manual book only (not Sweep, ORB, ORBN, X9, FP, CSK, CDR or auto).')+L(' Realized paper P&L, simulated fills; a day counts when something closed that day.',' Ganancia o pérdida ya cerrada, con dinero de práctica; un día cuenta cuando se cerró algo ese día.')}
+    $('calX').textContent=ex?'Auto this month '+money(totA,true)+' ('+ndA+' day'+(ndA===1?'':'s')+') · CSK this month '+money(totC,true)+' ('+ndC+' day'+(ndC===1?'':'s')+')':'';
+    $('calN').textContent=(GUEST?L('Your book only.','Solo tus operaciones.'):'Manual book only in the bold figure of each day (not Sweep, ORB, ORBN, X9, FP, CDR). Auto and CSK each have their own line under it (A = Auto, C = CSK on a phone) and are never added to the manual figure.')+L(' Realized paper P&L, simulated fills; a day counts when something closed that day.',' Ganancia o pérdida ya cerrada, con dinero de práctica; un día cuenta cuando se cerró algo ese día.')}
   function clock(){$('clk').textContent=tfs.format(new Date()).replace(/^24/,'00');list().forEach(function(p){if(p.el)fld(p,'held').textContent=L('held ','abierta hace ')+held(p)})}
   function esStatic(){
     var q=function(sel){return document.querySelector(sel)},all=function(sel){return Array.prototype.slice.call(document.querySelectorAll(sel))};

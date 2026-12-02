@@ -2160,7 +2160,7 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/son' || u.pathname === '/son/guide' || u.pathname.startsWith('/api/son/')) return sonRoute(u, req, res); // James's own key can open the son's page too
     if (u.pathname === '/gf' || u.pathname === '/gf/guide' || u.pathname.startsWith('/api/gf/')) return gfRoute(u, req, res); // James's own key can open the gf page too
     if (u.pathname === '/api/deck') return send(res, 200, deckOut(MANCFG));
-    if (u.pathname === '/api/deck/history') return send(res, 200, Object.assign({}, await histOut('mank'), { auto: await histOut('autok') }));
+    if (u.pathname === '/api/deck/history') return send(res, 200, Object.assign({}, await histOut('mank'), { auto: await histOut('autok'), csk: await histOut('csk') }));
     if (u.pathname === '/api/flow') return send(res, 200, await flowOut(MANCFG, u));
     if (u.pathname === '/city' && CITY) { const gz = /gzip/.test(req.headers['accept-encoding'] || ''); res.writeHead(200, Object.assign({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }, gz ? { 'content-encoding': 'gzip' } : {})); return res.end(gz ? CITY_GZ : CITY); } // classic Scalp City page (the 3D city), kept reachable
     if (u.pathname === '/' && DECK) { const gz = /gzip/.test(req.headers['accept-encoding'] || ''); res.writeHead(200, Object.assign({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }, gz ? { 'content-encoding': 'gzip' } : {})); return res.end(gz ? DECK_GZ : DECK); }
@@ -2217,6 +2217,10 @@ function autoOut(r) { // James's page only: the auto book, its switch and why it
   const k = (r && r.autok) || { open: [], trades: [], pnl: 0 };
   return { on: !!(r && r.autoOn === true), master: AUTO_ON, pnl: k.pnl || 0, entries: k.open.length + k.trades.length, losses: k.trades.filter(t => t.pnl < 0).length, open: k.open.map(o => Object.assign(openOut(o), { qty: 1, auto: true, stopU: o.tr && o.tr.stop, targetU: o.tr && o.tr.target, entryU: o.entryU, u: o.u || null, agree: o.agree })), closed: k.trades.map(closedOut), notes: (k.notes || []).slice(-4), err: P.autoErr || '' };
 }
+function cskOut(r) { // James's page only (display): the CSK book's own scoreboard. Same numbers as the journal row; nothing here decides anything.
+  const k = (r && r.csk) || { open: [], trades: [], pnl: 0 }, op = k.open || [], tr = k.trades || [];
+  return { on: !(r && r.cskOff), master: CSK_ON, pnl: k.pnl || 0, entries: op.length + tr.length, open: op.map(p => ({ sym: p.sym, pl: p.live && Number.isFinite(p.live.closeNat) && Number.isFinite(p.creditNat) ? Math.round((p.creditNat - p.live.closeNat) * 10000) / 100 : null })), closed: tr.map(t => ({ sym: t.sym, pnl: +t.pnl || 0 })) };
+}
 function deckOthers(r) { // every open position of the OTHER books, so the deck can show and close them (read and close only)
   const o = []; if (!r) return o; const leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P');
   if (r.pos) o.push({ book: 'main', label: 'Sweep', sym: r.pos.sym, desc: leg(r.pos) + ' x' + (r.pos.qty || 1), t0: r.pos.t0, entry: r.pos.entryAsk, bid: r.pos.live && r.pos.live.bid });
@@ -2247,7 +2251,7 @@ function deckOut(cfg) { // one light payload per page poll (today only); history
   const out = { now: Date.now(), who: cfg.guest ? cfg.who : 'james', market: marketOpen(Date.now()), day: r ? r.day : null, shut: (r && r[cfg.shut]) || '', tickAt: P.lastTick || null, pnl: k.pnl || 0, g: guardCfg(cfg), bounds: { loss: [5, 90], gain: [10, 1000], trail: [5, 60] }, syms: MAN.syms, idx: MAN.idx, maxQty: MAN.maxQty, maxCombined: MAN.maxCombined, maxTotal: MAN.maxTotal, maxOpen: MAN.maxOpen, open: k.open.map(openOut), closed: k.trades.map(closedOut), sg: sigOut(), lv: P.lv || {}, lvx: lvxOut() };
   if (!cfg.guest) { lpxPoll(); out.lpx = P.lpx || {}; }
   if (!cfg.guest) out.nextSess = P.nextSess || null; // the next trading day, for the "Hold overnight" label
-  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.exps = nextExps(); out.auto = autoOut(r);out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
+  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
   return out;
 }
 const HIST = {}; // 60 s cache per book: the day-by-day totals for ONE book (James's mank, the son's sonk or gfk), never mixed
