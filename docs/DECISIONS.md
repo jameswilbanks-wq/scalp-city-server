@@ -374,3 +374,6 @@ James, verbatim: "ok, let's try 1. and 2." (CSK stop with a dollar floor; skip s
 
 ## 2026-12-02 — Calendar month line shows Auto and CSK averages, not totals (James)
 James, verbatim: "on this i wanted the average for these two not the totals...Auto this month +$219 (2 days) · CSK this month +$103 (2 days)". Display only (public/deck.html, James-only line under the calendar): now "Auto this month avg +$X per day (N days) · CSK this month avg +$Y per day (N days)". The average divides by the days that book had trades, the same as the manual line. Test: test/deck_scoreboards.test.js updated. No trading rule changed.
+
+## 2026-12-02 — Daily goals and goal lines for Auto and CSK (James)
+James, verbatim: "csk $100 daily. auto $200 daily. and manual $400 daily." then "you can set alerts for these two". Display only (public/deck.html, James-only): a goal line on the Auto scoreboard ($200) and the CSK scoreboard ($100) from CLOSED P&L today: "$X closed, $Y to go", highlighted amber once reached. Manual $400 already has the A+ setup alert (man_alerts.js). Nothing changes what a book trades: no pause or stop at the goal (that would be a rule change and needs his explicit yes). Test: test/deck_scoreboards.test.js 6/6.

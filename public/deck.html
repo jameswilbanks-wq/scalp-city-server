@@ -55,6 +55,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ascore{grid-column:1/-1;background:var(--panel);border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:10px;padding:10px 14px;box-shadow:var(--shadow);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}
 .ascore .ah{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ascore .s{font-size:12px;color:var(--dim)}
+.ascore .gh.hit{color:#ffd27a;font-weight:700;border:1px solid #ffb000;border-radius:5px;padding:1px 6px}
 .ascore .af{min-width:0}
 .ascore .k{font:600 11px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
 .ascore .v{font:600 24px/1.2 var(--f-mono);letter-spacing:-.02em;white-space:nowrap}
@@ -333,14 +334,14 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
       <span class="gtxt" id="gtxt"></span>
     </div>
     <div class="ascore" id="autoScore" role="group" aria-label="Auto scoreboard" style="display:none">
-      <div class="ah"><span class="pill paper">AUTO</span><span class="s" id="aState">Off today</span></div>
+      <div class="ah"><span class="pill paper">AUTO</span><span class="s" id="aState">Off today</span><span class="s gh" id="aGoal"></span></div>
       <div class="af"><div class="k">Auto today</div><div class="v num" id="aTotal">$0</div><div class="s">realized + open</div></div>
       <div class="af"><div class="k">Auto open now</div><div class="v num" id="aOpen">$0</div><div class="s" id="aOpenS">0 positions</div></div>
       <div class="af"><div class="k">Auto closed today</div><div class="v num" id="aReal">$0</div><div class="s" id="aRealS">0 trades</div></div>
       <div class="af"><div class="k">Auto win rate</div><div class="v num" id="aWin">--</div><div class="s" id="aWinS">of closed trades</div></div>
     </div>
     <div class="ascore" id="cskScore" role="group" aria-label="CSK scoreboard" style="display:none">
-      <div class="ah"><span class="pill paper">CSK</span><span class="s" id="cState">Off today</span></div>
+      <div class="ah"><span class="pill paper">CSK</span><span class="s" id="cState">Off today</span><span class="s gh" id="cGoal"></span></div>
       <div class="af"><div class="k">CSK today</div><div class="v num" id="cTotal">$0</div><div class="s">realized + open</div></div>
       <div class="af"><div class="k">CSK open now</div><div class="v num" id="cOpen">$0</div><div class="s" id="cOpenS">0 positions</div></div>
       <div class="af"><div class="k">CSK closed today</div><div class="v num" id="cReal">$0</div><div class="s" id="cRealS">0 trades</div></div>
@@ -864,12 +865,15 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     b.style.display='';b.setAttribute('aria-checked',a.on?'true':'false');$('autoState').textContent=a.master===false?'Auto disabled':(a.on?'Auto on':'Auto off');b.disabled=a.master===false;
     ln.style.display='';ln.textContent='Auto trades (SPY and QQQ same-day options only, from 9:45 ET; paper, simulated, not proven: the first version failed its stock-history test): '+(a.on?'ON for today':'OFF')+' · entries today: '+(a.entries||0)+', losing trades: '+(a.losses||0)+' (no daily limit) · closed today '+money(a.pnl||0,true)+(ha&&ha.nDays?' · all auto trades so far: '+money(ha.total,true)+' over '+ha.nDays+' day'+(ha.nDays===1?'':'s')+' with auto trades':'')+(last?' · latest '+hm(last.t)+' ET: '+last.text:'')+(a.err?' · auto error: '+a.err:'')}
   /* AUTO SCOREBOARD (James 2026-12-01): the auto book's own totals, James's page only. Display only. */
+  /* DAILY GOALS (James 2026-12-02: "csk $100 daily. auto $200 daily. and manual $400 daily." then "you can set alerts for these two"): display only. Goal line on the Auto and CSK scoreboards from CLOSED P&L today; highlighted when reached. Changes nothing the books do. */
+  var GOALS={auto:200,csk:100};
+  function goalNote(id,name,closed,goal){var e=$(id);if(!e)return;var hit=closed>=goal;e.className='s gh'+(hit?' hit':'');e.textContent=hit?name+' goal $'+goal+' reached today: '+money(closed,true)+' closed':name+' goal $'+goal+' a day: '+money(closed,true)+' closed, '+money(goal-closed)+' to go'}
   function autoScore(){
     var box=$('autoScore'),a=S.auto;if(!a){box.style.display='none';return}box.style.display='';
     var ps=list().filter(function(p){return p.auto}),cl=a.closed||[],waiting=ps.filter(function(p){return !p.has}).length;
     var o=ps.reduce(function(s,p){return s+pnl(p)},0),r=cl.reduce(function(s,c){return s+(+c.pnl||0)},0),w=cl.filter(function(c){return c.pnl>0}).length;
     function set(id,n){var e=$(id);e.textContent=money(n,true);e.className='v num '+cls(n)}
-    set('aTotal',r+o);set('aOpen',o);set('aReal',r);
+    set('aTotal',r+o);set('aOpen',o);set('aReal',r);goalNote('aGoal','Auto',r,GOALS.auto);
     $('aOpenS').textContent=ps.length+' position'+(ps.length===1?'':'s')+(waiting?', '+waiting+' waiting for a price':'');
     $('aRealS').textContent=cl.length+' trade'+(cl.length===1?'':'s');
     $('aWin').textContent=cl.length?Math.round(w/cl.length*100)+'%':'--';
@@ -881,7 +885,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     var op=c.open||[],cl=c.closed||[],unp=op.filter(function(p){return p.pl==null}).length;
     var o=op.reduce(function(s,p){return s+(+p.pl||0)},0),r=cl.reduce(function(s,t){return s+(+t.pnl||0)},0),w=cl.filter(function(t){return t.pnl>0}).length;
     function set(id,n){var e=$(id);e.textContent=money(n,true);e.className='v num '+cls(n)}
-    set('cTotal',r+o);set('cOpen',o);set('cReal',r);
+    set('cTotal',r+o);set('cOpen',o);set('cReal',r);goalNote('cGoal','CSK',r,GOALS.csk);
     $('cOpenS').textContent=op.length+' position'+(op.length===1?'':'s')+(unp?', '+unp+' waiting for a price':'');
     $('cRealS').textContent=cl.length+' trade'+(cl.length===1?'':'s');
     $('cWin').textContent=cl.length?Math.round(w/cl.length*100)+'%':'--';
