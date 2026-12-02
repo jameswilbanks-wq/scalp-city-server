@@ -857,8 +857,17 @@ function cskClose(p, costNat, costMid, u, reason) {
   k.pnl = Math.round((k.pnl + pnl) * 100) / 100; k.open = k.open.filter(x => x !== p);
   try { cskRealOnClose(p, costNat, reason, /^expired/.test(reason), u); } catch (err) { P.cskRealErr = String(err && err.message || err).slice(0, 120); }
 }
+/* LOGGING ONLY (James 2026-12-02: "do whatever you think would improve our success rate"; no rule changed). After the close, every CSK trade that did NOT expire (3x stop or manual close) gets pnlHold = what the same spread would have made held to expiry at the natural credit, and holdU = the final price used. Same settle formula as the expiry branch of cskManage. Gives clean evidence on whether the 3x stop helps (see docs/knowledge/csk-review-2026-12-02.md). Nothing reads these fields. */
+async function cskHoldFill(k) {
+  const e = nowET(); if (e.min < 961 || marketOpen(Date.now()) || !P.rec) return;
+  const need = k.trades.filter(t => t.pnlHold === undefined && !/^expired/.test(t.reason || '') && t.exp === P.rec.day && t.kl > t.strike && t.creditNat >= 0); if (!need.length) return;
+  await ensureBars(Array.from(new Set(need.map(t => t.sym))));
+  for (const t of need) { const bars = P.bars[t.sym], last = bars && bars.length ? bars[bars.length - 1].c : null; if (!(last > 0)) continue; const settle = Math.min(t.kl - t.strike, Math.max(0, last - t.strike)); t.pnlHold = Math.round((t.creditNat - settle) * 10000) / 100; t.holdU = last; }
+  saveRec();
+}
 async function cskManage() {
-  const k = P.rec && P.rec.csk; if (!k || !k.open.length) return;
+  const k = P.rec && P.rec.csk; if (k) { try { await cskHoldFill(k); } catch (err) { /* logging only */ } }
+  if (!k || !k.open.length) return;
   const e = nowET();
   try {
     if (e.min < 960 && marketOpen(Date.now())) {
