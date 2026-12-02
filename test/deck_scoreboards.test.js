@@ -8,17 +8,17 @@ const money = (n, sign) => (n < 0 ? '-' : sign && n > 0 ? '+' : '') + '$' + Math
 const cls = n => n > 0 ? 'up' : n < 0 ? 'dn' : 'flat';
 function page(S, H, GUEST, fn) {
   const el = {}; const $ = id => el[id] || (el[id] = { id, textContent: '', innerHTML: '', className: '', style: {} });
-  new Function('S', 'H', 'GUEST', 'L', '$', 'money', 'cls', HTML.match(/var GOALS=\{[^}]*\};/)[0] + '\n' + cut(HTML, 'goalNote') + '\n' + cut(HTML, 'cskScore') + '\n' + cut(HTML, 'runTotals') + '\n' + cut(HTML, 'renderCal') + '\n' + fn)(S, H, GUEST, en => en, $, money, cls);
+  new Function('S', 'H', 'GUEST', 'L', '$', 'money', 'cls', HTML.match(/var DAILY_GOALS=\{[^}]*\};/)[0] + '\n' + cut(HTML, 'goalNote') + '\n' + cut(HTML, 'cskScore') + '\n' + cut(HTML, 'runTotals') + '\n' + cut(HTML, 'renderCal') + '\n' + fn)(S, H, GUEST, en => en, $, money, cls);
   return el;
 }
 const HIST = { days: [{ day: '2026-11-03', n: 4, pnl: 120 }, { day: '2026-11-04', n: 2, pnl: -45 }, { day: '2026-12-01', n: 9, pnl: 999 }], auto: { nDays: 1, total: -20, days: [{ day: '2026-11-03', n: 2, pnl: -20 }] }, csk: { nDays: 2, total: 40, days: [{ day: '2026-11-03', n: 1, pnl: 25 }, { day: '2026-11-04', n: 2, pnl: 15 }] } };
 const TODAY = { day: '2026-11-27', closed: [{}, {}], pnl: 55, auto: { on: true, master: true, closed: [{ pnl: 35 }, { pnl: -5 }] }, csk: { on: true, master: true, open: [{ sym: 'SPY', pl: 12.5 }, { sym: 'QQQ', pl: null }], closed: [{ pnl: 90 }, { pnl: 10 }] } };
 
 t('daily goals (James 2026-12-02: csk $100, auto $200): goal line from CLOSED P&L, highlighted once reached, to-go amount before; display only', () => {
-  assert.ok(/var GOALS=\{auto:200,csk:100\};/.test(HTML));
+  assert.ok(/var DAILY_GOALS=\{auto:200,csk:100,man:400\};/.test(HTML)); assert.strictEqual((HTML.match(/var GOALS=/g) || []).length, 1, 'the manual goal ladder array GOALS must not be redeclared (this broke renderAll on 12-02)'); assert.ok(/var GOALS=\[25,/.test(HTML));
   const hit = page(TODAY, HIST, false, 'cskScore();'); assert.strictEqual(hit.cGoal.textContent, 'CSK goal $100 reached today: +$100 closed'); assert.strictEqual(hit.cGoal.className, 's gh hit');
   const part = page(Object.assign({}, TODAY, { csk: Object.assign({}, TODAY.csk, { closed: [{ pnl: 40 }, { pnl: 10 }] }) }), HIST, false, 'cskScore();'); assert.strictEqual(part.cGoal.textContent, 'CSK goal $100 a day: +$50 closed, $50 to go'); assert.strictEqual(part.cGoal.className, 's gh');
-  assert.ok(/goalNote\('aGoal','Auto',r,GOALS\.auto\)/.test(cut(HTML, 'autoScore')), 'auto scoreboard wired to its $200 goal');
+  assert.ok(/goalNote\('aGoal','Auto',r,DAILY_GOALS\.auto\)/.test(cut(HTML, 'autoScore')), 'auto scoreboard wired to its $200 goal');
   const body = cut(HTML, 'goalNote'); assert.ok(!/fetch|call\(|POST|innerHTML/.test(body), 'display only, text only');
 });
 t('CSK scoreboard: realized + open, closed count, win rate; an open spread with no price counts as waiting; hidden with no csk block', () => {

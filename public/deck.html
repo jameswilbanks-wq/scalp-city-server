@@ -866,14 +866,14 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     ln.style.display='';ln.textContent='Auto trades (SPY and QQQ same-day options only, from 9:45 ET; paper, simulated, not proven: the first version failed its stock-history test): '+(a.on?'ON for today':'OFF')+' · entries today: '+(a.entries||0)+', losing trades: '+(a.losses||0)+' (no daily limit) · closed today '+money(a.pnl||0,true)+(ha&&ha.nDays?' · all auto trades so far: '+money(ha.total,true)+' over '+ha.nDays+' day'+(ha.nDays===1?'':'s')+' with auto trades':'')+(last?' · latest '+hm(last.t)+' ET: '+last.text:'')+(a.err?' · auto error: '+a.err:'')}
   /* AUTO SCOREBOARD (James 2026-12-01): the auto book's own totals, James's page only. Display only. */
   /* DAILY GOALS (James 2026-12-02: "csk $100 daily. auto $200 daily. and manual $400 daily." then "you can set alerts for these two"): display only. Goal line on the Auto and CSK scoreboards from CLOSED P&L today; highlighted when reached. Changes nothing the books do. */
-  var GOALS={auto:200,csk:100};
+  var DAILY_GOALS={auto:200,csk:100,man:400};
   function goalNote(id,name,closed,goal){var e=$(id);if(!e)return;var hit=closed>=goal;e.className='s gh'+(hit?' hit':'');e.textContent=hit?name+' goal $'+goal+' reached today: '+money(closed,true)+' closed':name+' goal $'+goal+' a day: '+money(closed,true)+' closed, '+money(goal-closed)+' to go'}
   function autoScore(){
     var box=$('autoScore'),a=S.auto;if(!a){box.style.display='none';return}box.style.display='';
     var ps=list().filter(function(p){return p.auto}),cl=a.closed||[],waiting=ps.filter(function(p){return !p.has}).length;
     var o=ps.reduce(function(s,p){return s+pnl(p)},0),r=cl.reduce(function(s,c){return s+(+c.pnl||0)},0),w=cl.filter(function(c){return c.pnl>0}).length;
     function set(id,n){var e=$(id);e.textContent=money(n,true);e.className='v num '+cls(n)}
-    set('aTotal',r+o);set('aOpen',o);set('aReal',r);goalNote('aGoal','Auto',r,GOALS.auto);
+    set('aTotal',r+o);set('aOpen',o);set('aReal',r);goalNote('aGoal','Auto',r,DAILY_GOALS.auto);
     $('aOpenS').textContent=ps.length+' position'+(ps.length===1?'':'s')+(waiting?', '+waiting+' waiting for a price':'');
     $('aRealS').textContent=cl.length+' trade'+(cl.length===1?'':'s');
     $('aWin').textContent=cl.length?Math.round(w/cl.length*100)+'%':'--';
@@ -885,7 +885,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     var op=c.open||[],cl=c.closed||[],unp=op.filter(function(p){return p.pl==null}).length;
     var o=op.reduce(function(s,p){return s+(+p.pl||0)},0),r=cl.reduce(function(s,t){return s+(+t.pnl||0)},0),w=cl.filter(function(t){return t.pnl>0}).length;
     function set(id,n){var e=$(id);e.textContent=money(n,true);e.className='v num '+cls(n)}
-    set('cTotal',r+o);set('cOpen',o);set('cReal',r);goalNote('cGoal','CSK',r,GOALS.csk);
+    set('cTotal',r+o);set('cOpen',o);set('cReal',r);goalNote('cGoal','CSK',r,DAILY_GOALS.csk);
     $('cOpenS').textContent=op.length+' position'+(op.length===1?'':'s')+(unp?', '+unp+' waiting for a price':'');
     $('cRealS').textContent=cl.length+' trade'+(cl.length===1?'':'s');
     $('cWin').textContent=cl.length?Math.round(w/cl.length*100)+'%':'--';
