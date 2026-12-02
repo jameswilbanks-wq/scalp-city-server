@@ -77,6 +77,17 @@ t('every ticker on the list can be open at the same time, one each (James 2026-1
   await h.pass(602, rows(flatRow)); await h.pass(603, rows(up(4))); assert.strictEqual(h.rec.autok.open.length, A.SYMS.length, 'a second one in the same ticker is never opened');
   assert.ok(h.rec.autok.notes.some(n => /already open in this symbol/.test(n.text)));
 });
+t('opposite side on the other ticker is tagged and shadow-logged, never blocked (James 2026-12-02: "yes build A and B")', async () => {
+  const h = harness({ rec: { autoOn: true } });
+  await h.pass(600, { QQQ: flatRow, SPY: flatRow }); await h.pass(601, { QQQ: down(4), SPY: flatRow });
+  assert.deepStrictEqual(h.rec.autok.open.map(p => p.sym), ['QQQ']); assert.strictEqual(h.rec.autok.open[0].opposed, null);
+  await h.pass(602, { QQQ: down(4), SPY: up(4) });
+  const spy = h.rec.autok.open.find(p => p.sym === 'SPY'); assert.ok(spy, 'still enters');
+  assert.deepStrictEqual({ sym: spy.opposed.sym, type: spy.opposed.type }, { sym: 'QQQ', type: 'put' });
+  assert.strictEqual(h.rec.autok.shadow.length, 1); assert.ok(/would have been blocked: opposite side open in QQQ/.test(h.rec.autok.shadow[0].why));
+  const s = harness({ rec: { autoOn: true } }); await s.pass(600, { QQQ: flatRow, SPY: flatRow }); await s.pass(601, { QQQ: up(4), SPY: up(4) });
+  assert.strictEqual(s.rec.autok.open.length, 2); assert.ok(s.rec.autok.open.every(p => p.opposed === null)); assert.ok(!s.rec.autok.shadow);
+});
 t('a ticker with no contract under the cap is skipped and the next one is tried', async () => {
   const h = harness({ rec: { autoOn: true } }); const real = h.d.pick; h.d.pick = async (sym, ...r) => (sym === 'QQQ' ? { why: 'nothing near the money under $400 with a tight spread (cheapest ask $612)' } : real(sym, ...r));
   await h.pass(600, { QQQ: flatRow, SPY: flatRow }); await h.pass(601, { QQQ: up(6), SPY: up(4) });
@@ -143,6 +154,9 @@ t('the 15 minute wait after an exit still holds after a restart, and ends at 15 
   const trades = [{ sym: 'SPY', pnl: 5, exitT: new Date(at(595)).toISOString() }];
   const h = harness({ rec: { autoOn: true, autok: { open: [], trades, pnl: 0 } } }); await openOne(h, 'SPY'); assert.strictEqual(h.rec.autok.open.length, 0);
   assert.ok(h.rec.autok.notes.some(n => /SPY call: skipped, waiting 15 minutes/.test(n.text)));
+  /* skip log (James 2026-12-02): every skip is counted by reason and logged with SPY's price; the 12-note buffer is unchanged */
+  assert.strictEqual(h.rec.autok.skips['waiting 15 minutes after the last exit'], 1);
+  assert.strictEqual(h.rec.autok.skipLog.length, 1); assert.strictEqual(h.rec.autok.skipLog[0].sym, 'SPY'); assert.strictEqual(h.rec.autok.skipLog[0].side, 'call'); assert.ok(h.rec.autok.skipLog[0].px > 0, 'price logged');
   assert.strictEqual(A.blocked({ open: {}, lastExit: { SPY: 595 } }, 'SPY', 609), 'waiting 15 minutes after the last exit'); assert.strictEqual(A.blocked({ open: {}, lastExit: { SPY: 595 } }, 'SPY', 610), null);
 });
 

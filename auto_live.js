@@ -46,7 +46,16 @@ function exitReason(p, o) {
 
 function create(d) {
   let seenPass = null, busy = false;
-  const note = (k, text) => { const last = k.notes[k.notes.length - 1]; if (last && last.text === text) { last.t = d.now(); return; } k.notes.push({ t: d.now(), text }); if (k.notes.length > 12) k.notes.shift(); };
+  /* James 2026-12-02 ("yes" to skip-count logging): the 12-note buffer below forgets skips within hours. Every skip is also counted by reason (k.skips) and logged with the stock price (k.skipLog, newest 300), so a later review can see what price did after each one. Logging only: no entry or exit rule reads these. */
+  const ctxPx = {};
+  const note = (k, text) => {
+    const m = /^(SPY|QQQ) (call|put): skipped, (.+)$/.exec(text);
+    if (m) {
+      const why = m[3].replace(/\$\d+/g, '$N'); k.skips = k.skips || {}; k.skips[why] = (k.skips[why] || 0) + 1;
+      k.skipLog = k.skipLog || []; k.skipLog.push({ t: d.now(), sym: m[1], side: m[2], why, px: ctxPx[m[1]] || null }); if (k.skipLog.length > 300) k.skipLog.shift();
+    }
+    const last = k.notes[k.notes.length - 1]; if (last && last.text === text) { last.t = d.now(); return; } k.notes.push({ t: d.now(), text }); if (k.notes.length > 12) k.notes.shift();
+  };
 
   /* read one completed pass of the signal board. Keeps each ticker's last direction in today's journal; the first reading of the day only sets the starting point. Returns entry candidates. */
   function observe(r, rows) {
@@ -73,8 +82,9 @@ function create(d) {
     let px = {}; try { px = await d.latest(cands.map(c => c.sym)); } catch (e) { /* the signal price is used */ }
     const ready = [];
     for (const c of cands) {
+      ctxPx[c.sym] = c.px; // for the skip log only
       const levels = d.levels(c.sym, r.day); if (!levels) { note(k, c.sym + ': skipped, price levels not loaded yet'); continue; }
-      const q = px[c.sym], price = q && d.now() - q.t <= L.PRICE_FRESH_MS ? q.p : c.px, p = R.plan(c.side, price, levels);
+      const q = px[c.sym], price = q && d.now() - q.t <= L.PRICE_FRESH_MS ? q.p : c.px, p = R.plan(c.side, price, levels); ctxPx[c.sym] = price;
       if (!p.ok) { note(k, c.sym + ' ' + (c.side === 1 ? 'call' : 'put') + ': skipped, ' + p.why); continue; }
       ready.push(Object.assign({}, c, { price, plan: p, room: p.room }));
     }
@@ -90,7 +100,11 @@ function create(d) {
       const now = d.now(), m = d.minOf(now), late = d.rec() !== r ? 'the day changed' : offWhy(r) || blocked(dayState(k, d.minOf), c.sym, m) || (m > H.last ? 'too late in the day' : null); // everything is checked again after the wait for the option quote
       if (late) { note(k, tag + ': skipped, ' + late); continue; }
       const corr = d.corrBlocks(r, c.sym, cost); if (corr) { note(k, tag + ': skipped, SPY/QQQ open risk would be $' + corr.next.toFixed(0) + ', over the combined cap'); continue; }
-      k.open.push({ book: 'auto', sym: c.sym, dir: c.side, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, qty: 1, t0: now, entryAsk: pk.ask, entryBid: pk.bid, entryU: c.price, qAge: pk.qAge, iv: pk.iv, delta: pk.delta, peak: pk.bid, flatMin: H.flat, agree: c.agree, trendN: c.trendN, tr: R.openTrade(c.side, c.price, c.plan, m) });
+      /* James 2026-12-02 ("yes build A and B"): tag only, nothing is blocked. If the other ticker holds the opposite side right now, the new trade carries `opposed` and a shadow row records that a block rule would have skipped it. */
+      const opp = k.open.find(x => x.sym !== c.sym && x.dir === -c.side && !x.manual);
+      const opposed = opp ? { sym: opp.sym, type: opp.type, t0: opp.t0 } : null;
+      if (opposed) { k.shadow = k.shadow || []; k.shadow.push({ t: now, sym: c.sym, side, why: 'would have been blocked: opposite side open in ' + opp.sym, px: c.price }); if (k.shadow.length > 100) k.shadow.shift(); }
+      k.open.push({ opposed, book: 'auto', sym: c.sym, dir: c.side, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, qty: 1, t0: now, entryAsk: pk.ask, entryBid: pk.bid, entryU: c.price, qAge: pk.qAge, iv: pk.iv, delta: pk.delta, peak: pk.bid, flatMin: H.flat, agree: c.agree, trendN: c.trendN, tr: R.openTrade(c.side, c.price, c.plan, m) });
       note(k, tag + ': bought, ' + c.agree + ' of 7 signals agreed');
       d.logSignal(c.sym, { dir: c.side, trig: 'auto' }, c.price, 'entered', 'auto 1x ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2) + ' (' + c.agree + ' of 7 signals)');
       d.save();
@@ -122,7 +136,7 @@ function create(d) {
       p.live = { bid, ask: +q.ask_price, t: now, age }; if (u) p.u = u;
       const reason = exitReason(p, { bid, u, min, fresh }); if (!reason) continue;
       const pnl = r2((bid - p.entryAsk) * 100);
-      k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, qty: 1, entryT: new Date(p.t0).toISOString(), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: new Date(now).toISOString(), exitBid: bid, exitAsk: +q.ask_price, pnl, peakBid: p.peak, reason, inst: p.inst, trig: 'auto', entryU: p.entryU, exitU: u, stopU: p.tr.stop, targetU: p.tr.target, agree: p.agree, trendN: p.trendN, entryQAge: p.qAge, exitQAge: age });
+      k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, qty: 1, entryT: new Date(p.t0).toISOString(), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: new Date(now).toISOString(), exitBid: bid, exitAsk: +q.ask_price, pnl, peakBid: p.peak, reason, inst: p.inst, trig: 'auto', entryU: p.entryU, exitU: u, stopU: p.tr.stop, targetU: p.tr.target, agree: p.agree, trendN: p.trendN, entryQAge: p.qAge, exitQAge: age, opposed: p.opposed || null });
       k.pnl = r2(k.pnl + pnl); k.open = k.open.filter(x => x !== p);
     }
     d.save();
