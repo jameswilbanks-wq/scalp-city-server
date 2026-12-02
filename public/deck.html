@@ -51,6 +51,33 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .tile .k{font:600 11px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
 .tile .v{font:600 30px/1.15 var(--f-mono);letter-spacing:-.02em;margin-top:2px;white-space:nowrap}
 .tile.big{background:var(--panel2)}
+.t3{grid-column:1/-1;display:grid;gap:10px}
+.t3head{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+.t3head .k{font:600 11px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.t3head .v{font:700 34px/1.1 var(--f-mono);letter-spacing:-.02em;white-space:nowrap}
+.t3head .sp{font-size:13px;color:var(--dim)}
+.t3al{background:color-mix(in srgb,#ffb000 14%,var(--panel));border:1px solid #ffb000;border-radius:8px;padding:8px 12px;color:#ffd27a;font-size:13px}
+.t3al div+div{margin-top:4px}
+.t3g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.t3c{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
+.t3c.hit{border-color:#ffb000}
+.t3c .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.t3c .hd b{letter-spacing:.06em}
+.t3c .pl{font-size:11px;font-weight:700;letter-spacing:.08em;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--dim)}
+.t3c .pl.on{color:var(--up);border-color:var(--up)}.t3c .pl.hit{color:#ffb000;border-color:#ffb000}
+.t3c .pn{font:700 30px/1.1 var(--f-mono);letter-spacing:-.02em}
+.t3c .br{height:8px;background:var(--panel2);border-radius:4px;margin:8px 0 4px;overflow:hidden}.t3c .br i{display:block;height:100%;background:var(--accent)}
+.t3c.hit .br i{background:#ffb000}
+.t3c .rw{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--dim);margin-top:3px}.t3c .rw b{color:var(--text);font-weight:600;font-family:var(--f-mono);text-align:right}
+.t3p{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.t3p h4{margin:0 0 6px;font:600 11px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.t3p .r{display:flex;gap:14px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}.t3p h4+.r{border-top:0}
+.t3p .r .n{margin-left:auto;font-family:var(--f-mono)}
+.t3more{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+.t3more>summary{cursor:pointer;color:var(--dim)}
+.t3more .score{margin-top:10px}
+.t3more.guest{background:none;border:0;padding:0}.t3more.guest>summary{display:none}.t3more.guest .score{margin-top:0}
+@media (max-width:980px){.t3g{grid-template-columns:minmax(0,1fr)}}
 .tile .s{font-size:12px;color:var(--dim);margin-top:2px}
 .ascore{grid-column:1/-1;background:var(--panel);border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:10px;padding:10px 14px;box-shadow:var(--shadow);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}
 .ascore .ah{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -317,6 +344,20 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
   <div class="banner show" id="neterr" style="display:none">Cannot reach the server. The numbers below may be old.</div>
 
   <section class="score" aria-label="Today">
+    <div class="t3" id="t3" style="display:none">
+      <div class="t3head"><div><div class="k">Manual + Auto + CSK today</div><div class="v num" id="t3All">$0</div></div><div class="sp" id="t3Sp"></div></div>
+      <div class="t3al" id="t3Al" role="status" aria-live="polite" style="display:none"></div>
+      <div class="t3g">
+      <div class="t3c" id="t3M"><div class="hd"><b>MANUAL</b><span class="pl" id="t3MSt"></span></div><div class="pn num" id="t3MP">$0</div><div class="br"><i id="t3MB" style="width:0"></i></div>
+        <div class="rw"><span id="t3MGL">Goal</span><b id="t3MG"></b></div><div class="rw"><span>Closed / open now</span><b id="t3MCo"></b></div><div class="rw"><span>Trades · win rate</span><b id="t3MTr"></b></div><div class="rw"><span id="t3MAL">Avg per day</span><b id="t3MAv"></b></div></div>
+      <div class="t3c" id="t3A"><div class="hd"><b>AUTO</b><span class="pl" id="t3ASt"></span></div><div class="pn num" id="t3AP">$0</div><div class="br"><i id="t3AB" style="width:0"></i></div>
+        <div class="rw"><span id="t3AGL">Goal</span><b id="t3AG"></b></div><div class="rw"><span>Closed / open now</span><b id="t3ACo"></b></div><div class="rw"><span>Trades · win rate</span><b id="t3ATr"></b></div><div class="rw"><span id="t3AAL">Avg per day</span><b id="t3AAv"></b></div></div>
+      <div class="t3c" id="t3C"><div class="hd"><b>CSK</b><span class="pl" id="t3CSt"></span></div><div class="pn num" id="t3CP">$0</div><div class="br"><i id="t3CB" style="width:0"></i></div>
+        <div class="rw"><span id="t3CGL">Goal</span><b id="t3CG"></b></div><div class="rw"><span>Closed / open now</span><b id="t3CCo"></b></div><div class="rw"><span>Trades · win rate</span><b id="t3CTr"></b></div><div class="rw"><span id="t3CAL">Avg per day</span><b id="t3CAv"></b></div></div>
+      </div>
+      <div class="t3p"><h4 id="t3PH">Open positions</h4><div id="t3Pos"></div></div>
+    </div>
+    <details class="t3more guest" id="t3More" open><summary>More: running totals, manual goal ladder, Auto and CSK detail</summary><div class="score">
     <div class="ascore r3" id="runTot" role="group" aria-label="Running totals" style="display:none">
       <div class="ah"><span class="pill paper">Running totals</span><span class="s" id="rtS">closed trades on every day on record, plus today so far</span></div>
       <div class="af"><div class="k">Manual</div><div class="v num" id="rtM">$0</div><div class="s" id="rtMS"></div></div>
@@ -347,6 +388,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
       <div class="af"><div class="k">CSK closed today</div><div class="v num" id="cReal">$0</div><div class="s" id="cRealS">0 trades</div></div>
       <div class="af"><div class="k">CSK win rate</div><div class="v num" id="cWin">--</div><div class="s" id="cWinS">of closed trades</div></div>
     </div>
+    </div></details>
   </section>
   <div class="histline" id="hist"></div><div class="histline" id="allDay"></div><div class="histline" id="autoLine" style="display:none"></div>
 
@@ -865,6 +907,39 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     b.style.display='';b.setAttribute('aria-checked',a.on?'true':'false');$('autoState').textContent=a.master===false?'Auto disabled':(a.on?'Auto on':'Auto off');b.disabled=a.master===false;
     ln.style.display='';ln.textContent='Auto trades (SPY and QQQ same-day options only, from 9:45 ET; paper, simulated, not proven: the first version failed its stock-history test): '+(a.on?'ON for today':'OFF')+' · entries today: '+(a.entries||0)+', losing trades: '+(a.losses||0)+' (no daily limit) · closed today '+money(a.pnl||0,true)+(ha&&ha.nDays?' · all auto trades so far: '+money(ha.total,true)+' over '+ha.nDays+' day'+(ha.nDays===1?'':'s')+' with auto trades':'')+(last?' · latest '+hm(last.t)+' ET: '+last.text:'')+(a.err?' · auto error: '+a.err:'')}
   /* AUTO SCOREBOARD (James 2026-12-01): the auto book's own totals, James's page only. Display only. */
+  /* TOP BOARD (James 2026-12-02: "ok this looks good. make sure and keep the other sections as they are now. push it"): display only, James's page only. One headline, one card per book (Manual, Auto, CSK) with progress to its daily goal, one open-positions list, one alert strip. The old blocks stay in the DOM, folded under "More", so nothing else reads differently. */
+  function top3(){
+    var box=$('t3'),more=$('t3More');
+    if(GUEST||!S||!S.auto||!S.csk){box.style.display='none';more.className='t3more guest';more.open=true;return}
+    box.style.display='';if(more.className!=='t3more'){more.className='t3more';more.open=false}
+    var every=list(),pm=every.filter(function(p){return !p.auto}),pa=every.filter(function(p){return p.auto});
+    var sum=function(a){return a.reduce(function(s,c){return s+(+c.pnl||0)},0)};
+    var cm=S.closed||[],ca=S.auto.closed||[],cc=S.csk.closed||[],oc=S.csk.open||[];
+    var B={M:{c:cm,r:sum(cm),o:pm.reduce(function(s,p){return s+pnl(p)},0),g:DAILY_GOALS.man,roll:roll(H,cm,+S.pnl||0)},
+      A:{c:ca,r:sum(ca),o:pa.reduce(function(s,p){return s+pnl(p)},0),g:DAILY_GOALS.auto,roll:roll(H&&H.auto,ca)},
+      C:{c:cc,r:sum(cc),o:oc.reduce(function(s,p){return s+(+p.pl||0)},0),g:DAILY_GOALS.csk,roll:roll(H&&H.csk,cc)}};
+    function roll(h,cl,tp){var t=0,n=0;((h&&h.days)||[]).forEach(function(d){if(d.day!==S.day){t+=d.pnl;n++}});if(cl&&cl.length){t+=tp!=null?tp:cl.reduce(function(s,c){return s+(+c.pnl||0)},0);n++}return{t:t,n:n}}
+    var NM={M:'Manual',A:'Auto',C:'CSK'},tot=0,parts=[],al=[];
+    ['M','A','C'].forEach(function(k){
+      var b=B[k],t=b.r+b.o,w=b.c.filter(function(c){return c.pnl>0}).length,hit=b.r>=b.g,card=$('t3'+k);tot+=t;
+      var e=$('t3'+k+'P');e.textContent=money(t,true);e.className='pn num '+(t>0?'up':t<0?'dn':'');
+      card.className='t3c'+(hit?' hit':'');$('t3'+k+'B').style.width=Math.max(0,Math.min(100,b.r/b.g*100))+'%';
+      $('t3'+k+'GL').textContent='Goal $'+b.g+'/day (closed)';$('t3'+k+'G').textContent=hit?'reached: '+money(b.r,true):Math.round(Math.max(0,b.r)/b.g*100)+'% · '+money(b.g-b.r)+' to go';
+      $('t3'+k+'Co').textContent=money(b.r,true)+' / '+money(b.o,true);
+      $('t3'+k+'Tr').textContent=b.c.length+' · '+(b.c.length?Math.round(w/b.c.length*100)+'%':'--');
+      $('t3'+k+'AL').textContent='Avg per day, '+b.roll.n+(b.roll.n===1?' day':' days');$('t3'+k+'Av').textContent=b.roll.n?money(b.roll.t/b.roll.n,true):'--';
+      var st=$('t3'+k+'St'),on=k==='M'?!S.shut:k==='A'?(S.auto.master!==false&&!!S.auto.on):(S.csk.master!==false&&!!S.csk.on);
+      st.textContent=hit?'goal reached':(k==='M'?(S.shut?'stopped':'live'):(S.auto&&(k==='A'?S.auto:S.csk).master===false?'disabled':(on?'on today':'off today')));st.className='pl'+(hit?' hit':on?' on':'');
+      parts.push(NM[k]+' '+money(t,true));if(hit&&k!=='M')al.push(NM[k]+' goal $'+b.g+' reached today: '+money(b.r,true)+' closed.')});
+    var a=$('t3All');a.textContent=money(tot,true);a.className='v num '+(tot>0?'up':tot<0?'dn':'');$('t3Sp').textContent=parts.join(' · ');
+    var al2=(S.al||[]).map(function(x){return x.text}).concat(al),ab=$('t3Al');ab.style.display=al2.length?'':'none';ab.textContent='';
+    al2.forEach(function(t){var d=document.createElement('div');d.textContent='\u26A0 '+t;ab.appendChild(d)});
+    var pos=$('t3Pos'),n=0;pos.textContent='';
+    function row(book,what,val,cl){n++;var r=document.createElement('div');r.className='r';var a=document.createElement('b');a.textContent=book;var b=document.createElement('span');b.textContent=what;var c=document.createElement('span');c.className='n '+cl;c.textContent=val;r.appendChild(a);r.appendChild(b);r.appendChild(c);pos.appendChild(r)}
+    pm.concat(pa).forEach(function(p){row(p.auto?'AUTO':'MANUAL',p.sym+' '+p.strike+(p.type==='put'?'P':'C')+' x'+p.qty+(p.hold?' · hold overnight':''),p.has?money(pnl(p),true):'waiting for a price',p.has?(pnl(p)>0?'up':pnl(p)<0?'dn':''):'dim')});
+    oc.forEach(function(p){row('CSK',p.sym+' spread',p.pl==null?'waiting for a price':money(+p.pl,true),p.pl==null?'dim':(+p.pl>0?'up':+p.pl<0?'dn':''))});
+    if(!n){var e0=document.createElement('div');e0.className='r dim';e0.textContent='No open positions';pos.appendChild(e0)}
+    $('t3PH').textContent='Open positions ('+n+')'}
   /* DAILY GOALS (James 2026-12-02: "csk $100 daily. auto $200 daily. and manual $400 daily." then "you can set alerts for these two"): display only. Goal line on the Auto and CSK scoreboards from CLOSED P&L today; highlighted when reached. Changes nothing the books do. */
   var DAILY_GOALS={auto:200,csk:100,man:400};
   function goalNote(id,name,closed,goal){var e=$(id);if(!e)return;var hit=closed>=goal;e.className='s gh'+(hit?' hit':'');e.textContent=hit?name+' goal $'+goal+' reached today: '+money(closed,true)+' closed':name+' goal $'+goal+' a day: '+money(closed,true)+' closed, '+money(goal-closed)+' to go'}
@@ -916,7 +991,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     $('mkt').textContent=S.market?L('Market open','Mercado abierto'):L('Market closed','Mercado cerrado');
     var lp=$('livePill'),fresh=S.tickAt&&Date.now()-S.tickAt<180000;lp.textContent=S.market?(fresh?L('Server scanning','Servidor activo'):L('Server quiet','Servidor sin respuesta')):L('Market closed','Mercado cerrado');lp.style.opacity=S.market&&fresh?1:.6;
     if(!GUEST)autoPaint();
-    if(!GUEST){autoScore();cskScore();runTotals()}
+    if(!GUEST){autoScore();cskScore();runTotals()}try{top3()}catch(e){}
     if(!GUEST){$('classic').style.display='flex';$('classic').href='/city?key='+encodeURIComponent(KEY);var c=$('cskOn'),cd=S.cd||{};c.style.display='';c.setAttribute('aria-checked',cd.on?'true':'false');$('cskState').textContent=cd.master===false?'CSK disabled':(cd.on?'CSK on':'CSK off');c.disabled=cd.master===false}
     $('whoPill').textContent=SON?'Paper account, his own stats':L('Paper account','Cuenta de práctica, tus propios resultados');
     if(!GUEST){var KL={tTotal:'Manual book today',tOpen:'Manual open now',tReal:'Manual closed today'};Object.keys(KL).forEach(function(i){$(i).parentNode.querySelector('.k').textContent=KL[i]});document.querySelector('.goals .gl').textContent='Manual goal';$('allDay').textContent='All books today, realized: '+money(S.dayAll||0,true)+' (Sweep, ORB, ORBN, X9, FP, CSK, CDR, auto and manual). The tiles above are the manual book only.'}
@@ -925,7 +1000,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
   var polling=false;
   function poll(){if(polling)return;polling=true;
     call(EP.state).then(function(d){polling=false;if(!d||d.error||!d.g){throw new Error(d&&d.error||'bad data')}S=d;netBad=0;$('neterr').style.display='none';apply();renderCal()}).catch(function(e){polling=false;netBad++;if(netBad>=2)$('neterr').style.display='block'})}
-  function loadHist(){call(EP.hist).then(function(h){if(!h||h.error)return;H=h;renderCal();if(!GUEST&&S&&S.auto&&S.csk){cskScore();runTotals()}$('hist').textContent=h.nDays?L('This deck so far: '+h.nDays+' trading day'+(h.nDays===1?'':'s')+', total '+money(h.total,true)+', average '+money(h.avgPerDay,true)+' per trading day. '+h.note+'.','Hasta ahora: '+h.nDays+(h.nDays===1?' día con operaciones':' días con operaciones')+', total '+money(h.total,true)+', promedio '+money(h.avgPerDay,true)+' por día con operaciones. Dinero de práctica con compras y ventas simuladas; el promedio cuenta solo los días en que operaste.'):L('No closed trades on earlier days yet.','Todavía no hay operaciones cerradas de días anteriores.')}).catch(function(){})}
+  function loadHist(){call(EP.hist).then(function(h){if(!h||h.error)return;H=h;renderCal();if(!GUEST&&S&&S.auto&&S.csk){cskScore();runTotals();try{top3()}catch(e){}}$('hist').textContent=h.nDays?L('This deck so far: '+h.nDays+' trading day'+(h.nDays===1?'':'s')+', total '+money(h.total,true)+', average '+money(h.avgPerDay,true)+' per trading day. '+h.note+'.','Hasta ahora: '+h.nDays+(h.nDays===1?' día con operaciones':' días con operaciones')+', total '+money(h.total,true)+', promedio '+money(h.avgPerDay,true)+' por día con operaciones. Dinero de práctica con compras y ventas simuladas; el promedio cuenta solo los días en que operaste.'):L('No closed trades on earlier days yet.','Todavía no hay operaciones cerradas de días anteriores.')}).catch(function(){})}
   /* ---- month calendar: this deck's book only, realized P&L per day, weekly totals, month total ---- */
   function renderCal(){
     var day=(S&&S.day)||'';if(day.length!==10)return;

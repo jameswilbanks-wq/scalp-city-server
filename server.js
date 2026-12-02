@@ -2265,6 +2265,7 @@ function deckOut(cfg) { // one light payload per page poll (today only); history
   if (!cfg.guest) { lpxPoll(); out.lpx = P.lpx || {}; }
   if (!cfg.guest) out.nextSess = P.nextSess || null; // the next trading day, for the "Hold overnight" label
   if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
+  if (!cfg.guest) { out.al = manAlertsSafe(r && r.mank); } // display only: the manual-trade alerts for the top board
   return out;
 }
 const HIST = {}; // 60 s cache per book: the day-by-day totals for ONE book (James's mank, the son's sonk or gfk), never mixed

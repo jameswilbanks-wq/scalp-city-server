@@ -21,6 +21,25 @@ t('daily goals (James 2026-12-02: csk $100, auto $200): goal line from CLOSED P&
   assert.ok(/goalNote\('aGoal','Auto',r,DAILY_GOALS\.auto\)/.test(cut(HTML, 'autoScore')), 'auto scoreboard wired to its $200 goal');
   const body = cut(HTML, 'goalNote'); assert.ok(!/fetch|call\(|POST|innerHTML/.test(body), 'display only, text only');
 });
+t('top board (James 2026-12-02): one card per book with goal progress, alert strip, open-positions list, guests keep the old layout; every old element id is still on the page', () => {
+  const mk = () => { const el = {}; const $ = id => el[id] || (el[id] = { id, textContent: '', className: '', style: {}, children: [], appendChild(c) { this.children.push(c); }, open: false }); return { el, $ }; };
+  const doc = { createElement: () => ({ textContent: '', className: '', children: [], appendChild(c) { this.children.push(c); } }) };
+  const run = (S, H, GUEST, byId) => { const { el, $ } = mk(); const list = () => byId || []; const pnl = p => p.has ? (p.bid - p.entry) * 100 * p.qty : 0;
+    new Function('S', 'H', 'GUEST', '$', 'money', 'list', 'pnl', 'document', HTML.match(/var DAILY_GOALS=\{[^}]*\};/)[0] + '\n' + cut(HTML, 'top3') + '\ntop3();')(S, H, GUEST, $, money, list, pnl, doc); return el; };
+  const S = { day: '2026-12-02', shut: false, pnl: 410, closed: [{ pnl: 250 }, { pnl: 160 }], al: [{ id: 'goal', text: 'Goal check: you are up $410 today' }], auto: { on: true, master: true, closed: [{ pnl: 35 }, { pnl: -5 }] }, csk: { on: true, master: true, open: [{ sym: 'SPY', pl: null }], closed: [] } };
+  const open = [{ auto: true, sym: 'SPY', strike: 690, type: 'call', qty: 1, has: true, bid: 2.27, entry: 2 }, { auto: false, sym: 'PLTR', strike: 185, type: 'call', qty: 1, has: false, hold: true }];
+  const e = run(S, { days: [] }, false, open);
+  assert.strictEqual(e.t3.style.display, ''); assert.strictEqual(e.t3MP.textContent, '+$410'); assert.strictEqual(e.t3MSt.textContent, 'goal reached'); assert.ok(/hit/.test(e.t3M.className));
+  assert.strictEqual(e.t3AP.textContent, '+$57', 'auto: closed 30 + open 27'); assert.strictEqual(e.t3AG.textContent, '15% · $170 to go'); assert.strictEqual(e.t3AB.style.width, '15%'); assert.ok(!/hit/.test(e.t3A.className));
+  assert.strictEqual(e.t3CP.textContent, '$0'); assert.strictEqual(e.t3CTr.textContent, '0 · --'); assert.strictEqual(e.t3All.textContent, '+$467', '410 + 57 + 0');
+  assert.strictEqual(e.t3Al.style.display, ''); assert.ok(/Goal check/.test(e.t3Al.children[0].textContent)); assert.strictEqual(e.t3AAv.textContent, '+$30', 'auto avg: only today so far (closed 30)');
+  assert.strictEqual(e.t3PH.textContent, 'Open positions (3)'); assert.ok(/hold overnight/.test(e.t3Pos.children[0].children[1].textContent) || /hold overnight/.test(e.t3Pos.children[1].children[1].textContent));
+  const g = run(S, { days: [] }, true, []); assert.strictEqual(g.t3.style.display, 'none'); assert.strictEqual(g.t3More.className, 't3more guest'); assert.strictEqual(g.t3More.open, true);
+  assert.strictEqual(run({ day: '2026-12-02' }, {}, false, []).t3.style.display, 'none', 'no auto or csk block: hidden, old layout shows');
+  ['runTot', 'tTotal', 'tOpen', 'tReal', 'tWin', 'ladder', 'gfill', 'gtxt', 'autoScore', 'cskScore', 'aGoal', 'cGoal', 'hist', 'allDay', 'autoLine'].forEach(id => assert.ok(HTML.includes('id="' + id + '"'), 'old element still there: ' + id));
+  assert.ok(!/innerHTML/.test(cut(HTML, 'top3')), 'text only');
+  assert.ok(/if \(!cfg\.guest\) \{ out\.al = manAlertsSafe\(r && r\.mank\); \}/.test(SRV), 'alerts reach the deck for James only');
+});
 t('CSK scoreboard: realized + open, closed count, win rate; an open spread with no price counts as waiting; hidden with no csk block', () => {
   const e = page(TODAY, HIST, false, 'cskScore();');
   assert.strictEqual(e.cReal.textContent, '+$100'); assert.strictEqual(e.cOpen.textContent, '+$13'); assert.strictEqual(e.cTotal.textContent, '+$113');
