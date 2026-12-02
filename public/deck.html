@@ -949,7 +949,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     $('calT').textContent=new Intl.DateTimeFormat(L('en-US','es-419'),{timeZone:'UTC',month:'long',year:'numeric'}).format(first);
     var m=$('calM');m.textContent=L('Month ','Mes ')+money(tot,true);m.className='mt '+(tot>0?'up':tot<0?'dn':'');
     $('calS').textContent=nd?L(nd+' trading day'+(nd===1?'':'s')+' with trades, '+wins+' up, average '+money(tot/nd,true)+' per trading day',nd+(nd===1?' día con operaciones, ':' días con operaciones, ')+wins+' en ganancia, promedio '+money(tot/nd,true)+' por día'):L('No closed trades this month yet','Todavía no hay operaciones cerradas este mes');
-    $('calX').textContent=ex?'Auto this month '+money(totA,true)+' ('+ndA+' day'+(ndA===1?'':'s')+') · CSK this month '+money(totC,true)+' ('+ndC+' day'+(ndC===1?'':'s')+')':'';
+    $('calX').textContent=ex?'Auto this month avg '+(ndA?money(totA/ndA,true):'--')+' per day ('+ndA+' day'+(ndA===1?'':'s')+') · CSK this month avg '+(ndC?money(totC/ndC,true):'--')+' per day ('+ndC+' day'+(ndC===1?'':'s')+')':'';
     $('calN').textContent=(GUEST?L('Your book only.','Solo tus operaciones.'):'Manual book only in the bold figure of each day (not Sweep, ORB, ORBN, X9, FP, CDR). Auto and CSK each have their own line under it (A = Auto, C = CSK on a phone) and are never added to the manual figure.')+L(' Realized paper P&L, simulated fills; a day counts when something closed that day.',' Ganancia o pérdida ya cerrada, con dinero de práctica; un día cuenta cuando se cerró algo ese día.')}
   function clock(){$('clk').textContent=tfs.format(new Date()).replace(/^24/,'00');list().forEach(function(p){if(p.el)fld(p,'held').textContent=L('held ','abierta hace ')+held(p)})}
   function esStatic(){

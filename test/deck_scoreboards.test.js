@@ -40,7 +40,7 @@ t('calendar: Auto and CSK have their own line in each day, in the week box and a
   assert.ok(/CSK.*\+\$15/.test(days[3].text) && !/Auto/.test(days[3].text), 'Nov 4 has CSK only: ' + days[3].text);
   assert.ok(days[26].cls.includes('today') && /Auto.*\+\$30/.test(days[26].text) && /CSK.*\+\$100/.test(days[26].text), days[26].text);
   assert.strictEqual(e.calM.textContent, 'Month +$130', 'manual only: 120 - 45 + 55');
-  assert.strictEqual(e.calX.textContent, 'Auto this month +$10 (2 days) · CSK this month +$140 (3 days)');
+  assert.strictEqual(e.calX.textContent, 'Auto this month avg +$5 per day (2 days) · CSK this month avg +$47 per day (3 days)');
   assert.ok(/Auto.*-\$20/.test(weeks[0].text) && /CSK.*\+\$40/.test(weeks[0].text), weeks[0].text);
   assert.ok(/Manual book only/.test(e.calN.textContent));
 });
