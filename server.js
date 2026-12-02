@@ -397,7 +397,7 @@ CFG.usd = USD;
    (2026-11-14) for his confirmation. */
 const CORR_GROUPS = (process.env.CORR_GROUPS === undefined ? 'SPY,QQQ' : process.env.CORR_GROUPS).split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
 const CORR_CAP_USD = process.env.CORR_CAP_USD === '0' ? 0 : (+process.env.CORR_CAP_USD || 500);
-function corrGroupOpenRiskUSD(rec) {
+function corrGroupOpenRiskUSD(rec, noManual) {
   if (!rec) return 0;
   let t = 0;
   if (rec.pos && CORR_GROUPS.includes(rec.pos.sym)) t += (rec.pos.entryAsk || 0) * 100 * (rec.pos.qty || 1);
@@ -406,7 +406,7 @@ function corrGroupOpenRiskUSD(rec) {
   for (const p of (rec.fpk && rec.fpk.open || [])) if (CORR_GROUPS.includes(p.sym)) t += (p.entryAsk || 0) * 100;
   for (const p of (rec.csk && rec.csk.open || [])) if (CORR_GROUPS.includes(p.sym)) t += Math.max(0, (p.width || 0) * 100 - (p.creditNat || 0) * 100);
   for (const p of (rec.cdrk && rec.cdrk.open || [])) if (CORR_GROUPS.includes(p.sym)) t += (p.risk || 0);
-  for (const p of (rec.mank && rec.mank.open || [])) if (CORR_GROUPS.includes(p.sym)) t += (p.entryAsk || 0) * 100 * (p.qty || 1);
+  if (!noManual) for (const p of (rec.mank && rec.mank.open || [])) if (CORR_GROUPS.includes(p.sym)) t += (p.entryAsk || 0) * 100 * (p.qty || 1);
   for (const p of (rec.autok && rec.autok.open || [])) if (CORR_GROUPS.includes(p.sym)) t += (p.entryAsk || 0) * 100;
   return Math.round(t * 100) / 100;
 }
@@ -417,9 +417,9 @@ function cskReservedUSD(rec) {
   let n = 0; for (const sl of slots) if (e.min < sl.min + 20) for (const sy of CSK.syms) if (CORR_GROUPS.includes(sy) && !done[sy + sl.tag]) n++;
   return n * Math.max(0, CSK.width * 100 - 40);
 }
-function corrCapBlocks(rec, sym, addRiskUSD, prio) {
+function corrCapBlocks(rec, sym, addRiskUSD, prio, noManual) { // noManual: James 2026-12-02, AUTO ignores his manual trades in the cap ("not allow my manual orders to stop any trigger of an auto order")
   if (!CORR_CAP_USD || !CORR_GROUPS.includes(sym)) return null;
-  const cur = corrGroupOpenRiskUSD(rec) + (prio ? 0 : cskReservedUSD(rec)), next = Math.round((cur + (addRiskUSD || 0)) * 100) / 100;
+  const cur = corrGroupOpenRiskUSD(rec, noManual) + (prio ? 0 : cskReservedUSD(rec)), next = Math.round((cur + (addRiskUSD || 0)) * 100) / 100;
   return next > CORR_CAP_USD ? { cur, next } : null;
 }
 /* AI trade-management overlay (James approved 2026-11-14, ported from his ai_trade_overlay.py prototype --
@@ -1641,7 +1641,7 @@ async function autoLatest(syms) { // latest stock trade per symbol (IEX, free fe
   Object.keys(d.trades || {}).forEach(k => { const z = d.trades[k]; if (z && +z.p > 0) out[k] = { p: +z.p, t: Date.parse(z.t) }; });
   return out;
 }
-const AUTO = AutoLive.create({ master: AUTO_ON, now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), marketOpen: () => marketOpen(Date.now()), minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, closeMin: autoCloseMin, levels: autoLevels, latest: autoLatest, quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0), corrBlocks: (r, sym, cost) => corrCapBlocks(r, sym, cost) });
+const AUTO = AutoLive.create({ master: AUTO_ON, now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), marketOpen: () => marketOpen(Date.now()), minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, closeMin: autoCloseMin, levels: autoLevels, latest: autoLatest, quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0), corrBlocks: (r, sym, cost) => corrCapBlocks(r, sym, cost, false, true) });
 async function manageAuto() { return AUTO.manage(); }
 async function manualCloseBook(book, sym, t0, n) { // n (optional, manual books man, son and gf only): sell just n of the contracts; omitted or >= qty closes the whole position
   const b = MANUAL_BOOKS[book]; if (!b) return { ok: false, error: 'unknown book' };
