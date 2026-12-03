@@ -62,6 +62,35 @@ def test_no_order_path_in_tools():
         body = src.split('"""', 2)[2]
         assert '/orders' not in body and 'paper-api' not in body and 'POST' not in body and 'supabase' not in body.lower(), f
 
+import spy_moomoo_compare as M
+
+def test_moomoo_code_to_occ():
+    assert M.code_to_occ('US.SPY261203C500000') == 'SPY261203C00500000' == R.osym('2026-12-03', 'C', 500)
+    assert M.code_to_occ('US.SPY261203P677000') == R.osym('2026-12-03', 'P', 677)
+    assert M.code_to_occ('US.QQQ261203C500000') is None and M.code_to_occ('HK.TCH261127C185000') is None
+
+def test_moomoo_parse_book_drops_never_repairs():
+    ok = {'Bid': [(1.01, 5, 2, {})], 'Ask': [(1.02, 7, 3, {})]}
+    assert M.parse_book(ok) == (dict(bid=1.01, ask=1.02, bid_size=5, ask_size=7), None)
+    assert M.parse_book({'Bid': [], 'Ask': [(1.02, 1, 1, {})]})[1] == 'empty_side'
+    assert M.parse_book({'Bid': [(1.05, 1, 1, {})], 'Ask': [(1.02, 1, 1, {})]})[1] == 'crossed_or_zero'
+    assert M.parse_book({'Bid': [(1.015, 1, 1, {})], 'Ask': [(1.03, 1, 1, {})]})[1] == 'not_whole_cent'
+    assert M.parse_book({})[1] == 'missing_field' and M.parse_book(None)[1] == 'missing_field'
+
+def test_moomoo_compare_grid_no_lookahead():
+    t0 = datetime.fromisoformat('2026-12-03T09:35:00-05:00'); occ = 'SPY261203C00500000'
+    A = {occ: [(t0 - timedelta(seconds=1), 1.00, 1.02)]}                       # Alpaca spread 2c from before the window
+    Mq = {occ: [(t0 + timedelta(seconds=5), 1.00, 1.01)]}                      # Moomoo first quote 5 s in: must NOT be used before that
+    pts = M.compare_series(A, Mq, t0, t0 + timedelta(seconds=9))
+    assert len(pts) == 5 and all(p[4] == 1.01 for p in pts)                     # seconds 5..9 only
+    assert 'tighter 100.0%' in M.summarize(pts) and M.summarize([]) == 'no overlapping contract-seconds'
+
+def test_moomoo_script_is_quote_only():
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'spy_moomoo_compare.py')).read().split('"""', 2)[2].lower()
+    for bad in ('opensectradecontext', 'unlock', 'place_order', 'accinfo', 'get_acc_list', 'trd_env', 'password', 'order_list', 'modify_order', 'supabase', 'process.env'):
+        assert bad not in src, bad
+    assert 'openquotecontext' in src and '127.0.0.1' in src
+
 for n, f in list(globals().items()):
     if n.startswith('test_'):
         t(n, f)
