@@ -24,6 +24,9 @@ Income of about $4,000/month from options, reached step by step. 0DTE options on
 
 Contribution amount not yet set by James. Yields are historical/estimated, not promised.
 
+## 2026-12-03 — GFB Stage 0 finished: Rejected (research only)
+`bt40`: all 36 butterfly cells fail; nothing built, nothing pushed. Local, unpushed: `study_gfb.js`, `test/gfb.test.js`, doc entries. Open decisions for James: hold-to-expiry variant (forward paper only), forward bid/ask logging. See `docs/EXPERIMENT_LOG.md`. Hold-to-expiry forward shadow log APPROVED ("yes to 1, 2 and 3") and built (`gfb_shadow.js`, logging only, kill switch `GFB_SHADOW=0`); deploys after the close, first logged day the next session. Exit-time curve (`study_gfb_exit.js`) waits for James to run the tail fetch locally. See `docs/gfb-hold-expiry-proposal.md`.
+
 ## 2026-12-01 (night) — CSK scoreboard, running totals, Auto and CSK in the calendar (display only)
 - James's page: a CSK scoreboard card (same shape as the AUTO card), a "Running totals" strip at the top (Manual, Auto, CSK, each over every day on record plus today), and in the month calendar each day, each week box and the month line now show Auto and CSK on their own lines. The bold day figure and the month headline stay the manual book. Details: DECISIONS 2026-12-01 (night). Tests: node test/deck_scoreboards.test.js (5 cases); 51 test files exit 0. Not yet seen on the live page with real rows.
 

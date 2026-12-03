@@ -464,7 +464,7 @@ function heartbeat() {
       msg: P.msg, tickErr: P.tickErr, saveErr: P.saveErr,
       manFast: typeof MF === 'undefined' ? null : { n: MF.n, last: MF.last, paused: Date.now() < MF.pausedUntil },
       autoFast: typeof AF === 'undefined' ? null : { n: AF.n, last: AF.last, paused: Date.now() < AF.pausedUntil },
-      bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '' },
+      bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '', gfb: (typeof GFBS !== 'undefined' && GFBS) ? GFBS.err() : '' },
       books: (typeof bookDiag === 'function') ? bookDiag() : null,
       scanBars, day: rec.day || null, trades: (rec.trades || []).length, shut: rec.shut || '',
       open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok') } });
@@ -2327,6 +2327,8 @@ $('sg').textContent='';s.signals.slice().reverse().forEach(function(x){var l=doc
 function load(){api('/api/status').then(function(x){s=x;draw()}).catch(function(){$('msg').textContent='Cannot reach the server.'})}load();setInterval(load,10000);
 </script></body></html>`;
 
+/* GFB FORWARD SHADOW LOG (James 2026-12-03: "yes to 1, 2 and 3"; docs/gfb-hold-expiry-proposal.md). LOGGING ONLY: gfb_shadow.js is handed a market-DATA reader, the key-value store, a clock and the logger, and nothing else; it has no order function, touches no book, stop or limit, and nothing reads its output. Writes one key per day, gfb:YYYY-MM-DD. Its own timer, independent of tick() and P.busy. Kill switch: GFB_SHADOW=0. */
+const GFBS = (USE_ALPACA && process.env.GFB_SHADOW !== '0') ? require('./gfb_shadow.js').create({ ap, kget, kset, now: () => Date.now(), slog, feed: process.env.GFB_FEED === 'opra' ? 'opra' : 'indicative' }) : null;
 (async () => {
   await initStore();
   P.ctl = (await kget('control')) || { running: false };
@@ -2339,8 +2341,9 @@ function load(){api('/api/status').then(function(x){s=x;draw()}).catch(function(
   setInterval(() => { sigTick(); }, 60000); setTimeout(() => { sigTick(); }, 15000); // signal board: display only
   setInterval(() => { lvxTick(); }, 60000); setTimeout(() => { lvxTick(); }, 25000); // extended price levels: display only
   setInterval(() => { expTick(); }, 600000); setTimeout(() => { expTick(); }, 35000); // expiry dates shown beside the buy buttons: display only
+  if (GFBS) { setInterval(() => { GFBS.tick(); }, 30000); setTimeout(() => { GFBS.tick(); }, 20000); } // GFB shadow log: logging only
   setInterval(heartbeat, 60000); setTimeout(heartbeat, 5000); setInterval(() => { quoteSample(); }, 60000);
-  slog('boot', { alpacaData: USE_ALPACA, db: !!pool, tickMs: TICK_MS, running: !!P.ctl.running, node: process.version });
+  slog('boot', { gfbShadow: !!GFBS, alpacaData: USE_ALPACA, db: !!pool, tickMs: TICK_MS, running: !!P.ctl.running, node: process.version });
   setInterval(() => { fastPos(); }, FAST_MS);
   if (MAN_FAST_MS > 0) setInterval(() => { fastMan(); }, Math.max(2000, MAN_FAST_MS));
   if (AUTO_FAST_MS > 0) setInterval(() => { fastAuto(); }, Math.max(2000, AUTO_FAST_MS));
