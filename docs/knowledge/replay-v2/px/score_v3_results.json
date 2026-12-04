@@ -1,0 +1,116 @@
+{
+ "rules": {
+  "CLASSES": [
+   0.035,
+   -0.054,
+   0.24,
+   -0.41,
+   0.45,
+   0
+  ],
+  "K": 2,
+  "MARGIN": 2,
+  "SLOPE_TOL": 0.01,
+  "PRICE_TOL": 0.3,
+  "DRAWS": 200,
+  "SEED": 20261201
+ },
+ "frames": {
+  "1004": {
+   "label": "in-sample (fit)",
+   "his": 20,
+   "v3_lines": 33,
+   "reproduced": 11,
+   "share": 0.55,
+   "extras": 17,
+   "byClass": {
+    "orange": {
+     "n": 4,
+     "hit": 4
+    },
+    "blue": {
+     "n": 6,
+     "hit": 0
+    },
+    "teal": {
+     "n": 6,
+     "hit": 6
+    },
+    "mauve": {
+     "n": 4,
+     "hit": 1
+    }
+   },
+   "ctrlR_mean": 0.23050000000000004,
+   "ctrlR_p5": 0.1,
+   "ctrlR_p95": 0.35,
+   "ctrlS_mean": 0.37799999999999995,
+   "ctrlS_p5": 0.25,
+   "ctrlS_p95": 0.5
+  },
+  "1044": {
+   "label": "HELD OUT",
+   "his": 35,
+   "v3_lines": 77,
+   "reproduced": 19,
+   "share": 0.5428571428571428,
+   "extras": 36,
+   "byClass": {
+    "mauve": {
+     "n": 10,
+     "hit": 5
+    },
+    "teal": {
+     "n": 10,
+     "hit": 7
+    },
+    "orange": {
+     "n": 7,
+     "hit": 7
+    },
+    "blue": {
+     "n": 8,
+     "hit": 0
+    }
+   },
+   "ctrlR_mean": 0.289857142857143,
+   "ctrlR_p5": 0.2,
+   "ctrlR_p95": 0.37142857142857144,
+   "ctrlS_mean": 0.5354285714285717,
+   "ctrlS_p5": 0.45714285714285713,
+   "ctrlS_p95": 0.6
+  },
+  "0938": {
+   "label": "in-sample (fit)",
+   "his": 7,
+   "v3_lines": 11,
+   "reproduced": 3,
+   "share": 0.42857142857142855,
+   "extras": 8,
+   "byClass": {
+    "mauve": {
+     "n": 1,
+     "hit": 0
+    },
+    "orange": {
+     "n": 3,
+     "hit": 2
+    },
+    "teal": {
+     "n": 1,
+     "hit": 1
+    },
+    "blue": {
+     "n": 2,
+     "hit": 0
+    }
+   },
+   "ctrlR_mean": 0.1885714285714285,
+   "ctrlR_p5": 0,
+   "ctrlR_p95": 0.42857142857142855,
+   "ctrlS_mean": 0.22357142857142884,
+   "ctrlS_p5": 0,
+   "ctrlS_p95": 0.42857142857142855
+  }
+ }
+}

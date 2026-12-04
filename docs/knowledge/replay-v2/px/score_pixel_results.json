@@ -1,0 +1,232 @@
+{
+ "rules": {
+  "SLOPE_TOL": 0.01,
+  "PRICE_TOL": 0.3,
+  "DRAWS": 200,
+  "SEED": 20261201
+ },
+ "frames": {
+  "1004": {
+   "0": {
+    "v2_alive": 2,
+    "his_lines": 20,
+    "reproduced": 0,
+    "reproduced_share": 0,
+    "v2_extras": 2,
+    "v2_offscale": 0,
+    "offscale_prices": [],
+    "byClass": {
+     "orange": {
+      "n": 4,
+      "hit": 0
+     },
+     "blue": {
+      "n": 6,
+      "hit": 0
+     },
+     "teal": {
+      "n": 6,
+      "hit": 0
+     },
+     "mauve": {
+      "n": 4,
+      "hit": 0
+     }
+    },
+    "low_conf_count": 0,
+    "low_conf_hit": 0,
+    "baseA_mean": 0.0024999999999999996,
+    "baseA_p5": 0,
+    "baseA_p95": 0,
+    "baseB_mean": 0,
+    "baseB_p5": 0,
+    "baseB_p95": 0
+   },
+   "A": {
+    "v2_alive": 2,
+    "his_lines": 20,
+    "reproduced": 0,
+    "reproduced_share": 0,
+    "v2_extras": 2,
+    "v2_offscale": 0,
+    "offscale_prices": [],
+    "byClass": {
+     "orange": {
+      "n": 4,
+      "hit": 0
+     },
+     "blue": {
+      "n": 6,
+      "hit": 0
+     },
+     "teal": {
+      "n": 6,
+      "hit": 0
+     },
+     "mauve": {
+      "n": 4,
+      "hit": 0
+     }
+    },
+    "low_conf_count": 0,
+    "low_conf_hit": 0,
+    "baseA_mean": 0.0024999999999999996,
+    "baseA_p5": 0,
+    "baseA_p95": 0,
+    "baseB_mean": 0,
+    "baseB_p5": 0,
+    "baseB_p95": 0
+   }
+  },
+  "1044": {
+   "0": {
+    "v2_alive": 10,
+    "his_lines": 35,
+    "reproduced": 3,
+    "reproduced_share": 0.08571428571428572,
+    "v2_extras": 7,
+    "v2_offscale": 2,
+    "offscale_prices": [
+     753.05,
+     754.64
+    ],
+    "byClass": {
+     "mauve": {
+      "n": 10,
+      "hit": 3
+     },
+     "teal": {
+      "n": 10,
+      "hit": 0
+     },
+     "orange": {
+      "n": 7,
+      "hit": 0
+     },
+     "blue": {
+      "n": 8,
+      "hit": 0
+     }
+    },
+    "low_conf_count": 1,
+    "low_conf_hit": 0,
+    "baseA_mean": 0.09699999999999978,
+    "baseA_p5": 0.05714285714285714,
+    "baseA_p95": 0.17142857142857143,
+    "baseB_mean": 0.048714285714285606,
+    "baseB_p5": 0,
+    "baseB_p95": 0.08571428571428572
+   },
+   "A": {
+    "v2_alive": 11,
+    "his_lines": 35,
+    "reproduced": 3,
+    "reproduced_share": 0.08571428571428572,
+    "v2_extras": 8,
+    "v2_offscale": 2,
+    "offscale_prices": [
+     753.05,
+     754.64
+    ],
+    "byClass": {
+     "mauve": {
+      "n": 10,
+      "hit": 3
+     },
+     "teal": {
+      "n": 10,
+      "hit": 0
+     },
+     "orange": {
+      "n": 7,
+      "hit": 0
+     },
+     "blue": {
+      "n": 8,
+      "hit": 0
+     }
+    },
+    "low_conf_count": 1,
+    "low_conf_hit": 0,
+    "baseA_mean": 0.11199999999999974,
+    "baseA_p5": 0.05714285714285714,
+    "baseA_p95": 0.17142857142857143,
+    "baseB_mean": 0.04799999999999988,
+    "baseB_p5": 0,
+    "baseB_p95": 0.08571428571428572
+   }
+  },
+  "0938": {
+   "0": {
+    "v2_alive": 0,
+    "his_lines": 7,
+    "reproduced": 0,
+    "reproduced_share": 0,
+    "v2_extras": 0,
+    "v2_offscale": 0,
+    "offscale_prices": [],
+    "byClass": {
+     "mauve": {
+      "n": 1,
+      "hit": 0
+     },
+     "orange": {
+      "n": 3,
+      "hit": 0
+     },
+     "teal": {
+      "n": 1,
+      "hit": 0
+     },
+     "blue": {
+      "n": 2,
+      "hit": 0
+     }
+    },
+    "low_conf_count": 0,
+    "low_conf_hit": 0,
+    "baseA_mean": 0,
+    "baseA_p5": 0,
+    "baseA_p95": 0,
+    "baseB_mean": 0,
+    "baseB_p5": 0,
+    "baseB_p95": 0
+   },
+   "A": {
+    "v2_alive": 0,
+    "his_lines": 7,
+    "reproduced": 0,
+    "reproduced_share": 0,
+    "v2_extras": 0,
+    "v2_offscale": 0,
+    "offscale_prices": [],
+    "byClass": {
+     "mauve": {
+      "n": 1,
+      "hit": 0
+     },
+     "orange": {
+      "n": 3,
+      "hit": 0
+     },
+     "teal": {
+      "n": 1,
+      "hit": 0
+     },
+     "blue": {
+      "n": 2,
+      "hit": 0
+     }
+    },
+    "low_conf_count": 0,
+    "low_conf_hit": 0,
+    "baseA_mean": 0,
+    "baseA_p5": 0,
+    "baseA_p95": 0,
+    "baseB_mean": 0,
+    "baseB_p5": 0,
+    "baseB_p95": 0
+   }
+  }
+ }
+}

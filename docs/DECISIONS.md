@@ -1,5 +1,8 @@
 # DECISIONS.md — Scalp City
 
+## 2026-11-28 — MTZ research study: steps 1-2 approved (James)
+James, verbatim: "I approve this research study only: read-only market data, no orders, no deploy, no changes to live or paper books. Do section 6 steps 1 and 2 first (no-look-ahead tests, 15 plotted setups, signal counts), then stop and show me. Do not compute returns until I say go." Done and stopped there; counts in EXPERIMENT_LOG. Not approved: returns, holdout, any rule change. Open: build notes N1-N23 for James to confirm; what to do given 1 A3 signal.
+
 Last updated: 2026-11-19 (`bt30` Sweep variants study approved; `bt29` ORPB Stage 0 approved; `bt28` approved, control mapping corrected; earlier: 2026-11-18 ORB15 detection fix + spread logging deployed; move to Claude Code decided).
 
 Decisions James has made, with rationale and date. Newest at the bottom of each dated run. For the "why" evidence behind a decision, see EXPERIMENT_LOG.md; for the resulting spec, see STRATEGY_REGISTRY.md.
