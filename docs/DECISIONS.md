@@ -417,3 +417,6 @@ James, verbatim: "yes, run 1,2,3 and push now". Decision: (1) frozen-spec histor
 
 ## 2026-12-04 — Scalper: count first, then decide (James)
 James, verbatim: "yes, but the point of the scalper is to trade maybe 20 times per session day. 0 is unacceptable." Decision: run the read-only count bt45 first. No scalper rule (price cap, spread rule, 6-trades-a-day cap, window, signal) is changed until James sees the result and says yes to a specific change. Also built today (display only): the wheel scoreboard card on James's deck, fed by kv wheelk (snapshot written by hand from the Moomoo paper drill).
+
+## 2026-12-04 — AUTO stop floor: replay first, no live change (James)
+James, verbatim: "stop floor". Decision taken: run bt46 (stock history, read-only, local). Result in EXPERIMENT_LOG: a wider floor reduced the stock-history loss but every variant stayed negative; no live rule changed. A forward shadow or any live change needs James's explicit yes.

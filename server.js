@@ -1673,6 +1673,9 @@ async function manageAuto() { return AUTO.manage(); }
 /* AUTO EXIT SHADOW (LOGGING ONLY; James 2026-12-03: "yes, build the shadow"). Records on live bids what 5 alternative premium-exit rule sets would have done on each real auto trade; writes kv autosh:YYYY-MM-DD only; never closes, opens or changes anything. AUTOSHADOW=0 turns it off. See auto_shadow.js. */
 const AUTOSH = process.env.AUTOSHADOW !== '0' ? require('./auto_shadow.js').create({ rec: () => P.rec, quotes: ids => cskQuotes(ids), kget, kset, now: () => Date.now(), minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, marketOpen: () => marketOpen(Date.now()) }) : null;
 if (AUTOSH) setInterval(() => { AUTOSH.tick(); }, 10000);
+/* AUTO STOP-FLOOR SHADOW (LOGGING ONLY; James 2026-12-04: "stop floor", then "yes" to the forward shadow after bt46). Records what the same exits would have done with the stock-stop floor at 0.20% and 0.25% (and a 0.10% control) on each real auto trade; writes kv autosh2:YYYY-MM-DD only; never closes, opens or changes anything. AUTOFLOORSH=0 turns it off. See auto_floor_shadow.js and docs/auto-stop-floor-spec.md. */
+const AUTOFSH = process.env.AUTOFLOORSH !== '0' ? require('./auto_floor_shadow.js').create({ rec: () => P.rec, quotes: ids => cskQuotes(ids), latest: syms => autoLatest(syms), levels: (sym, day) => autoLevels(sym, day), kget, kset, now: () => Date.now(), minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, marketOpen: () => marketOpen(Date.now()) }) : null;
+if (AUTOFSH) setInterval(() => { AUTOFSH.tick(); }, 10000);
 async function manualCloseBook(book, sym, t0, n) { // n (optional, manual books man, son and gf only): sell just n of the contracts; omitted or >= qty closes the whole position
   const b = MANUAL_BOOKS[book]; if (!b) return { ok: false, error: 'unknown book' };
   const k = P.rec && P.rec[b[0]], p = k && k.open.find(x => x.sym === sym && String(x.t0) === String(t0));

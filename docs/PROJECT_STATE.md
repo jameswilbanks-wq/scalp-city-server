@@ -282,3 +282,5 @@ AUTO no-daily-limits and combined manual trades (commit aa868dd) are live: Rende
 ## 2026-12-01 (evening) — AUTO version 3 (9:45 ET start, break-even at +15%, 5 s exit checks)
 - See DECISIONS and STRATEGY_REGISTRY 2026-12-01. Tests: node --check server.js ok; 48 test files exit 0 (auto_live 27 cases, 4 new). Takes effect from the next session.
 - Watch on the first session: no AUTO entry before 9:45 ET; `break-even` rows; heartbeat `autoFast.n` rising while an auto trade is open; no 429 or `auto_error`; no duplicate trade rows. Overnight hold is a separate build (docs/overnight-hold-spec.md).
+
+- 2026-12-04 evening: AUTO -$225 today (39 trades since 11-30, -$54 total). bt46 stop-floor replay done (see EXPERIMENT_LOG); forward shadow `autosh2` built, goes live on the after-close push. bt45 scalper count was due to run after the 14:21 ET deploy (read kv bt45). No live rule changed.

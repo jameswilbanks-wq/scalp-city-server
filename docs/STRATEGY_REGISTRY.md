@@ -285,3 +285,5 @@ James, verbatim: "can we just push the spy scalper to live now. let's get some d
 - Wheel v1 (SPY/QQQ, article-based; DRAFT 2026-12-04, research and Moomoo PAPER only, not a Render book): rules in `docs/wheel-strategy-draft-2026-12-04.md`, frozen study spec `docs/wheel-study-spec.md` (kv bt44). Forward paper = by-hand one-contract cycles on the Moomoo paper account via the guarded drill. No verdict before the study result and a forward record; nothing automated.
 
 - SPY scalper note 2026-12-04: James's stated aim is about 20 trades a session; the frozen rules allow at most 6 a day, a 150 cent entry price cap (ssc) and a 2 cent spread limit. One full session so far: 1 signal, 0 fills. bt45 (kv) measures how often the signal fires and how often the price gate passes; no rule has changed.
+
+- AUTO stop floor 2026-12-04: live floor unchanged at 0.10%. bt46 (stock history) showed 0.15-0.25% cut the loss but every variant stayed negative; a logging-only forward shadow (0.20%, 0.25%, 0.10% control) runs from the next deploy. Candidate only; any live change needs James's explicit yes.
