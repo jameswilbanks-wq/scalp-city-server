@@ -464,10 +464,10 @@ function heartbeat() {
       msg: P.msg, tickErr: P.tickErr, saveErr: P.saveErr,
       manFast: typeof MF === 'undefined' ? null : { n: MF.n, last: MF.last, paused: Date.now() < MF.pausedUntil },
       autoFast: typeof AF === 'undefined' ? null : { n: AF.n, last: AF.last, paused: Date.now() < AF.pausedUntil },
-      bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '', gfb: (typeof GFBS !== 'undefined' && GFBS) ? GFBS.err() : '' },
+      bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '', gfb: (typeof GFBS !== 'undefined' && GFBS) ? GFBS.err() : '', ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.err() : '' },
       books: (typeof bookDiag === 'function') ? bookDiag() : null,
       scanBars, day: rec.day || null, trades: (rec.trades || []).length, shut: rec.shut || '',
-      open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok') } });
+      open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok'), ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.open() : 0 } });
   } catch (e) { slog('heartbeat_error', { e: String((e && e.message) || e).slice(0, 100) }); }
 }
 
@@ -2329,6 +2329,8 @@ function load(){api('/api/status').then(function(x){s=x;draw()}).catch(function(
 
 /* GFB FORWARD SHADOW LOG (James 2026-12-03: "yes to 1, 2 and 3"; docs/gfb-hold-expiry-proposal.md). LOGGING ONLY: gfb_shadow.js is handed a market-DATA reader, the key-value store, a clock and the logger, and nothing else; it has no order function, touches no book, stop or limit, and nothing reads its output. Writes one key per day, gfb:YYYY-MM-DD. Its own timer, independent of tick() and P.busy. Kill switch: GFB_SHADOW=0. */
 const GFBS = (USE_ALPACA && process.env.GFB_SHADOW !== '0') ? require('./gfb_shadow.js').create({ ap, kget, kset, now: () => Date.now(), slog, feed: process.env.GFB_FEED === 'opra' ? 'opra' : 'indicative' }) : null;
+/* SPY SCALPER forward PAPER book (James 2026-12-03: "can we just push the spy scalper to live now. let's get some data going." -> "Both"). SIMULATED fills at observed quotes, frozen rules of spy_scalper.py. spy_scalp_paper.js is handed a market-DATA reader, the key-value store, a clock and the logger, and nothing else: no order function, no broker trading API, touches no other book. One key per day, ssc:YYYY-MM-DD. Kill switch: SPYSCALP=0. */
+const SSCP = (USE_ALPACA && process.env.SPYSCALP !== '0') ? require('./spy_scalp_paper.js').create({ ap, kget, kset, now: () => Date.now(), slog, feed: process.env.SPYSCALP_FEED === 'opra' ? 'opra' : 'indicative' }) : null;
 (async () => {
   await initStore();
   P.ctl = (await kget('control')) || { running: false };
@@ -2342,8 +2344,9 @@ const GFBS = (USE_ALPACA && process.env.GFB_SHADOW !== '0') ? require('./gfb_sha
   setInterval(() => { lvxTick(); }, 60000); setTimeout(() => { lvxTick(); }, 25000); // extended price levels: display only
   setInterval(() => { expTick(); }, 600000); setTimeout(() => { expTick(); }, 35000); // expiry dates shown beside the buy buttons: display only
   if (GFBS) { setInterval(() => { GFBS.tick(); }, 30000); setTimeout(() => { GFBS.tick(); }, 20000); } // GFB shadow log: logging only
+  if (SSCP) { setInterval(() => { SSCP.tick(); }, 1000); } // SPY scalper paper book: simulated fills, no orders; it only calls the data API while a bar is due or a signal/position is open
   setInterval(heartbeat, 60000); setTimeout(heartbeat, 5000); setInterval(() => { quoteSample(); }, 60000);
-  slog('boot', { gfbShadow: !!GFBS, alpacaData: USE_ALPACA, db: !!pool, tickMs: TICK_MS, running: !!P.ctl.running, node: process.version });
+  slog('boot', { gfbShadow: !!GFBS, spyScalpPaper: !!SSCP, alpacaData: USE_ALPACA, db: !!pool, tickMs: TICK_MS, running: !!P.ctl.running, node: process.version });
   setInterval(() => { fastPos(); }, FAST_MS);
   if (MAN_FAST_MS > 0) setInterval(() => { fastMan(); }, Math.max(2000, MAN_FAST_MS));
   if (AUTO_FAST_MS > 0) setInterval(() => { fastAuto(); }, Math.max(2000, AUTO_FAST_MS));

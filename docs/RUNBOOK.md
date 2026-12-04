@@ -246,3 +246,10 @@ While an option position is open, the quote the server already fetched is kept o
 
 ## 2026-12-03 — GFB shadow log (logging only)
 `gfb_shadow.js` runs on its own 30 s timer from `server.js`; it logs simulated SPY/QQQ iron butterflies and places nothing. Off switch: set `GFB_SHADOW=0` in Render (restarts the server). Optional `GFB_FEED=opra` only if an OPRA subscription exists (a new counted variant). Output: one kv key per day `gfb:YYYY-MM-DD` (cells, bid/ask/time of all four legs at entry and at 15:45, E and H outcomes). Health: the heartbeat `bookErr.gfb` is empty when fine; a day with no `gfb:` key means the server was not running 13:30-13:35 ET (count it as "not logged"). Does not count in the deploy open-position check (no real or simulated book position). Rules and verdict test: `docs/gfb-hold-expiry-proposal.md`.
+
+## 2026-12-03 — SPY scalper paper book (`ssc`)
+- Env: `SPYSCALP=0` turns it off (default on when Alpaca data is on); `SPYSCALP_FEED=opra` switches the option feed (a new counted variant; needs the paid OPRA plan). Changing either restarts the server.
+- Data: kv key `ssc:YYYY-MM-DD`. Read it with `select value from scalp.kv where key = 'ssc:2026-12-04'`. Fields: `eng.trades` (each with `path`, the polled quotes from signal to exit), `eng.signals`, `eng.expired`, `eng.fills`, `eng.reject` (spread, size, price_cap, no_bid, cash), `counts.drops`, `gaps`, `halt`, `unresolved`, `final`.
+- Heartbeat log line: `open.ssc` (1 while a position is open), `bookErr.ssc`. Boot line: `spyScalpPaper: true`.
+- Before a push during 09:45 to 11:41 ET check `open.ssc` is 0; any other time a restart only loses the current minute (open state is reloaded from kv).
+- Local companions: `spy_quote_recorder.py` and `spy_moomoo_compare.py` run on James's PC from before 09:30 ET (see their headers).

@@ -389,3 +389,6 @@ James approved the study with the modeled spread and then "yes to 1" (record the
 
 ## 2026-12-03 — GFB hold-to-expiry forward shadow log APPROVED and built; exit-time curve approved (James)
 James, verbatim: "yes to 1, 2 and 3" (shadow test as written; `server.js` logging build with an after-close push; historical exit-time curve). Logging only: no order, book, strategy, stop or risk-limit change; kill switch `GFB_SHADOW=0`. The quotes are Alpaca's indicative options feed (not real OPRA); real OPRA costs about $99 a month and is not bought. First logged day is the first session after the deploy; no verdict before 100 logged days per cell. Details: `docs/gfb-hold-expiry-proposal.md`, EXPERIMENT_LOG 2026-12-03.
+
+## 2026-12-03 — SPY scalper forward paper book `ssc` APPROVED and built (James)
+James, verbatim: "can we just push the spy scalper to live now. let's get some data going." and, to "what should live mean", "Both". Built as a simulated-fill book with no order path (see STRATEGY_REGISTRY, 2026-12-03). Rules frozen from `spy_scalper.py`; no rule changed. Pushed after the close (a push restarts the server and a GFB logged day was in progress). Kill switch `SPYSCALP=0`. No Robinhood, Alpaca live or Moomoo account touched.

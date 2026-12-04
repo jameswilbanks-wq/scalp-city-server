@@ -24,6 +24,9 @@ Income of about $4,000/month from options, reached step by step. 0DTE options on
 
 Contribution amount not yet set by James. Yields are historical/estimated, not promised.
 
+## 2026-12-03 (afternoon) — SPY scalper forward paper book `ssc` built, push after the close
+James: "can we just push the spy scalper to live now. let's get some data going." -> "Both". Built and tested locally (16/16, differential vs `spy_scalper.py`); first possible trades are 2026-12-04 09:45 ET. No result and no trade count exist yet. Needs from James: start `python spy_quote_recorder.py record` before 09:30 ET on his PC (optional `spy_moomoo_compare.py record`).
+
 ## 2026-12-03 — GFB Stage 0 finished: Rejected (research only)
 `bt40`: all 36 butterfly cells fail; nothing built, nothing pushed. Local, unpushed: `study_gfb.js`, `test/gfb.test.js`, doc entries. Open decisions for James: hold-to-expiry variant (forward paper only), forward bid/ask logging. See `docs/EXPERIMENT_LOG.md`. Hold-to-expiry forward shadow log APPROVED ("yes to 1, 2 and 3") and built (`gfb_shadow.js`, logging only, kill switch `GFB_SHADOW=0`); deploys after the close, first logged day the next session. Exit-time curve (`study_gfb_exit.js`) waits for James to run the tail fetch locally. See `docs/gfb-hold-expiry-proposal.md`.
 
