@@ -853,10 +853,24 @@ async function cskLook() {
   }
   saveRec();
 }
+/* LOGGING ONLY (James 2026-12-03: "yes, do the logging", after the CSK stop review). Saves each CSK spread's quote path while it is open, so the stops can be studied (how fast the spread value moved, whether the 3x trigger was a real move or a quote jump). One point at most about every 55 s, or when the natural close price moves 2 cents or the "mid at or above the stop multiple" flag flips; capped at 400 points. Point = [t ms, closeNat, closeMid, underlying, midOver3x]. On close the path goes to its own key cskpath:YYYY-MM-DD (not into the rec row). Nothing reads it: no entry, stop, exit, size or real-order code uses it. Every call is wrapped so a failure here cannot reach the book. */
+let cskPathQ = Promise.resolve();
+function cskPathPoint(p, nat, mid, u) {
+  const now = Date.now(), pa = p.path = p.path || [], last = pa[pa.length - 1], over = CSK.stop && mid >= CSK.stop * Math.max(p.creditMid, 0.01) ? 1 : 0;
+  if (pa.length >= 400) return;
+  if (last && now - last[0] < 55000 && Math.abs(nat - last[1]) < 0.02 && over === last[4]) return;
+  pa.push([now, nat, mid, u, over]);
+}
+function cskPathSave(p, tr) {
+  const pa = p.path, day = P.rec && P.rec.day; if (!pa || !pa.length || !tr || !day) return;
+  const row = { sym: tr.sym, slot: tr.slot, strike: tr.strike, kl: tr.kl, width: p.width, creditNat: tr.creditNat, creditMid: tr.creditMid, entryT: tr.entryT, exitT: tr.exitT, reason: tr.reason, pnl: tr.pnl, path: pa };
+  cskPathQ = cskPathQ.then(async () => { try { const key = 'cskpath:' + day, cur = (await kget(key)) || { v: 1, day, fields: ['t_ms', 'closeNat', 'closeMid', 'underlying', 'midOverStop'], paths: [] }; cur.paths.push(row); await kset(key, cur); } catch (err) { /* logging only */ } });
+}
 function cskClose(p, costNat, costMid, u, reason) {
   const k = P.rec.csk, pnl = Math.round((p.creditNat - costNat) * 10000) / 100, pnlMid = Math.round((p.creditMid - costMid) * 10000) / 100;
   k.trades.push({ sym: p.sym, type: 'call spread', strike: p.ks, kl: p.kl, exp: p.exp, entryT: iso(p.t0), exitT: iso(Date.now()), entryU: p.entryU, closeU: u, creditNat: p.creditNat, creditMid: p.creditMid, sBid: p.sBid, sAsk: p.sAsk, lBid: p.lBid, lAsk: p.lAsk, closeNat: costNat, closeMid: costMid, pnl, pnlMid, reason, instS: p.instS, instL: p.instL, trig: 'cspread', qty: 1, slot: p.slot || 1, at330: p.at330 || null, ustop: p.ustop || null, pnl330: p.at330 ? Math.round((p.creditNat - p.at330.closeNat) * 10000) / 100 : null, pnlUstop: p.ustop ? Math.round((p.creditNat - p.ustop.closeNat) * 10000) / 100 : null });
   k.pnl = Math.round((k.pnl + pnl) * 100) / 100; k.open = k.open.filter(x => x !== p);
+  try { cskPathSave(p, k.trades[k.trades.length - 1]); } catch (err) { /* logging only */ }
   try { cskRealOnClose(p, costNat, reason, /^expired/.test(reason), u); } catch (err) { P.cskRealErr = String(err && err.message || err).slice(0, 120); }
 }
 /* LOGGING ONLY (James 2026-12-02: "do whatever you think would improve our success rate"; no rule changed). After the close, every CSK trade that did NOT expire (3x stop or manual close) gets pnlHold = what the same spread would have made held to expiry at the natural credit, and holdU = the final price used. Same settle formula as the expiry branch of cskManage. Gives clean evidence on whether the 3x stop helps (see docs/knowledge/csk-review-2026-12-02.md). Nothing reads these fields. */
@@ -877,6 +891,7 @@ async function cskManage() {
       for (const p of k.open) {
         const a = q[p.instS], b = q[p.instL], u = P.info[p.sym] && P.info[p.sym].bar ? P.info[p.sym].bar.c : null; if (u !== null) p.lastU = u;
         if (a && b) { const nat = Math.round((+a.ask_price - +b.bid_price) * 100) / 100, mid = Math.round(((+a.bid_price + +a.ask_price) / 2 - (+b.bid_price + +b.ask_price) / 2) * 1000) / 1000, fresh = Math.max(Date.now() - Date.parse(a.updated_at || 0), Date.now() - Date.parse(b.updated_at || 0)) <= 180000; p.live = { closeNat: nat, closeMid: mid, t: Date.now(), u };
+          try { cskPathPoint(p, nat, mid, u); } catch (err) { /* logging only */ }
           if (p.manual) { cskClose(p, nat, mid, u, 'manual close'); continue; } // James's manual close: buy back at the natural price (a real mirror order, if any, exits on its ladder)
           if (e.min >= 930 && !p.at330) p.at330 = { closeNat: nat, closeMid: mid, u, t: iso(Date.now()) };
           if (u !== null && u > p.ks && !p.ustop) p.ustop = { closeNat: nat, closeMid: mid, u, t: iso(Date.now()) };
