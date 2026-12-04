@@ -42,6 +42,8 @@ Measured from screenshots with `replay-sample/find_lines.js` (color-family line 
 - **September 24 differs:** on the video's 1-minute chart (axis labels 15 min apart, evenly spaced) the angles found were teal -0.017, blue +0.128/+0.133, magenta +0.005/+0.006. Its steep lines were not detected. So today's values must not be hard-coded; where an angle comes from is still unknown.
 - The channel's public streams page listed only today's stream. Rewind was off.
 
+**2026-12-04:** James sent video 5bqgd0ICEB4 "SCARY Trap if triggered!" (captions read, no frames). Notes in `docs/knowledge/algo-lines-video-scarytrap-2026-12-04.md`; study notes only, nothing tested or built.
+
 ## Four more videos (2026-12-01, James sent the links; auto-captions read, chart frames NOT yet viewed)
 Same channel: 4p8jkWyNJTM "Profiting In a Crash - Live Demo" (2026-11-21, 30:45; an excerpt of a members' live stream, narrated while he draws), 0LvNNZ4IFdI "Emergency Warning for Thanksgiving Week!" (11-25), PfPl8HHKONo "More selling is coming" (11-06), xsSbYibsOtY "Obvious trap is obvious" (11-10). The last three are recaps after the fact.
 What he says (his claims, not tested):

@@ -55,8 +55,8 @@ function onBar(s, bar, day) {
 }
 
 /** One option quote at receipt time tMs, prices in whole cents. Returns events. A bad quote (bid < 0 or ask < bid) must be filtered out by the caller. */
-function onQuote(s, tMs, sym, bid, ask, bidSize, askSize) {
-  const ev = []; expire(s, tMs, ev);
+function onQuote(s, tMs, sym, bid, ask, bidSize, askSize, capC) { // capC: entry price cap in cents (default 150 = the frozen rule; the ssc2 variant passes 300)
+  const CAP = capC > 0 ? capC : 150, ev = []; expire(s, tMs, ev);
   if (s.pos && sym === s.pos.sym && tMs - s.pos.t > 240000 && !s.exitOrder) s.exitOrder = { t: s.pos.t + 240000, reason: 'time' };
   if (s.pos && sym === s.pos.sym) {
     if (s.exitOrder && tMs >= s.exitOrder.t + 1000 && bid > 0 && bidSize >= 1) {
@@ -69,8 +69,8 @@ function onQuote(s, tMs, sym, bid, ask, bidSize, askSize) {
     }
   } else if (s.pending && sym === s.pending.sym && tMs >= s.pending.t + 1000) {
     const price = ask + SLIP, rej = s.pending.rej;
-    if (!(bid > 0)) rej.no_bid = 1; if (ask - bid > 2) rej.spread = 1; if (Math.min(askSize, bidSize) < 1) rej.size = 1; if (price + 2 * FEE > 150) rej.price_cap = 1; if (s.usedCash + price + FEE > 2000) rej.cash = 1;
-    if (bid > 0 && ask - bid <= 2 && Math.min(askSize, bidSize) >= 1 && price + 2 * FEE <= 150 && s.usedCash + price + FEE <= 2000) {
+    if (!(bid > 0)) rej.no_bid = 1; if (ask - bid > 2) rej.spread = 1; if (Math.min(askSize, bidSize) < 1) rej.size = 1; if (price + 2 * FEE > CAP) rej.price_cap = 1; if (s.usedCash + price + FEE > 2000) rej.cash = 1;
+    if (bid > 0 && ask - bid <= 2 && Math.min(askSize, bidSize) >= 1 && price + 2 * FEE <= CAP && s.usedCash + price + FEE <= 2000) {
       s.pos = { sym, t: tMs, price }; s.usedCash += price + FEE; s.fills++; s.pending = null; ev.push({ k: 'entry', sym, price });
     }
   }
@@ -79,12 +79,13 @@ function onQuote(s, tMs, sym, bid, ask, bidSize, askSize) {
 
 function create(deps) {
   const D = deps, G = { rec: null, busy: false, err: '', lastSave: 0, saved: '' };
-  const FEED = D.feed === 'opra' ? 'opra' : 'indicative', log = (tag, o) => { try { if (D.slog) D.slog(tag, o); } catch (e) { /* logging never throws */ } };
-  const fresh = day => ({ v: 1, day, started: new Date(D.now()).toISOString(), variant: { rules: 'spy_scalper.py frozen, commit 4512364', bars: 'alpaca iex 1-min', quotes: FEED + ' latest quote polled ~1 s while a signal is pending or a position is open', staleMaxS: QSTALE_S, fills: 'simulated at observed quotes, no orders' }, eng: newState(), counts: { polls: 0, quoteErr: 0, noQuote: 0, drops: {}, lateSignals: 0 }, gaps: [], halt: '', curPath: [], final: false, unresolved: null });
+  const KEY = D.key || 'ssc', CAP = D.cap > 0 ? D.cap : 150; // defaults = the frozen book; ssc2 passes key 'ssc2' and cap 300
+  const FEED =D.feed === 'opra' ? 'opra' : 'indicative', log = (tag, o) => { try { if (D.slog) D.slog(tag, o); } catch (e) { /* logging never throws */ } };
+  const fresh = day => ({ v: 1, day, started: new Date(D.now()).toISOString(), variant: { rules: 'spy_scalper.py frozen, commit 4512364' + (CAP !== 150 ? ' EXCEPT entry price cap ' + CAP + ' cents (variant ' + KEY + ')' : ''), bars: 'alpaca iex 1-min', quotes: FEED + ' latest quote polled ~1 s while a signal is pending or a position is open', staleMaxS: QSTALE_S, fills: 'simulated at observed quotes, no orders' }, eng: newState(), counts: { polls: 0, quoteErr: 0, noQuote: 0, drops: {}, lateSignals: 0 }, gaps: [], halt: '', curPath: [], final: false, unresolved: null });
   async function save(force) {
     const js = JSON.stringify(G.rec), t = D.now(); if (js === G.saved) return;
     if (!force && t - G.lastSave < 5000) return;
-    await D.kset('ssc:' + G.rec.day, G.rec); G.saved = js; G.lastSave = t;
+    await D.kset(KEY + ':' + G.rec.day, G.rec); G.saved = js; G.lastSave = t;
   }
   async function getBars(day, ms) { const d = await D.ap('/v2/stocks/bars', { symbols: 'SPY', timeframe: '1Min', start: new Date(etMs(day, WINDOW_OPEN)).toISOString(), end: new Date(ms).toISOString(), feed: 'iex', limit: 10000, adjustment: 'raw', sort: 'asc' }); return (d.bars || {}).SPY || []; }
   /** Feed every newly completed bar (in order) to the engine. Returns true if something important happened (signal). */
@@ -96,19 +97,19 @@ function create(deps) {
     for (let m = E.lastEnd + 1; m <= target; m++) {
       const endMs = etMs(rec.day, m), b = have.get(m);
       if (rec.halt) { E.lastEnd = m; continue; }
-      if (!b) { if (m === target && ms - endMs < 30000) return important; rec.halt = 'missing bar minute ' + m; rec.gaps.push(m); E.lastEnd = m; log('ssc_halt', { reason: rec.halt }); important = true; continue; }
+      if (!b) { if (m === target && ms - endMs < 30000) return important; rec.halt = 'missing bar minute ' + m; rec.gaps.push(m); E.lastEnd = m; log(KEY + '_halt', { reason: rec.halt }); important = true; continue; }
       const c = +b.c, h = +b.h, l = +b.l, v = +b.v;
-      if (![c, h, l, v].every(Number.isFinite) || !(l > 0 && l <= c && c <= h) || !(v > 0)) { rec.halt = 'invalid bar minute ' + m; rec.gaps.push(m); E.lastEnd = m; log('ssc_halt', { reason: rec.halt }); important = true; continue; }
+      if (![c, h, l, v].every(Number.isFinite) || !(l > 0 && l <= c && c <= h) || !(v > 0)) { rec.halt = 'invalid bar minute ' + m; rec.gaps.push(m); E.lastEnd = m; log(KEY + '_halt', { reason: rec.halt }); important = true; continue; }
       const ev = onBar(E, { endMs, minute: m, c, h, l, v }, rec.day); E.lastEnd = m;
-      ev.forEach(x => { if (x.k === 'signal') { important = true; rec.curPath = []; if (ms - endMs > 5000) rec.counts.lateSignals++; log('ssc_signal', { sym: x.sym, c: x.c, lateS: Math.round((ms - endMs) / 1000) }); } if (x.k === 'expire') log('ssc_expire', { sym: x.sym }); });
+      ev.forEach(x => { if (x.k === 'signal') { important = true; rec.curPath = []; if (ms - endMs > 5000) rec.counts.lateSignals++; log(KEY + '_signal', { sym: x.sym, c: x.c, lateS: Math.round((ms - endMs) / 1000) }); } if (x.k === 'expire') log(KEY + '_expire', { sym: x.sym }); });
     }
     return important;
   }
   async function quoteStage(rec, ms) {
-    const E = rec.eng, ev0 = []; expire(E, ms, ev0); ev0.forEach(x => log('ssc_expire', { sym: x.sym }));
+    const E = rec.eng, ev0 = []; expire(E, ms, ev0); ev0.forEach(x => log(KEY + '_expire', { sym: x.sym }));
     const sym = E.pos ? E.pos.sym : E.pending ? E.pending.sym : null; if (!sym) return ev0.length > 0;
     let j; rec.counts.polls++;
-    try { j = await D.ap('/v1beta1/options/quotes/latest', { symbols: sym, feed: FEED }); } catch (err) { rec.counts.quoteErr++; G.err = 'ssc quotes: ' + String(err && err.message || err).slice(0, 100); return false; }
+    try { j = await D.ap('/v1beta1/options/quotes/latest', { symbols: sym, feed: FEED }); } catch (err) { rec.counts.quoteErr++; G.err = KEY + ' quotes: ' + String(err && err.message || err).slice(0, 100); return false; }
     const rx = D.now(), q = (j.quotes || {})[sym], drop = why => { rec.counts.drops[why] = (rec.counts.drops[why] || 0) + 1; return false; };
     if (!q) { rec.counts.noQuote++; return false; }
     if (![q.bp, q.ap, q.bs, q.as].every(x => typeof x === 'number' && Number.isFinite(x))) return drop('missing_field');
@@ -118,12 +119,12 @@ function create(deps) {
     const vt = q.t ? Date.parse(q.t) : NaN; if (!Number.isFinite(vt) || rx - vt > QSTALE_S * 1000) return drop('stale');
     const last = rec.curPath[rec.curPath.length - 1];
     if (!last || last[1] !== q.bp || last[2] !== q.ap || last[3] !== q.bs || last[4] !== q.as) { if (rec.curPath.length < PATH_CAP) rec.curPath.push([new Date(rx).toISOString(), q.bp, q.ap, q.bs, q.as, q.t]); }
-    const ev = onQuote(E, rx, sym, cents(q.bp), cents(q.ap), q.bs, q.as); let important = false;
+    const ev = onQuote(E, rx, sym, cents(q.bp), cents(q.ap), q.bs, q.as, CAP); let important = false;
     ev.forEach(x => {
-      if (x.k === 'entry') { important = true; log('ssc_entry', { sym: x.sym, price: x.price }); }
-      if (x.k === 'trigger') log('ssc_trigger', { reason: x.reason });
-      if (x.k === 'exit') { important = true; E.trades[E.trades.length - 1].path = rec.curPath.slice(); rec.curPath = []; log('ssc_exit', { sym: x.sym, net: x.net, reason: x.reason }); }
-      if (x.k === 'expire') { important = true; log('ssc_expire', { sym: x.sym }); }
+      if (x.k === 'entry') { important = true; log(KEY + '_entry', { sym: x.sym, price: x.price }); }
+      if (x.k === 'trigger') log(KEY + '_trigger', { reason: x.reason });
+      if (x.k === 'exit') { important = true; E.trades[E.trades.length - 1].path = rec.curPath.slice(); rec.curPath = []; log(KEY + '_exit', { sym: x.sym, net: x.net, reason: x.reason }); }
+      if (x.k === 'expire') { important = true; log(KEY + '_expire', { sym: x.sym }); }
     });
     return important;
   }
@@ -131,13 +132,13 @@ function create(deps) {
     if (G.busy) return; G.busy = true; G.err = '';
     try {
       const ms = D.now(), e = et(ms); if (!isWeekday(e.day) || e.min < WINDOW_OPEN || e.min > WINDOW_CLOSE) return;
-      if (!G.rec || G.rec.day !== e.day) G.rec = (await D.kget('ssc:' + e.day)) || fresh(e.day), G.saved = JSON.stringify(G.rec);
+      if (!G.rec || G.rec.day !== e.day) G.rec = (await D.kget(KEY + ':' + e.day)) || fresh(e.day), G.saved = JSON.stringify(G.rec);
       const rec = G.rec; if (rec.final) return;
-      if (e.min === WINDOW_CLOSE) { if (rec.eng.pos) { rec.unresolved = Object.assign({}, rec.eng.pos, { entry: new Date(rec.eng.pos.t).toISOString() }); log('ssc_unresolved', { sym: rec.eng.pos.sym }); } rec.final = true; await save(true); return; }
+      if (e.min === WINDOW_CLOSE) { if (rec.eng.pos) { rec.unresolved = Object.assign({}, rec.eng.pos, { entry: new Date(rec.eng.pos.t).toISOString() }); log(KEY + '_unresolved', { sym: rec.eng.pos.sym }); } rec.final = true; await save(true); return; }
       let important = await barStage(rec, ms, e);
       if (await quoteStage(rec, ms)) important = true;
       await save(important || !G.saved);
-    } catch (err) { G.err = 'ssc: ' + String(err && err.message || err).slice(0, 120); } finally { G.busy = false; }
+    } catch (err) { G.err = KEY + ': ' + String(err && err.message || err).slice(0, 120); } finally { G.busy = false; }
   }
   return { tick, err: () => G.err, open: () => (G.rec && G.rec.eng && G.rec.eng.pos ? 1 : 0), rec: () => G.rec };
 }

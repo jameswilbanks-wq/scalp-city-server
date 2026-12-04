@@ -254,3 +254,4 @@ While an option position is open, the quote the server already fetched is kept o
 - Heartbeat log line: `open.ssc` (1 while a position is open), `bookErr.ssc`. Boot line: `spyScalpPaper: true`.
 - Before a push during 09:45 to 11:41 ET check `open.ssc` is 0; any other time a restart only loses the current minute (open state is reloaded from kv).
 - Local companions: `spy_quote_recorder.py` and `spy_moomoo_compare.py` run on James's PC from before 09:30 ET (see their headers).
+- SPY scalper variant `ssc2` (added 2026-12-04): same book, entry price cap 300 cents instead of 150, kv key `ssc2:YYYY-MM-DD` (same fields as `ssc:`; `variant.rules` says EXCEPT entry price cap 300). Heartbeat `bookErr.ssc2` and `open.ssc2`. Kill switch `SPYSCALP2=0` on Render (restarts the server). Compare with `ssc:` on the same day.
