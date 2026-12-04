@@ -24,6 +24,9 @@ Income of about $4,000/month from options, reached step by step. 0DTE options on
 
 Contribution amount not yet set by James. Yields are historical/estimated, not promised.
 
+## 2026-12-04 (afternoon) — Wheel on Moomoo paper: guard, drill started, study bt44 queued
+- Moomoo paper account (simulated, $1,000,000) is reachable through `moomoo_paper_guard.py`; first paper orders sent (see EXPERIMENT_LOG). Study bt44 starts 15 minutes after the next boot. James approved all three steps ("yes, run 1,2,3 and push now"). Open: assignment of the 0DTE 733 put after the close, covered-call test next session, the unfilled 12-31 713 put (cancel at 15:50 ET if still open), bt44 result.
+
 ## 2026-12-03 (afternoon) — SPY scalper forward paper book `ssc` built, push after the close
 James: "can we just push the spy scalper to live now. let's get some data going." -> "Both". Built and tested locally (16/16, differential vs `spy_scalper.py`); first possible trades are 2026-12-04 09:45 ET. No result and no trade count exist yet. Needs from James: start `python spy_quote_recorder.py record` before 09:30 ET on his PC (optional `spy_moomoo_compare.py record`).
 
