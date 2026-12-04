@@ -49,7 +49,7 @@ t('no option prices: no crash, no trades, zero P&L, skips counted', async () => 
 t('analyze: hold benchmark, train/lock split, deterministic bootstrap, wheel minus hold', async () => {
   const p = mk(rising, 0.18), days = p.sessions.slice(p.firstIdx), r = await W.simulate('SPY', p, 'W0', { firstIdx: p.firstIdx });
   const bench = days.map((d, i) => [d, 100 * (p.under[d].close - (i ? p.under[days[i - 1]].close : p.under[d].p10))]), a = W.analyze([r], bench, days, { reps: 300 }), b = W.analyze([r], bench, days, { reps: 300 });
-  assert.deepStrictEqual(a, b); const k = 'W0 SPY'; assert.ok(a[k] && a.hold.all.days === days.length); assert.ok(a.hold.train.days === days.length && a.hold.lock.days === 0, 'synthetic dates end in 2025, so all days are train'); assert.ok(a.hold.all.avgDay > 0);
+  assert.deepStrictEqual(a, b); const k = 'W0 SPY'; assert.ok(a[k] && a['hold SPY'].all.days === days.length); assert.ok(a['hold SPY'].train.days === days.length && a['hold SPY'].lock.days === 0, 'synthetic dates end in 2025, so all days are train'); assert.ok(a['hold SPY'].all.avgDay > 0);
   assert.ok(a[k].vsHoldAvgDay < 0, 'in a steady uptrend a put seller trails holding: ' + a[k].vsHoldAvgDay); assert.ok(a[k].vsHoldCI95[0] <= a[k].vsHoldCI95[1]);
 });
 (async () => { let f = 0; for (const [n, fn] of tests) { try { await fn(); console.log('ok -', n); } catch (e) { f++; console.log('FAIL -', n, '\n   ', e && e.stack ? e.stack.split('\n').slice(0, 4).join('\n    ') : e); } } console.log(f ? 'FAILED ' + f : 'all passed (' + tests.length + ')'); process.exit(f ? 1 : 0); })();

@@ -67,7 +67,7 @@ function analyze(runs, bench, days, opts) {
   const stat = (arr, ds) => { const v = []; ds.forEach(d => { if (arr[d] !== undefined) v.push(arr[d]); }); const srt = v.slice().sort((a, b) => a - b); let cum = 0, pk = 0, dd = 0; v.forEach(x => { cum += x; pk = Math.max(pk, cum); dd = Math.max(dd, pk - cum); });
     return { days: v.length, avgDay: r2(mean(v)), total: r2(v.reduce((s, x) => s + x, 0)), worstDay: r2(srt[0]), maxDrawdown: r2(dd) }; };
   const split = (arr, ds) => ({ all: stat(arr, ds), train: stat(arr, ds.filter(d => d < TRAIN_END)), lock: stat(arr, ds.filter(d => d >= TRAIN_END)) });
-  const hold = {}; bench.forEach(([d, p]) => { hold[d] = p; }); res.hold = split(hold, days);
+  const hold = {}; bench.forEach(([d, p]) => { hold[d] = p; }); const hk = 'hold ' + ((runs[0] && runs[0].sym) || ''); res[hk] = split(hold, days);
   runs.forEach(r => { const m = {}; r.daily.forEach(([d, p]) => { m[d] = p; }); const s = split(m, days), diff = days.map(d => (m[d] || 0) - (hold[d] || 0)), R = rng(44), bs_ = [];
     for (let k = 0; k < reps; k++) { let t = 0; for (let j = 0; j < diff.length; j++) t += diff[(R() * diff.length) | 0]; bs_.push(t / diff.length); } bs_.sort((a, b) => a - b);
     res[r.variant + ' ' + r.sym] = { stats: s, vsHoldAvgDay: r2(mean(diff)), vsHoldCI95: [r2(bs_[Math.floor(reps * 0.025)]), r2(bs_[Math.floor(reps * 0.975)])], cycles: r.cycles, assigned: r.assigned, calledAway: r.calledAway, tpExits: r.tpExits, deltaExits: r.deltaExits, expiredWorthless: r.expiredWorthless, callCloses: r.callCloses, skips: r.skips, missingMarks: r.missingMarks, fees: r2(r.fees), endShares: r.endShares, events: r.events.slice(0, 80) }; });
