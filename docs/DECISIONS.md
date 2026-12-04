@@ -420,3 +420,9 @@ James, verbatim: "yes, but the point of the scalper is to trade maybe 20 times p
 
 ## 2026-12-04 — AUTO stop floor: replay first, no live change (James)
 James, verbatim: "stop floor". Decision taken: run bt46 (stock history, read-only, local). Result in EXPERIMENT_LOG: a wider floor reduced the stock-history loss but every variant stayed negative; no live rule changed. A forward shadow or any live change needs James's explicit yes.
+
+## 2026-12-04 — Scalper direction after bt45/bt47 (James)
+James, verbatim: "let's do 1,2,3,4 and 5 but with 5 instead of $10 per trade let's shoot for something higher if we're going to have less trades per day." Done: no loosening of live signals; shares cost line and wide window tested in bt47; target re-based to $25/$50/$100 net per trade. bt47 found no candidate (best stock-level edge +0.36 bp vs 1.85-11.7 bp needed). No live rule changed. Next-step options are with James.
+
+## 2026-12-04 — ORB15 sizing (James: "ok option 1")
+Done as read-only arithmetic on saved bt27 rows (see EXPERIMENT_LOG). No size, risk limit or rule changed. Finding: backtest mean +$5 per contract-trade is not distinguishable from zero (interval about -$4 to +$14), live forward paper is -$826 on 12 trades, and $25 per trade needs about 5 contracts with a backtest drawdown near -$21,500 and a cap conflict. Recommendation to James: do not size up now; any size or cap change needs his explicit yes.
