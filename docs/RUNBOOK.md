@@ -69,6 +69,7 @@ Two strategies so far have arrived via the two-chat pattern described above: a r
 
 | Key | Holds |
 |---|---|
+| `autosh:YYYY-MM-DD` | AUTO exit shadow (2026-12-03, logging only): per real auto trade, what S0-S3 and S6 exit rules would have done on the live bid, with the real exit, bid path and a summary. Written by auto_shadow.js; kill switch `AUTOSHADOW=0`. |
 | `rec:YYYY-MM-DD` | One trading day (NY date): `trades[]`, `signals[]`, `pnl`, `pos` (open main trade), `sh` (shadow test), `orbk`, `csk`, `x9k`, `fpk`, `cdrk` (incl. `aiShadow[]`, see above) |
 | `control` | `{running}` on/off switch |
 | `notes` | Strategy and code changes since the review prompt was last rewritten — morning review reads this first. Newest item last. Current through 2026-11-18 (ORB15 detection fix) |

@@ -464,7 +464,7 @@ function heartbeat() {
       msg: P.msg, tickErr: P.tickErr, saveErr: P.saveErr,
       manFast: typeof MF === 'undefined' ? null : { n: MF.n, last: MF.last, paused: Date.now() < MF.pausedUntil },
       autoFast: typeof AF === 'undefined' ? null : { n: AF.n, last: AF.last, paused: Date.now() < AF.pausedUntil },
-      bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '', gfb: (typeof GFBS !== 'undefined' && GFBS) ? GFBS.err() : '', ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.err() : '' },
+      bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '', gfb: (typeof GFBS !== 'undefined' && GFBS) ? GFBS.err() : '', ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.err() : '', autosh: (typeof AUTOSH !== 'undefined' && AUTOSH) ? AUTOSH.err() : '' },
       books: (typeof bookDiag === 'function') ? bookDiag() : null,
       scanBars, day: rec.day || null, trades: (rec.trades || []).length, shut: rec.shut || '',
       open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok'), ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.open() : 0 } });
@@ -1670,6 +1670,9 @@ async function autoLatest(syms) { // latest stock trade per symbol (IEX, free fe
 }
 const AUTO = AutoLive.create({ master: AUTO_ON, now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), marketOpen: () => marketOpen(Date.now()), minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, closeMin: autoCloseMin, levels: autoLevels, latest: autoLatest, quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0), corrBlocks: (r, sym, cost) => corrCapBlocks(r, sym, cost, false, true) });
 async function manageAuto() { return AUTO.manage(); }
+/* AUTO EXIT SHADOW (LOGGING ONLY; James 2026-12-03: "yes, build the shadow"). Records on live bids what 5 alternative premium-exit rule sets would have done on each real auto trade; writes kv autosh:YYYY-MM-DD only; never closes, opens or changes anything. AUTOSHADOW=0 turns it off. See auto_shadow.js. */
+const AUTOSH = process.env.AUTOSHADOW !== '0' ? require('./auto_shadow.js').create({ rec: () => P.rec, quotes: ids => cskQuotes(ids), kget, kset, now: () => Date.now(), minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, marketOpen: () => marketOpen(Date.now()) }) : null;
+if (AUTOSH) setInterval(() => { AUTOSH.tick(); }, 10000);
 async function manualCloseBook(book, sym, t0, n) { // n (optional, manual books man, son and gf only): sell just n of the contracts; omitted or >= qty closes the whole position
   const b = MANUAL_BOOKS[book]; if (!b) return { ok: false, error: 'unknown book' };
   const k = P.rec && P.rec[b[0]], p = k && k.open.find(x => x.sym === sym && String(x.t0) === String(t0));
