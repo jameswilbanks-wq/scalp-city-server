@@ -2173,7 +2173,7 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/son' || u.pathname === '/son/guide' || u.pathname.startsWith('/api/son/')) return sonRoute(u, req, res); // James's own key can open the son's page too
     if (u.pathname === '/gf' || u.pathname === '/gf/guide' || u.pathname.startsWith('/api/gf/')) return gfRoute(u, req, res); // James's own key can open the gf page too
     if (u.pathname === '/api/deck') return send(res, 200, deckOut(MANCFG));
-    if (u.pathname === '/api/deck/history') return send(res, 200, Object.assign({}, await histOut('mank'), { auto: await histOut('autok'), csk: await histOut('csk') }));
+    if (u.pathname === '/api/deck/history') return send(res, 200, Object.assign({}, await histOut('mank'), { auto: await histOut('autok'), csk: await histOut('csk'), cdr: await histOut('cdrk'), ssc: await sscHist() }));
     if (u.pathname === '/api/flow') return send(res, 200, await flowOut(MANCFG, u));
     if (u.pathname === '/city' && CITY) { const gz = /gzip/.test(req.headers['accept-encoding'] || ''); res.writeHead(200, Object.assign({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }, gz ? { 'content-encoding': 'gzip' } : {})); return res.end(gz ? CITY_GZ : CITY); } // classic Scalp City page (the 3D city), kept reachable
     if (u.pathname === '/' && DECK) { const gz = /gzip/.test(req.headers['accept-encoding'] || ''); res.writeHead(200, Object.assign({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }, gz ? { 'content-encoding': 'gzip' } : {})); return res.end(gz ? DECK_GZ : DECK); }
@@ -2234,6 +2234,25 @@ function cskOut(r) { // James's page only (display): the CSK book's own scoreboa
   const k = (r && r.csk) || { open: [], trades: [], pnl: 0 }, op = k.open || [], tr = k.trades || [];
   return { on: !(r && r.cskOff), master: CSK_ON, pnl: k.pnl || 0, entries: op.length + tr.length, open: op.map(p => ({ sym: p.sym, pl: p.live && Number.isFinite(p.live.closeNat) && Number.isFinite(p.creditNat) ? Math.round((p.creditNat - p.live.closeNat) * 10000) / 100 : null })), closed: tr.map(t => ({ sym: t.sym, pnl: +t.pnl || 0 })) };
 }
+/* DECK SCOREBOARD for the iron condor and the SPY scalper (James 2026-12-03: "so tomorrow i want to see both iron condor and spy scalper running. i need a place to see these two on the scoreboard also."). DISPLAY ONLY, James's page only: read-only copies of numbers the books already hold; nothing here decides, sizes, sells or changes anything. */
+function cdrOut(r) {
+  const k = (r && r.cdrk) || { open: [], trades: [], pnl: 0 }, e = nowET(), halted = !!k.haltedToday;
+  const state = !CDR_ON ? 'off' : halted ? 'halted today' : e.min < CDR.entryFrom ? 'waiting for its window' : e.min <= CDR.entryTo ? 'in entry window' : 'window over';
+  return { on: CDR_ON, state, window: [CDR.entryFrom, CDR.entryTo], pnl: k.pnl || 0, entries: (k.open || []).length + (k.trades || []).length, open: (k.open || []).map(p => ({ sym: p.sym, pl: p.live && Number.isFinite(p.live.closeDebit) && Number.isFinite(p.credit) ? Math.round((p.credit - p.live.closeDebit) * 10000) / 100 : null })), closed: (k.trades || []).map(t => ({ sym: t.sym, pnl: +t.pnl || 0 })) };
+}
+function sscOut() { // pnl is USD per contract after the $0.65 per side fee, as the book records it; the open estimate is before fees
+  if (typeof SSCP === 'undefined' || !SSCP) return { on: false, state: 'off', pnl: 0, entries: 0, signals: 0, open: [], closed: [] };
+  const rec = SSCP.rec(), e = nowET(), E = rec && rec.day === e.day && rec.eng ? rec.eng : null, last = rec && rec.curPath && rec.curPath[rec.curPath.length - 1];
+  const state = !E ? (e.min < 585 ? 'waiting for 09:45 ET' : 'no data yet today') : rec.halt ? 'halted: ' + rec.halt : rec.final ? 'window over' : E.pos ? 'in a trade' : E.pending ? 'signal pending' : (e.min < 585 ? 'waiting for 09:45 ET' : 'scanning');
+  return { on: true, state, pnl: E ? Math.round((E.pnl || 0) * 100) / 100 : 0, entries: E ? (E.fills || 0) : 0, signals: E ? (E.signals || 0) : 0, open: E && E.pos ? [{ sym: E.pos.sym, entryC: E.pos.price, pl: last && Number.isFinite(last[1]) ? Math.round(last[1] * 100 - 1 - E.pos.price) : null }] : [], closed: E ? (E.trades || []).map(t => ({ sym: t.contract, pnl: +t.net || 0 })) : [] };
+}
+async function sscHist() { // closed P&L per trading day that the scalper traded; average is over the days it took a trade (same basis as the other books)
+  const h = HIST.ssc; if (h && Date.now() - h.at < 60000) return h.v;
+  const scan = await kscan('ssc:', 200), days = [];
+  scan.forEach(x => { const t = x.value && x.value.eng && x.value.eng.trades || []; if (t.length) days.push({ day: x.value.day || String(x.key).slice(4), n: t.length, w: t.filter(z => +z.net > 0).length, pnl: Math.round(t.reduce((a, z) => a + (+z.net || 0), 0) * 100) / 100 }); });
+  days.sort((a, b) => a.day < b.day ? -1 : 1); const tot = days.reduce((a, d) => a + d.pnl, 0), v = { days, nDays: days.length, total: Math.round(tot * 100) / 100, avgPerDay: days.length ? Math.round(tot / days.length * 100) / 100 : null, note: 'paper, simulated fills at observed indicative quotes, after fees; average is over the days the scalper took a trade' };
+  HIST.ssc = { at: Date.now(), v }; return v;
+}
 function deckOthers(r) { // every open position of the OTHER books, so the deck can show and close them (read and close only)
   const o = []; if (!r) return o; const leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P');
   if (r.pos) o.push({ book: 'main', label: 'Sweep', sym: r.pos.sym, desc: leg(r.pos) + ' x' + (r.pos.qty || 1), t0: r.pos.t0, entry: r.pos.entryAsk, bid: r.pos.live && r.pos.live.bid });
@@ -2264,7 +2283,7 @@ function deckOut(cfg) { // one light payload per page poll (today only); history
   const out = { now: Date.now(), who: cfg.guest ? cfg.who : 'james', market: marketOpen(Date.now()), day: r ? r.day : null, shut: (r && r[cfg.shut]) || '', tickAt: P.lastTick || null, pnl: k.pnl || 0, g: guardCfg(cfg), bounds: { loss: [5, 90], gain: [10, 1000], trail: [5, 60] }, syms: MAN.syms, idx: MAN.idx, maxQty: MAN.maxQty, maxCombined: MAN.maxCombined, maxTotal: MAN.maxTotal, maxOpen: MAN.maxOpen, open: k.open.map(openOut), closed: k.trades.map(closedOut), sg: sigOut(), lv: P.lv || {}, lvx: lvxOut() };
   if (!cfg.guest) { lpxPoll(); out.lpx = P.lpx || {}; }
   if (!cfg.guest) out.nextSess = P.nextSess || null; // the next trading day, for the "Hold overnight" label
-  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
+  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
   if (!cfg.guest) { out.al = manAlertsSafe(r && r.mank); } // display only: the manual-trade alerts for the top board
   return out;
 }
