@@ -136,3 +136,5 @@ Same standing and limits as the son's book above: simulated journal only, no bro
 
 ## 2026-12-01 — Manual buy contract check (James: "4. yes")
 Deterministic check before a manual-page buy is journaled: the contract's call/put type, read from the contract code, must match the button; an unreadable code is refused (`contractMismatch`). It does not apply to AUTO or the strategy books.
+
+**2026-12-04 ORB exemption (James: "remove the cap for this one only").** ORB entries (`orbk`) are not blocked by the $800 correlation cap, and each ORB trade is 5 contracts (about $1,000-$1,200 premium per SPY/QQQ signal, both can fire the same day, so up to about $2,000-$2,400 of ORB premium at once; backtest per-contract worst trade -$293, so about -$1,465 per 5-lot). Other books still obey the cap, and still count an open ORB position as 1 contract. Restore with `ORB_CAP=on` and `ORB_QTY=1` (Render env vars restart the server).

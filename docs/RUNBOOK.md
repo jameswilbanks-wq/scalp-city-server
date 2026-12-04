@@ -260,3 +260,5 @@ While an option position is open, the quote the server already fetched is kept o
 - Study bt44 (wheel) starts 15 minutes after a server boot, writes `bt44p` while running and `bt44` once; a thrown error leaves `bt44` unwritten so the next boot reruns it.
 
 - 2026-12-04: AUTO stop-floor shadow (`auto_floor_shadow.js`): logging only, kv `autosh2:YYYY-MM-DD`, kill switch env `AUTOFLOORSH=0` (setting it restarts the server). Check `autosh2:DAY.sum` (per variant n, total, open, skipped) against `autok` real trades. Study bt46 runs locally: `node run_floor_local.js run` (needs `harness_local` caches; output `harness_local/auto/out/bt46.json`).
+
+- ORB size and cap (2026-12-04): `ORB_QTY` (default 5, set 1 to revert) and `ORB_CAP=on` (restore the correlation-cap check for ORB). Changing Render env vars restarts the server; no tool reads current values, so set explicitly. Trade rows in `rec:DAY.orbk.trades` carry qty, exitU, mfeU, maeU, rngPct, bidSz.

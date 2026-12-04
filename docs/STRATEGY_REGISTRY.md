@@ -287,3 +287,6 @@ James, verbatim: "can we just push the spy scalper to live now. let's get some d
 - SPY scalper note 2026-12-04: James's stated aim is about 20 trades a session; the frozen rules allow at most 6 a day, a 150 cent entry price cap (ssc) and a 2 cent spread limit. One full session so far: 1 signal, 0 fills. bt45 (kv) measures how often the signal fires and how often the price gate passes; no rule has changed.
 
 - AUTO stop floor 2026-12-04: live floor unchanged at 0.10%. bt46 (stock history) showed 0.15-0.25% cut the loss but every variant stayed negative; a logging-only forward shadow (0.20%, 0.25%, 0.10% control) runs from the next deploy. Candidate only; any live change needs James's explicit yes.
+
+## 2026-12-04 — ORB15 (`orbk`) size 5 contracts, no correlation cap
+Same rules as before; only size (5 contracts, `ORB_QTY`) and cap exemption (`ORB_CAP=on` to restore) changed, James's explicit yes 2026-12-04. Paper, simulated fills at ask/bid. See DECISIONS.md. Compare forward results per contract (pnl / qty) with bt27 and with the earlier 1-contract live rows (12 trades, -$826 net), reported separately.
