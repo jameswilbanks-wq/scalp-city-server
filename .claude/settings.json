@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "deny": [
+      "mcp__claude_ai_Alpaca_Live_MCP",
+      "mcp__claude_ai_Robinhood__place_equity_order",
+      "mcp__claude_ai_Robinhood__place_option_order",
+      "mcp__claude_ai_Robinhood__place_crypto_order",
+      "mcp__claude_ai_Robinhood__place_advanced_order",
+      "mcp__claude_ai_Robinhood__cancel_equity_order",
+      "mcp__claude_ai_Robinhood__cancel_option_order",
+      "mcp__claude_ai_Robinhood__cancel_crypto_order",
+      "mcp__claude_ai_Robinhood__cancel_advanced_order",
+      "mcp__claude_ai_Robinhood__exercise_option",
+      "mcp__claude_ai_Robinhood__cancel_option_exercise"
+    ]
+  }
+}

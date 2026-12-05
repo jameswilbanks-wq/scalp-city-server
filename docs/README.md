@@ -50,3 +50,5 @@ Algo-lines notes and video summaries (`algo-levels.md`, `algo-lines-*`), CSK rev
 - `tools/run_*_local.js` hash their input files by repo-relative name (for example `src/auto_rules.js`) into the saved result, so a run after 2026-12-05 records the new names.
 - The Render cron `triple-rsi-dryrun` runs from the repo root: build `pip install -r requirements-triple-rsi.txt`, start `python -m execution.triple_rsi_paper --once`. The folders `strategies/`, `backtests/`, `execution/`, `config/`, `reports/`, `tests/`, `data/` and the file `requirements-triple-rsi.txt` must stay at the repo root unless the cron's build and start commands are changed in Render first.
 - Large local-only data (`harness_local/`, `gfb_data/`, `spy_quotes/`, `.venv-trsi/`, `.playwright-mcp/`) is gitignored and never deployed.
+
+Ordering: `DECISIONS.md` has the newest entry at the bottom; `PROJECT_STATE.md` has the newest at the top. Both are right; do not reorder.
