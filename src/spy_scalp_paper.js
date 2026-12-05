@@ -23,7 +23,7 @@ const et = ms => { const p = {}; fmt.formatToParts(new Date(ms)).forEach(x => { 
 const etMs = (day, min) => { let t = Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) + min * 60000 + 5 * 3600000; if (et(t).min !== min) t -= 3600000; return t; };
 const isWeekday = day => { const d = new Date(day + 'T12:00:00Z').getUTCDay(); return d >= 1 && d <= 5; };
 const r2 = x => Number(x.toFixed(2));
-const osym = (day, side, strike) => 'SPY' + day.slice(2, 4) + day.slice(5, 7) + day.slice(8, 10) + side + String(strike * 1000).padStart(8, '0');
+const osym = (day, side, strike, root) => (root || 'SPY') + day.slice(2, 4) + day.slice(5, 7) + day.slice(8, 10) + side + String(strike * 1000).padStart(8, '0');
 const wholeCent = x => Math.abs(x * 100 - Math.round(x * 100)) < 1e-6;
 const cents = x => Math.round(x * 100);
 
@@ -33,29 +33,30 @@ function newState() { return { history: [], gross: 0, weighted: 0, pnl: 0, usedC
 function expire(s, tMs, ev) {
   if (s.pending && tMs > s.pending.t + 5000) {
     s.expired++; Object.keys(s.pending.rej).forEach(k => { s.reject[k] = (s.reject[k] || 0) + 1; });
+    if (s.pending.q && Object.keys(s.pending.rej).length) { (s.rejected || (s.rejected = [])).push({ sym: s.pending.sym, t: new Date(s.pending.t).toISOString(), q: s.pending.q, rej: Object.assign({}, s.pending.rej) }); if (s.rejected.length > 100) s.rejected.shift(); } // ssc3 only (rejLog): the last quote the gate saw for a rejected signal, so a rejection leaves data
     if (ev) ev.push({ k: 'expire', sym: s.pending.sym }); s.pending = null;
   }
 }
 
 /** One completed bar. bar = { endMs, minute (bar-end minute of day), c, h, l, v }, day = 'YYYY-MM-DD'. Returns events. */
-function onBar(s, bar, day) {
-  const ev = []; expire(s, bar.endMs, ev);
+function onBar(s, bar, day, o) { // o (optional, ssc3): { sigLast: last signal bar-end minute, root: option root symbol }; omitted = the frozen SPY 09:45-11:29 rules
+  const ev = []; expire(s, bar.endMs, ev); const SL = o && o.sigLast > 0 ? o.sigLast : SIG_LAST;
   const { c, h, l, v, minute } = bar;
   s.gross += v; s.weighted += (h + l + c) / 3 * v;
   const vwap = s.weighted / s.gross;
-  if (s.history.length === HIST && minute >= SIG_FIRST && minute <= SIG_LAST && !s.pending && !s.pos && s.trades.length < 6 && s.pnl > -40 && (s.cooldown === null || bar.endMs >= s.cooldown)) {
+  if (s.history.length === HIST && minute >= SIG_FIRST && minute <= SL && !s.pending && !s.pos && s.trades.length < 6 && s.pnl > -40 && (s.cooldown === null || bar.endMs >= s.cooldown)) {
     const [pc, ph, pl, pv] = s.history[HIST - 1], rising = vwap > s.history[0][3], falling = vwap < s.history[0][3];
     let side = null;
     if (rising && pl <= pv && pv <= pc && c > Math.max(ph, vwap)) side = 'C';
     if (falling && pc <= pv && pv <= ph && c < Math.min(pl, vwap)) side = 'P';
-    if (side) { const strike = Math.floor(Math.round(c * 10000) / 10000 + 0.5), sym = osym(day, side, strike); s.pending = { sym, t: bar.endMs, side, close: c, rej: {} }; s.signals++; ev.push({ k: 'signal', sym, side, c, vwap }); }
+    if (side) { const strike = Math.floor(Math.round(c * 10000) / 10000 + 0.5), sym = osym(day, side, strike, o && o.root); s.pending = { sym, t: bar.endMs, side, close: c, rej: {} }; s.signals++; ev.push({ k: 'signal', sym, side, c, vwap }); }
   }
   s.history.push([c, h, l, vwap]); if (s.history.length > HIST) s.history.shift();
   return ev;
 }
 
 /** One option quote at receipt time tMs, prices in whole cents. Returns events. A bad quote (bid < 0 or ask < bid) must be filtered out by the caller. */
-function onQuote(s, tMs, sym, bid, ask, bidSize, askSize, capC) { // capC: entry price cap in cents (default 150 = the frozen rule; the ssc2 variant passes 300)
+function onQuote(s, tMs, sym, bid, ask, bidSize, askSize, capC, o) { // o (optional, ssc3): { rejLog: true } keeps the last quote seen for a rejected signal // capC: entry price cap in cents (default 150 = the frozen rule; the ssc2 variant passes 300)
   const CAP = capC > 0 ? capC : 150, ev = []; expire(s, tMs, ev);
   if (s.pos && sym === s.pos.sym && tMs - s.pos.t > 240000 && !s.exitOrder) s.exitOrder = { t: s.pos.t + 240000, reason: 'time' };
   if (s.pos && sym === s.pos.sym) {
@@ -68,7 +69,7 @@ function onQuote(s, tMs, sym, bid, ask, bidSize, askSize, capC) { // capC: entry
       if (move >= 12 || move <= -8) { s.exitOrder = { t: tMs, reason: move >= 12 ? 'target' : 'stop' }; ev.push({ k: 'trigger', reason: s.exitOrder.reason }); }
     }
   } else if (s.pending && sym === s.pending.sym && tMs >= s.pending.t + 1000) {
-    const price = ask + SLIP, rej = s.pending.rej;
+    const price = ask + SLIP, rej = s.pending.rej; if (o && o.rejLog) s.pending.q = [bid, ask, bidSize, askSize, new Date(tMs).toISOString()];
     if (!(bid > 0)) rej.no_bid = 1; if (ask - bid > 2) rej.spread = 1; if (Math.min(askSize, bidSize) < 1) rej.size = 1; if (price + 2 * FEE > CAP) rej.price_cap = 1; if (s.usedCash + price + FEE > 2000) rej.cash = 1;
     if (bid > 0 && ask - bid <= 2 && Math.min(askSize, bidSize) >= 1 && price + 2 * FEE <= CAP && s.usedCash + price + FEE <= 2000) {
       s.pos = { sym, t: tMs, price }; s.usedCash += price + FEE; s.fills++; s.pending = null; ev.push({ k: 'entry', sym, price });
@@ -80,17 +81,19 @@ function onQuote(s, tMs, sym, bid, ask, bidSize, askSize, capC) { // capC: entry
 function create(deps) {
   const D = deps, G = { rec: null, busy: false, err: '', lastSave: 0, saved: '' };
   const KEY = D.key || 'ssc', CAP = D.cap > 0 ? D.cap : 150; // defaults = the frozen book; ssc2 passes key 'ssc2' and cap 300
+  /* ssc3 (James 2026-12-05: "yes, build ssc3 with the full session and QQQ"): optional symbol (QQQ), last signal minute, last bar minute, window close minute and rejection logging. All default to the frozen SPY 09:45-11:29 values, so ssc and ssc2 are unchanged. */
+  const SYM = D.symbol || 'SPY', LB = D.lastBar > 0 ? D.lastBar : LAST_BAR, WC = D.windowClose > 0 ? D.windowClose : WINDOW_CLOSE, BO = (D.sigLast > 0 || SYM !== 'SPY') ? { sigLast: D.sigLast, root: SYM } : undefined, QO = D.rejLog ? { rejLog: true } : undefined;
   const FEED =D.feed === 'opra' ? 'opra' : 'indicative', log = (tag, o) => { try { if (D.slog) D.slog(tag, o); } catch (e) { /* logging never throws */ } };
-  const fresh = day => ({ v: 1, day, started: new Date(D.now()).toISOString(), variant: { rules: 'spy_scalper.py frozen, commit 4512364' + (CAP !== 150 ? ' EXCEPT entry price cap ' + CAP + ' cents (variant ' + KEY + ')' : ''), bars: 'alpaca iex 1-min', quotes: FEED + ' latest quote polled ~1 s while a signal is pending or a position is open', staleMaxS: QSTALE_S, fills: 'simulated at observed quotes, no orders' }, eng: newState(), counts: { polls: 0, quoteErr: 0, noQuote: 0, drops: {}, lateSignals: 0 }, gaps: [], halt: '', curPath: [], final: false, unresolved: null });
+  const fresh = day => ({ v: 1, day, started: new Date(D.now()).toISOString(), variant: { rules: 'spy_scalper.py frozen, commit 4512364' + (CAP !== 150 ? ' EXCEPT entry price cap ' + CAP + ' cents (variant ' + KEY + ')' : '') + (SYM !== 'SPY' || D.sigLast > 0 ? '; symbol ' + SYM + ', signals 09:45 to ' + Math.floor((D.sigLast > 0 ? D.sigLast : SIG_LAST) / 60) + ':' + String((D.sigLast > 0 ? D.sigLast : SIG_LAST) % 60).padStart(2, '0') + ' ET' : ''), bars: 'alpaca iex 1-min', quotes: FEED + ' latest quote polled ~1 s while a signal is pending or a position is open', staleMaxS: QSTALE_S, fills: 'simulated at observed quotes, no orders' }, eng: newState(), counts: { polls: 0, quoteErr: 0, noQuote: 0, drops: {}, lateSignals: 0 }, gaps: [], halt: '', curPath: [], final: false, unresolved: null });
   async function save(force) {
     const js = JSON.stringify(G.rec), t = D.now(); if (js === G.saved) return;
     if (!force && t - G.lastSave < 5000) return;
     await D.kset(KEY + ':' + G.rec.day, G.rec); G.saved = js; G.lastSave = t;
   }
-  async function getBars(day, ms) { const d = await D.ap('/v2/stocks/bars', { symbols: 'SPY', timeframe: '1Min', start: new Date(etMs(day, WINDOW_OPEN)).toISOString(), end: new Date(ms).toISOString(), feed: 'iex', limit: 10000, adjustment: 'raw', sort: 'asc' }); return (d.bars || {}).SPY || []; }
+  async function getBars(day, ms) { const d = await D.ap('/v2/stocks/bars', { symbols: SYM, timeframe: '1Min', start: new Date(etMs(day, WINDOW_OPEN)).toISOString(), end: new Date(ms).toISOString(), feed: 'iex', limit: 10000, adjustment: 'raw', sort: 'asc' }); return (d.bars || {})[SYM] || []; }
   /** Feed every newly completed bar (in order) to the engine. Returns true if something important happened (signal). */
   async function barStage(rec, ms, e) {
-    const E = rec.eng, target = Math.min(e.min, LAST_BAR); if (target < 571 || E.lastEnd >= target) return false;
+    const E = rec.eng, target = Math.min(e.min, LB); if (target < 571 || E.lastEnd >= target) return false;
     if (ms - etMs(rec.day, e.min) < 1000) return false; // the bar that ended at hh:mm:00 is asked for from hh:mm:01
     const have = new Map(); (await getBars(rec.day, ms)).forEach(b => { const end = Date.parse(b.t) + 60000; if (end <= ms) have.set(et(end).min, b); });
     let important = false;
@@ -100,7 +103,7 @@ function create(deps) {
       if (!b) { if (m === target && ms - endMs < 30000) return important; rec.halt = 'missing bar minute ' + m; rec.gaps.push(m); E.lastEnd = m; log(KEY + '_halt', { reason: rec.halt }); important = true; continue; }
       const c = +b.c, h = +b.h, l = +b.l, v = +b.v;
       if (![c, h, l, v].every(Number.isFinite) || !(l > 0 && l <= c && c <= h) || !(v > 0)) { rec.halt = 'invalid bar minute ' + m; rec.gaps.push(m); E.lastEnd = m; log(KEY + '_halt', { reason: rec.halt }); important = true; continue; }
-      const ev = onBar(E, { endMs, minute: m, c, h, l, v }, rec.day); E.lastEnd = m;
+      const ev = onBar(E, { endMs, minute: m, c, h, l, v }, rec.day, BO); E.lastEnd = m;
       ev.forEach(x => { if (x.k === 'signal') { important = true; rec.curPath = []; if (ms - endMs > 5000) rec.counts.lateSignals++; log(KEY + '_signal', { sym: x.sym, c: x.c, lateS: Math.round((ms - endMs) / 1000) }); } if (x.k === 'expire') log(KEY + '_expire', { sym: x.sym }); });
     }
     return important;
@@ -119,7 +122,7 @@ function create(deps) {
     const vt = q.t ? Date.parse(q.t) : NaN; if (!Number.isFinite(vt) || rx - vt > QSTALE_S * 1000) return drop('stale');
     const last = rec.curPath[rec.curPath.length - 1];
     if (!last || last[1] !== q.bp || last[2] !== q.ap || last[3] !== q.bs || last[4] !== q.as) { if (rec.curPath.length < PATH_CAP) rec.curPath.push([new Date(rx).toISOString(), q.bp, q.ap, q.bs, q.as, q.t]); }
-    const ev = onQuote(E, rx, sym, cents(q.bp), cents(q.ap), q.bs, q.as, CAP); let important = false;
+    const ev = onQuote(E, rx, sym, cents(q.bp), cents(q.ap), q.bs, q.as, CAP, QO); let important = false;
     ev.forEach(x => {
       if (x.k === 'entry') { important = true; log(KEY + '_entry', { sym: x.sym, price: x.price }); }
       if (x.k === 'trigger') log(KEY + '_trigger', { reason: x.reason });
@@ -131,10 +134,10 @@ function create(deps) {
   async function tick() {
     if (G.busy) return; G.busy = true; G.err = '';
     try {
-      const ms = D.now(), e = et(ms); if (!isWeekday(e.day) || e.min < WINDOW_OPEN || e.min > WINDOW_CLOSE) return;
+      const ms = D.now(), e = et(ms); if (!isWeekday(e.day) || e.min < WINDOW_OPEN || e.min > WC) return;
       if (!G.rec || G.rec.day !== e.day) G.rec = (await D.kget(KEY + ':' + e.day)) || fresh(e.day), G.saved = JSON.stringify(G.rec);
       const rec = G.rec; if (rec.final) return;
-      if (e.min === WINDOW_CLOSE) { if (rec.eng.pos) { rec.unresolved = Object.assign({}, rec.eng.pos, { entry: new Date(rec.eng.pos.t).toISOString() }); log(KEY + '_unresolved', { sym: rec.eng.pos.sym }); } rec.final = true; await save(true); return; }
+      if (e.min === WC) { if (rec.eng.pos) { rec.unresolved = Object.assign({}, rec.eng.pos, { entry: new Date(rec.eng.pos.t).toISOString() }); log(KEY + '_unresolved', { sym: rec.eng.pos.sym }); } rec.final = true; await save(true); return; }
       let important = await barStage(rec, ms, e);
       if (await quoteStage(rec, ms)) important = true;
       await save(important || !G.saved);

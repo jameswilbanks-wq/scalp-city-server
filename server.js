@@ -464,10 +464,10 @@ function heartbeat() {
       msg: P.msg, tickErr: P.tickErr, saveErr: P.saveErr,
       manFast: typeof MF === 'undefined' ? null : { n: MF.n, last: MF.last, paused: Date.now() < MF.pausedUntil },
       autoFast: typeof AF === 'undefined' ? null : { n: AF.n, last: AF.last, paused: Date.now() < AF.pausedUntil },
-      bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '', gfb: (typeof GFBS !== 'undefined' && GFBS) ? GFBS.err() : '', ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.err() : '', ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.err() : '', autosh: (typeof AUTOSH !== 'undefined' && AUTOSH) ? AUTOSH.err() : '' },
+      bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '', gfb: (typeof GFBS !== 'undefined' && GFBS) ? GFBS.err() : '', ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.err() : '', ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.err() : '', ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.err() : '', ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.err() : '', autosh: (typeof AUTOSH !== 'undefined' && AUTOSH) ? AUTOSH.err() : '' },
       books: (typeof bookDiag === 'function') ? bookDiag() : null,
       scanBars, day: rec.day || null, trades: (rec.trades || []).length, shut: rec.shut || '',
-      open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok'), ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.open() : 0, ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.open() : 0 } });
+      open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok'), ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.open() : 0, ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.open() : 0, ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.open() : 0, ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.open() : 0 } });
   } catch (e) { slog('heartbeat_error', { e: String((e && e.message) || e).slice(0, 100) }); }
 }
 
@@ -2443,6 +2443,11 @@ const GFBS = (USE_ALPACA && process.env.GFB_SHADOW !== '0') ? require('./src/gfb
 const SSCP = (USE_ALPACA && process.env.SPYSCALP !== '0') ? require('./src/spy_scalp_paper.js').create({ ap, kget, kset, now: () => Date.now(), slog, feed: process.env.SPYSCALP_FEED === 'opra' ? 'opra' : 'indicative' }) : null;
 /* SPY SCALPER VARIANT ssc2 (James 2026-12-04: "the purpose of the spy scalper was to scalp several quick in and out trades ... if it isn't trading that's a problem." -> option 1 "add a second variant book next to the current one", the current book kept unchanged as the control). ONE rule changed: the entry price cap, 150 -> 300 cents per share (fees included), because at-the-money 0DTE SPY options cost about $1.60 to $2.60 now and the 150 cap rejected every signal (ssc 12-04: 1 signal, 0 fills). Spread limit, size, target, stop, time exit, cooldown, trade limit, feed (indicative) and window are all unchanged. Same module, separate state; own kv key ssc2:YYYY-MM-DD; no order path; not on the deck. Kill switch SPYSCALP2=0. */
 const SSCP2 = (USE_ALPACA && process.env.SPYSCALP !== '0' && process.env.SPYSCALP2 !== '0') ? require('./src/spy_scalp_paper.js').create({ ap, kget, kset, now: () => Date.now(), slog, feed: process.env.SPYSCALP_FEED === 'opra' ? 'opra' : 'indicative', key: 'ssc2', cap: 300 }) : null;
+/* SPY SCALPER VARIANT ssc3 (James 2026-12-05: "yes, build ssc3 with the full session and QQQ", after "what are you doing to fix this? we need volume right"). It is ssc2 (price cap 300) with TWO changes: the signal window runs the full session (bar ends 09:45 to 15:29 ET, last bar 15:35, window closes 15:41 so a late trade can finish its 4-minute hold) and a second engine trades QQQ. Each symbol is its own engine with its own state and the unchanged per-engine limits (6 trades a day, no new signal once that engine is down $40, $20 cash, 3 minute cooldown); the gate, target, stop and time exit are unchanged. Logging only addition: rejected signals keep the last quote the gate saw (`eng.rejected`). SIMULATED fills, no order path, not on the deck. Keys ssc3:YYYY-MM-DD (SPY) and ssc3q:YYYY-MM-DD (QQQ). Kill switch SPYSCALP3=0. */
+const SSC3_OPTS = { ap, kget, kset, now: () => Date.now(), slog, feed: process.env.SPYSCALP_FEED === 'opra' ? 'opra' : 'indicative', cap: 300, sigLast: 929, lastBar: 935, windowClose: 941, rejLog: true };
+const SSC3_ON = USE_ALPACA && process.env.SPYSCALP !== '0' && process.env.SPYSCALP3 !== '0';
+const SSCP3 = SSC3_ON ? require('./src/spy_scalp_paper.js').create(Object.assign({}, SSC3_OPTS, { key: 'ssc3', symbol: 'SPY' })) : null;
+const SSCP3Q = SSC3_ON ? require('./src/spy_scalp_paper.js').create(Object.assign({}, SSC3_OPTS, { key: 'ssc3q', symbol: 'QQQ' })) : null;
 (async () => {
   await initStore();
   P.ctl = (await kget('control')) || { running: false };
@@ -2456,10 +2461,11 @@ const SSCP2 = (USE_ALPACA && process.env.SPYSCALP !== '0' && process.env.SPYSCAL
   setInterval(() => { lvxTick(); }, 60000); setTimeout(() => { lvxTick(); }, 25000); // extended price levels: display only
   setInterval(() => { expTick(); }, 600000); setTimeout(() => { expTick(); }, 35000); // expiry dates shown beside the buy buttons: display only
   if (GFBS) { setInterval(() => { GFBS.tick(); }, 30000); setTimeout(() => { GFBS.tick(); }, 20000); } // GFB shadow log: logging only
+  if (SSCP3) { setInterval(() => { SSCP3.tick(); }, 1000); } if (SSCP3Q) { setInterval(() => { SSCP3Q.tick(); }, 1000); } // variant ssc3: full session, SPY and QQQ engines; simulated only
   if (SSCP2) { setInterval(() => { SSCP2.tick(); }, 1000); } // variant ssc2: price cap 300 instead of 150; everything else the same
   if (SSCP) { setInterval(() => { SSCP.tick(); }, 1000); } // SPY scalper paper book: simulated fills, no orders; it only calls the data API while a bar is due or a signal/position is open
   setInterval(heartbeat, 60000); setTimeout(heartbeat, 5000); setInterval(() => { quoteSample(); }, 60000);
-  slog('boot', { gfbShadow: !!GFBS, spyScalpPaper: !!SSCP, spyScalpPaper2: !!SSCP2, alpacaData: USE_ALPACA, db: !!pool, tickMs: TICK_MS, running: !!P.ctl.running, node: process.version });
+  slog('boot', { gfbShadow: !!GFBS, spyScalpPaper: !!SSCP, spyScalpPaper2: !!SSCP2, spyScalpPaper3: !!SSCP3, spyScalpPaper3q: !!SSCP3Q, alpacaData: USE_ALPACA, db: !!pool, tickMs: TICK_MS, running: !!P.ctl.running, node: process.version });
   setInterval(() => { fastPos(); }, FAST_MS);
   if (MAN_FAST_MS > 0) setInterval(() => { fastMan(); }, Math.max(2000, MAN_FAST_MS));
   if (AUTO_FAST_MS > 0) setInterval(() => { fastAuto(); }, Math.max(2000, AUTO_FAST_MS));
