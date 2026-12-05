@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scalp City — Trade Deck mockup 2 (sample numbers)</title>
+<!-- MOCKUP ONLY. Static file with invented sample numbers. No fetch, no server, no orders, nothing is read or written. Not part of the deployed app. -->
+<style>
+:root{
+  --bg:#080c10;--panel:#0f161c;--panel2:#141d25;--line:#1f2d37;--line2:#2b3d49;--ink:#e9f0f4;--dim:#8aa0ae;--faint:#5b7080;
+  --up:#2fe08b;--down:#ff5a6e;--warn:#ffc247;--accent:#62b8ff;
+  --upBg:rgba(47,224,139,.11);--downBg:rgba(255,90,110,.11);--warnBg:rgba(255,194,71,.10);
+  --mono:ui-monospace,'IBM Plex Mono',Consolas,monospace;--sans:system-ui,'IBM Plex Sans',Segoe UI,sans-serif;
+  --t1:11px;--t2:12.5px;--t3:14px;--t4:18px;--t5:28px;--t6:46px;--r:6px;color-scheme:dark}
+:root[data-theme=light]{--bg:#e9eef2;--panel:#fff;--panel2:#f2f5f8;--line:#d5dee5;--line2:#b9c7d1;--ink:#0d1a23;--dim:#566e7e;--faint:#86999f;--up:#0c9a5c;--down:#d63049;--warn:#a86d00;--accent:#1f7fd1;--upBg:rgba(12,154,92,.10);--downBg:rgba(214,48,73,.09);--warnBg:rgba(168,109,0,.10);color-scheme:light}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:var(--t2)/1.4 var(--sans);padding:0 0 48px}
+.num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.up{color:var(--up)}.dn{color:var(--down)}.flat{color:var(--dim)}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line2);border-radius:var(--r);min-height:36px;padding:0 12px;cursor:pointer}
+button:hover{border-color:var(--dim)}button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.danger{color:var(--down);border-color:color-mix(in srgb,var(--down) 55%,transparent);background:transparent}
+button.warnb{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 55%,transparent);background:transparent}
+button.armed{background:var(--warnBg);border-color:var(--warn);color:var(--warn)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#06121b;font-weight:600}
+a.btn{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line2);border-radius:var(--r);color:var(--ink);text-decoration:none;background:var(--panel2)}
+.sw{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:1px solid var(--line2);border-radius:var(--r);background:var(--panel2);cursor:pointer}
+.sw i{width:30px;height:16px;border-radius:99px;background:var(--line2);position:relative;transition:background .15s}
+.sw i::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--ink);transition:transform .15s}
+.sw[aria-checked=true] i{background:var(--up)}.sw[aria-checked=true] i::after{transform:translateX(14px);background:#04140c}
+.tag{font-size:var(--t1);color:var(--dim);border:1px solid var(--line2);border-radius:99px;padding:2px 8px;white-space:nowrap}
+.tag.paper{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--up);margin-right:6px}
+.mockbar{background:var(--warnBg);border-bottom:1px solid var(--warn);color:var(--warn);font:var(--t1)/1.3 var(--mono);padding:6px 16px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+.mockbar label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.wrap{max-width:1360px;margin:0 auto;padding:0 16px;display:flex;flex-direction:column;gap:14px}
+
+/* command bar */
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.brand{font:700 var(--t4)/1 var(--sans);letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.clock{font:var(--t3) var(--mono);color:var(--dim)}.clock b{color:var(--ink);font-weight:600}
+.bar .sp{flex:1}.bar .grp{display:flex;flex-wrap:wrap;gap:8px}
+.banner{display:none;border:1px solid var(--warn);background:var(--warnBg);color:var(--warn);border-radius:var(--r);padding:9px 12px}
+.banner.show{display:block}.banner.err{border-color:var(--down);background:var(--downBg);color:var(--down)}
+
+/* panels */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.ph{display:flex;align-items:baseline;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.ph h2{font:600 var(--t3)/1.2 var(--sans)}.ph .s{color:var(--dim);font-size:var(--t2)}.ph .r{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+/* scoreboard */
+.score{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:0}
+.head{padding:16px 18px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:8px;justify-content:space-between}
+.head .k{color:var(--dim)}.head .v{font:500 var(--t6)/1 var(--mono);letter-spacing:-.02em}
+.head svg{width:100%;height:54px}
+.alert{font-size:var(--t2);color:var(--dim);border-left:2px solid var(--accent);padding-left:8px}
+.others{color:var(--dim);font-size:var(--t1);line-height:1.5}
+.books{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line)}
+.bk{background:var(--panel);padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.bk .t{display:flex;align-items:center;gap:8px}.bk .t b{font-weight:600}.bk .t .tag{margin-left:auto}
+.bk .p{font:500 var(--t5)/1 var(--mono)}
+.bk .bar2{height:4px;border-radius:99px;background:var(--line);overflow:hidden}.bk .bar2 i{display:block;height:100%;background:var(--up)}
+.bk .rw{display:flex;justify-content:space-between;color:var(--dim);font-size:var(--t1)}.bk .rw b{color:var(--ink);font:500 var(--t1) var(--mono)}
+.bk.off .p{color:var(--faint)}
+.pos{border-top:1px solid var(--line);padding:8px 14px;display:flex;flex-direction:column;gap:2px;grid-column:1/-1}
+.pos .row{display:grid;grid-template-columns:70px 1fr auto auto;gap:10px;align-items:center;font-size:var(--t2)}
+.pos .row .m{font:500 var(--t2) var(--mono)}
+details.more{border-top:1px solid var(--line)}details.more summary{cursor:pointer;padding:10px 14px;color:var(--dim);list-style:none}
+details.more summary::before{content:"▸ ";color:var(--faint)}details.more[open] summary::before{content:"▾ "}
+.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.mc{background:var(--panel);padding:10px 14px;display:flex;flex-direction:column;gap:2px}.mc .k{color:var(--dim);font-size:var(--t1)}.mc .v{font:500 var(--t4) var(--mono)}.mc .s{color:var(--faint);font-size:var(--t1)}
+.goal{grid-column:1/-1;background:var(--panel);padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.ladder{display:flex;gap:6px}.ladder span{font:var(--t1) var(--mono);border:1px solid var(--line2);border-radius:99px;padding:2px 8px;color:var(--dim)}.ladder span.hit{background:var(--upBg);border-color:var(--up);color:var(--up)}
+.gbar{flex:1;min-width:140px;height:6px;background:var(--line);border-radius:99px;overflow:hidden}.gbar i{display:block;height:100%;background:var(--up)}
+.hist{color:var(--dim);font-size:var(--t1);padding:8px 14px;border-top:1px solid var(--line)}
+
+/* guardrails */
+.gr{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 14px}
+.gr label{display:inline-flex;align-items:center;gap:6px;color:var(--dim)}
+.inp{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line2);border-radius:var(--r);background:var(--panel2);padding:0 8px;min-height:34px;color:var(--ink)}
+.inp input{width:44px;background:none;border:0;color:var(--ink);font:var(--t3) var(--mono);text-align:right}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden}.seg button{border:0;border-radius:0;background:var(--panel2);color:var(--dim)}
+.seg button.on{background:var(--accent);color:#06121b;font-weight:600}
+.gr .hint{color:var(--faint);font-size:var(--t1)}
+
+/* main */
+.main{display:grid;grid-template-columns:1fr 340px;gap:14px;align-items:start}
+.left{display:flex;flex-direction:column;gap:14px;min-width:0}
+.tabs{display:flex;gap:6px;padding:10px 14px 0;overflow-x:auto;border-bottom:1px solid var(--line)}
+.tab{flex:0 0 auto;min-width:130px;text-align:left;border-radius:var(--r) var(--r) 0 0;border-bottom:0;padding:6px 10px;display:flex;flex-direction:column;gap:2px;background:var(--panel2);min-height:50px}
+.tab[aria-selected=true]{background:var(--panel);border-color:var(--line2);box-shadow:inset 0 2px 0 var(--accent);margin-bottom:-1px;padding-bottom:7px}
+.tab .a{display:flex;align-items:center;gap:6px;font-weight:600}.tab .b{font:var(--t2) var(--mono)}
+.chip{font-size:10px;border-radius:4px;padding:1px 5px}.chip.call{background:var(--upBg);color:var(--up)}.chip.put{background:var(--downBg);color:var(--down)}.chip.auto{border:1px solid var(--accent);color:var(--accent)}
+.card{padding:14px;display:flex;flex-direction:column;gap:12px}
+.ctop{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.ctop .sym{font:700 var(--t5)/1 var(--sans);letter-spacing:-.01em}.ctop .sub{color:var(--dim)}.ctop .later{color:var(--warn)}
+.cmid{display:grid;grid-template-columns:auto 1fr;gap:6px 24px;align-items:end}
+.amt{font:500 var(--t6)/1 var(--mono);letter-spacing:-.02em}.pc{font:var(--t4) var(--mono)}
+.cmid svg{width:100%;height:52px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.stats div{background:var(--panel);padding:8px 10px}.stats .k{display:block;color:var(--dim);font-size:var(--t1)}.stats .v{font:500 var(--t3) var(--mono)}
+.gauge{position:relative;height:56px;margin:2px 4px 0}
+.gauge .rail{position:absolute;left:0;right:0;top:22px;height:8px;border-radius:99px;background:var(--panel2);border:1px solid var(--line2);overflow:hidden}
+.gauge .fill{position:absolute;top:0;bottom:0}
+.gauge .z{position:absolute;top:16px;width:2px;height:20px;background:var(--dim)}
+.gauge .stopmk{position:absolute;top:16px;width:2px;height:20px;background:var(--down)}
+.gauge .trailmk{position:absolute;top:16px;width:2px;height:20px;background:var(--warn);display:none}
+.gauge .goalmk{position:absolute;top:16px;width:2px;height:20px;background:var(--up)}
+.gauge .mk{position:absolute;top:18px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--ink);border:3px solid var(--panel)}
+.gauge .l{position:absolute;top:0;font:var(--t1) var(--mono);color:var(--dim);white-space:nowrap}
+.gauge .l.b{top:38px}
+.guard{font-size:var(--t2);color:var(--dim);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;background:var(--panel2);line-height:1.45}
+.guard.armed{border-color:var(--warn);color:var(--warn);background:var(--warnBg)}.guard.off{border-color:var(--down);color:var(--down);background:var(--downBg)}
+.flow{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:var(--t2)}
+.flow .fb{flex:1;height:6px;border-radius:99px;background:var(--downBg);overflow:hidden}.flow .fb i{display:block;height:100%;background:var(--up)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.acts .sp{flex:1}
+.holdbox{border:1px dashed var(--line2);border-radius:var(--r);padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.holdbox .n{color:var(--dim);font-size:var(--t1)}
+.pv{display:none;border:1px solid var(--line);border-radius:var(--r);padding:8px;background:var(--panel2)}.pv.show{display:block}.pv svg{width:100%;height:130px}
+.pv .lv{display:flex;flex-wrap:wrap;gap:6px 14px;font:var(--t1) var(--mono);color:var(--dim);margin-top:4px}
+
+.tape .row{display:grid;grid-template-columns:52px 70px 1fr auto auto;gap:10px;align-items:center;padding:8px 14px;border-top:1px solid var(--line)}
+.tape .row:first-child{border-top:0}.tape .t{color:var(--dim);font-family:var(--mono)}.tape .m{font:500 var(--t3) var(--mono);min-width:70px;text-align:right}
+.tape .why{color:var(--dim);font-size:var(--t1)}.tape button{min-height:30px}
+
+/* rail */
+.rail{position:sticky;top:8px}
+.qty{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);color:var(--dim)}
+.qty output{font:600 var(--t4) var(--mono);color:var(--ink);min-width:26px;text-align:center}.qty button{min-width:36px;padding:0}
+.qty .h{margin-left:auto;font-size:var(--t1);color:var(--faint);text-align:right}
+.srow{display:grid;grid-template-columns:54px 28px 1fr 56px 56px;gap:6px;align-items:center;padding:7px 14px;border-top:1px solid var(--line)}
+.srow:first-child{border-top:0}
+.srow .tk{font-weight:600;cursor:pointer;background:none;border:0;min-height:30px;padding:0;text-align:left;color:var(--ink)}
+.srow .tk:hover{color:var(--accent)}
+.arrow{font:600 var(--t4) var(--mono);text-align:center}
+.pips{display:flex;gap:3px;align-items:center}.pip{width:17px;height:17px;border-radius:3px;font:600 10px/17px var(--mono);text-align:center;background:var(--line);color:var(--dim)}
+.pip.u{background:var(--upBg);color:var(--up)}.pip.d{background:var(--downBg);color:var(--down)}
+.flag{font-size:10px;margin-left:4px;padding:1px 4px;border-radius:3px;border:1px solid var(--line2);color:var(--dim)}.flag.late{color:var(--warn);border-color:var(--warn)}.flag.watch{color:var(--accent);border-color:var(--accent)}
+.srow button.cp{min-height:30px;padding:0;font-size:var(--t1);font-weight:600}
+.srow button.c{color:var(--up)}.srow button.p{color:var(--down)}
+.shead{display:grid;grid-template-columns:54px 28px 1fr 56px 56px;gap:6px;padding:6px 14px;color:var(--faint);font-size:var(--t1);border-bottom:1px solid var(--line)}
+.note{padding:10px 14px;color:var(--faint);font-size:var(--t1);border-top:1px solid var(--line);line-height:1.5}
+
+/* calendar */
+.calw{padding:10px 14px 14px}
+.cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(70px,.9fr);gap:4px}
+.cg .dh{font-size:var(--t1);color:var(--faint);text-align:center}
+.cg .d,.cg .w{min-height:58px;border:1px solid var(--line);border-radius:5px;padding:4px 6px;display:flex;flex-direction:column;justify-content:space-between;font-size:var(--t1);color:var(--dim)}
+.cg .d.off{opacity:.3}.cg .d.today{outline:2px solid var(--accent)}.cg .d b,.cg .w b{font:600 var(--t2) var(--mono)}
+.cg .d.up{background:var(--upBg)}.cg .d.dn{background:var(--downBg)}.cg .w{border-style:dashed}
+.foot{color:var(--faint);font-size:var(--t1);line-height:1.5;padding:2px 2px 0}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:var(--r);font-size:var(--t2);opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;z-index:9}
+.toast.show{opacity:1}
+@media (max-width:1000px){.main{grid-template-columns:1fr}.rail{position:static}.score{grid-template-columns:1fr}.head{border-right:0;border-bottom:1px solid var(--line)}.books{grid-template-columns:repeat(2,1fr)}.mgrid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:600px){.wrap{padding:0 10px}.books{grid-template-columns:1fr}.head .v{font-size:38px}.amt{font-size:36px}.cmid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.tape .row{grid-template-columns:46px 1fr auto}.tape .row .why,.tape .row .ask{display:none}.cg .d,.cg .w{min-height:46px;padding:3px 2px;overflow:hidden}.cg .d b,.cg .w b{font-size:10px;letter-spacing:-.03em}.pos .row{grid-template-columns:60px 1fr auto}.pos .row .m2{display:none}}
+</style></head><body>
+
+<div class="mockbar">
+  <span>MOCKUP 2 · invented sample numbers · nothing is connected to the server, no order is sent</span>
+  <label><input type="checkbox" id="mStop"> show the "stopped" banner</label>
+  <label><input type="checkbox" id="mErr"> show the "cannot reach server" banner</label>
+  <button type="button" id="theme">Light theme</button>
+</div>
+
+<div class="wrap">
+  <header class="bar">
+    <div class="brand">Trade Deck <span class="tag paper">Paper account</span><span class="tag"><i class="dot"></i>Server scanning</span></div>
+    <div class="clock"><b>10:42:18</b> ET · Market open</div>
+    <div class="sp"></div>
+    <div class="grp">
+      <a class="btn" href="#" onclick="return false">Trading guide</a>
+      <a class="btn" href="#" onclick="return false">Classic city</a>
+      <button class="sw" id="autoOn" type="button" role="switch" aria-checked="true" title="Auto trading (paper), for today only. Starts off every new day."><i></i><span id="autoT">Auto on</span></button>
+      <button class="sw" id="cskOn" type="button" role="switch" aria-checked="false" title="Automatic entries from the CSK strategy, for today only. Starts off every new day."><i></i><span id="cskT">CSK off</span></button>
+      <button class="warnb" id="stopDay" type="button">Stop for the day</button>
+      <button class="danger" id="closeAll" type="button">Close all</button>
+    </div>
+  </header>
+  <div class="banner" id="bStop">Trading is stopped for today (stopped by you). Press “Resume” to continue.</div>
+  <div class="banner err" id="bErr">Cannot reach the server. The numbers below may be old.</div>
+
+  <!-- SCOREBOARD -->
+  <section class="panel" aria-label="Today">
+    <div class="score">
+      <div class="head">
+        <div><div class="k">Manual + Auto + CSK today</div><div class="v up">+$270.50</div></div>
+        <svg viewBox="0 0 300 54" preserveAspectRatio="none" role="img" aria-label="Profit and loss through the day"><line x1="0" y1="38" x2="300" y2="38" stroke="var(--line2)" stroke-dasharray="3 4"/><path d="M0,38 L30,36 L60,32 L90,35 L120,26 L150,22 L180,25 L210,14 L240,17 L270,9 L300,7 L300,54 L0,54Z" fill="var(--upBg)"/><path d="M0,38 L30,36 L60,32 L90,35 L120,26 L150,22 L180,25 L210,14 L240,17 L270,9 L300,7" fill="none" stroke="var(--up)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+        <div class="alert" role="status" aria-live="polite">10:31 · ORB15 closed QQQ 618 put at target, +$88.00</div>
+        <div class="others">Not in this total: ORB15 +$142.00 · Scalper −$12.00 · Condor $0.00 · Wheel +$310.00 (account change)</div>
+      </div>
+      <div class="books">
+        <div class="bk"><div class="t"><b>Manual</b><span class="tag">On</span></div><div class="p up">+$212.00</div><div class="bar2"><i style="width:53%"></i></div>
+          <div class="rw"><span>Goal $400</span><b>53%</b></div><div class="rw"><span>Closed / open now</span><b>4 / 1</b></div><div class="rw"><span>Trades · win rate</span><b>5 · 75%</b></div></div>
+        <div class="bk"><div class="t"><b>Auto</b><span class="tag">On today</span></div><div class="p up">+$96.50</div><div class="bar2"><i style="width:32%"></i></div>
+          <div class="rw"><span>Goal $300</span><b>32%</b></div><div class="rw"><span>Closed / open now</span><b>3 / 1</b></div><div class="rw"><span>Trades · win rate</span><b>4 · 67%</b></div></div>
+        <div class="bk off"><div class="t"><b>CSK</b><span class="tag">Off today</span></div><div class="p dn">−$38.00</div><div class="bar2"><i style="width:0"></i></div>
+          <div class="rw"><span>Goal $200</span><b>0%</b></div><div class="rw"><span>Closed / open now</span><b>2 / 0</b></div><div class="rw"><span>Trades · win rate</span><b>2 · 0%</b></div></div>
+        <div class="bk"><div class="t"><b>Iron condor</b><span class="tag">Waiting</span></div><div class="p flat">$0.00</div>
+          <div class="rw"><span>Entry window (ET)</span><b>10:00 to 11:30</b></div><div class="rw"><span>Closed / open now</span><b>0 / 0</b></div><div class="rw"><span>Trades · win rate</span><b>0 · --</b></div></div>
+        <div class="bk"><div class="t"><b>SPY scalper</b><span class="tag">On</span></div><div class="p dn">−$12.00</div>
+          <div class="rw"><span>Signal window (ET)</span><b>9:35 to 15:30</b></div><div class="rw"><span>Closed / open now</span><b>3 / 0</b></div><div class="rw"><span>Trades · win rate</span><b>3 · 33%</b></div></div>
+        <div class="bk"><div class="t"><b>Wheel (Moomoo paper)</b><span class="tag">Open</span></div><div class="p up">+$310.00</div>
+          <div class="rw"><span>Account balance (virtual)</span><b>$1,000,310</b></div><div class="rw"><span>Closed / open positions</span><b>0 / 2</b></div><div class="rw"><span>Kept from puts ended</span><b>$0</b></div></div>
+      </div>
+      <div class="pos" style="grid-column:1/-1">
+        <div class="ph" style="padding:6px 0;border:0"><h2>Open positions</h2><span class="s">all books</span></div>
+        <div class="row"><b>Manual</b><span>SPY 685 call · 2 contracts</span><span class="m up">+$26.00</span><span class="m m2 up">+9.2%</span></div>
+        <div class="row"><b>Auto</b><span>QQQ 618 put · 1 contract</span><span class="m dn">−$18.00</span><span class="m m2 dn">−6.4%</span></div>
+      </div>
+    </div>
+    <details class="more" open><summary>More: running totals, daily goal ladder, ORB15 detail</summary>
+      <div class="mgrid">
+        <div class="mc"><span class="k">Running total · Manual</span><span class="v up">+$3,420</span><span class="s">every day on record + today</span></div>
+        <div class="mc"><span class="k">Running total · Auto</span><span class="v up">+$1,180</span><span class="s">sample</span></div>
+        <div class="mc"><span class="k">Running total · CSK</span><span class="v dn">−$260</span><span class="s">sample</span></div>
+        <div class="mc"><span class="k">Win rate today</span><span class="v">64%</span><span class="s">of 11 closed trades</span></div>
+        <div class="mc"><span class="k">Today total</span><span class="v up">+$270.50</span><span class="s">realized + open</span></div>
+        <div class="mc"><span class="k">Open now</span><span class="v up">+$8.00</span><span class="s">2 positions</span></div>
+        <div class="mc"><span class="k">Closed today</span><span class="v up">+$262.50</span><span class="s">9 trades</span></div>
+        <div class="mc"><span class="k">ORB15 today</span><span class="v up">+$142.00</span><span class="s">2 closed · 0 open · 100%</span></div>
+        <div class="goal"><b>Daily goal</b><div class="ladder"><span class="hit">$100</span><span class="hit">$200</span><span>$400</span><span>$600</span></div><div class="gbar"><i style="width:53%"></i></div><span class="mono">$212 of $400</span></div>
+      </div>
+    </details>
+    <div class="hist">Yesterday +$203 · this week +$418 · all days average +$61.40 per trading day (sample)</div>
+  </section>
+
+  <!-- GUARDRAILS -->
+  <section class="panel" aria-label="Guardrails">
+    <div class="gr">
+      <button class="sw" id="grOn" type="button" role="switch" aria-checked="true"><i></i><span id="grState">Guardrails on</span></button>
+      <label>Sell if a trade is down <span class="inp">−<input id="grStop" type="number" min="5" max="90" step="5" value="30" aria-label="Loss percent">%</span></label>
+      <span class="seg" role="group" aria-label="What happens at the gain"><button type="button" data-m="trail" class="on">Trail the gain</button><button type="button" data-m="close">Close all at gain</button></span>
+      <label><span id="grAtL">once up</span> <span class="inp">+<input id="grTarget" type="number" min="10" max="1000" step="10" value="100" aria-label="Gain percent">%</span></label>
+      <label id="grTrailL">then sell if it falls <span class="inp"><input id="grTrail" type="number" min="5" max="60" step="5" value="25" aria-label="Trail percent">%</span> from its best</label>
+      <span class="hint">Changes apply to every open trade right away. Try them: the bar below moves.</span>
+    </div>
+  </section>
+
+  <div class="main">
+    <div class="left">
+      <!-- OPEN TRADES -->
+      <section class="panel" aria-label="Open trades">
+        <div class="ph"><h2>Open trades</h2><span class="s" id="openCount">3 open</span></div>
+        <div class="tabs" id="tabs" role="tablist" aria-label="Open trades"></div>
+        <div class="card" id="card"></div>
+      </section>
+
+      <!-- OTHER BOOKS -->
+      <section class="panel tape" aria-label="Other books">
+        <div class="ph"><h2>Other books</h2><span class="s">strategy trades, read and close only</span></div>
+        <div class="row"><span class="t">10:36</span><b>ORB15</b><span>QQQ 618 put · 1 contract · stop 0.92 · target 2.40</span><span class="m up">+$31.00</span><button type="button" class="danger ask" data-close="ORB15 QQQ 618 put">Close</button></div>
+        <div class="row"><span class="t">10:12</span><b>Scalper</b><span>SPY shares · 100 · stop 684.80</span><span class="m dn">−$4.00</span><button type="button" class="danger ask" data-close="Scalper SPY 100 sh">Close</button></div>
+      </section>
+
+      <!-- CLOSED TODAY -->
+      <section class="panel tape" aria-label="Closed today">
+        <div class="ph"><h2>Closed today</h2><span class="s">11 trades</span></div>
+        <div class="row"><span class="t">10:31</span><b>ORB15</b><span>QQQ 618 put · 1 contract</span><span class="why">target</span><span class="m up">+$88.00</span></div>
+        <div class="row"><span class="t">10:14</span><b>Manual</b><span>SPY 685 call · 1 contract</span><span class="why">closed by you</span><span class="m up">+$54.00</span></div>
+        <div class="row"><span class="t">09:58</span><b>CSK</b><span>SPY 684 put · 1 contract</span><span class="why">stop −30%</span><span class="m dn">−$21.00</span></div>
+        <div class="row"><span class="t">09:52</span><b>Auto</b><span>SPY 685 call · 1 contract</span><span class="why">trail</span><span class="m up">+$37.50</span></div>
+        <div class="row"><span class="t">09:47</span><b>ORB15</b><span>SPY 684 call · 1 contract</span><span class="why">target</span><span class="m up">+$54.00</span></div>
+        <div class="row"><span class="t">09:41</span><b>CSK</b><span>QQQ 619 call · 1 contract</span><span class="why">stop −30%</span><span class="m dn">−$17.00</span></div>
+      </section>
+    </div>
+
+    <!-- SIGNALS + ENTRY RAIL -->
+    <aside class="panel rail" aria-label="Signals and entry">
+      <div class="ph"><h2>Signals</h2><span class="s" id="sgSum">3 up · 2 down · 2 mixed</span><span class="r"><button type="button" id="sgFold" aria-label="Fold the signal list" style="min-height:28px">▾</button></span></div>
+      <div class="qty">Contracts <button type="button" id="qm" aria-label="Fewer">−</button><output id="qv">1</output><button type="button" id="qp" aria-label="More">+</button><span class="h">tap CALL or PUT twice to buy</span></div>
+      <div id="sgBody">
+        <div class="shead"><span>Ticker</span><span title="Overall momentum">Trend</span><span title="V = VWAP, O = opening range, E = EMA 9/21, M = MACD">V O E M</span><span></span><span></span></div>
+        <div id="tickers"></div>
+        <div class="note">Pips: V = VWAP, O = opening range, E = EMA 9/21, M = MACD. Green up, red down, grey flat. ⚑ = RSI or Bollinger stretched. LATE = trend agrees but is already stretched. WATCH = split trend. Tap a ticker name to see its chart before you buy.</div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- CALENDAR -->
+  <section class="panel" aria-label="Calendar">
+    <div class="ph"><h2 id="calT">December 2026</h2><span class="s mono">+$812 this month (sample)</span><span class="s">5 trading days so far · average +$162 per day</span></div>
+    <div class="calw"><div class="cg" id="calG"></div></div>
+  </section>
+  <p class="foot">Paper trading only: simulated fills at the ask and the bid from option quotes, no orders are sent to any broker. Prices refresh about every 20 seconds. Stops and guardrails run on the server only while it is running; there is no broker-held stop. Everything still closes at 3:59 PM ET unless held overnight.</p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+function toast(t){var e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(function(){e.classList.remove('show')},2600)}
+function money(v,s){var a=Math.abs(v).toFixed(2);return (v<0?'−':(s?'+':''))+'$'+a}
+function m2(x){return x.toFixed(2)}
+/* mock chrome */
+$('theme').onclick=function(){var r=document.documentElement,l=r.getAttribute('data-theme')==='light';if(l){r.removeAttribute('data-theme');this.textContent='Light theme'}else{r.setAttribute('data-theme','light');this.textContent='Dark theme'}};
+$('mStop').onchange=function(){$('bStop').classList.toggle('show',this.checked)};
+$('mErr').onchange=function(){$('bErr').classList.toggle('show',this.checked)};
+function sw(id,onT,offT,tid){var b=$(id);b.onclick=function(){var on=b.getAttribute('aria-checked')!=='true';b.setAttribute('aria-checked',on);$(tid).textContent=on?onT:offT;toast((on?onT:offT)+' (mock only)')}}
+sw('autoOn','Auto on','Auto off','autoT');sw('cskOn','CSK on','CSK off','cskT');
+var twoTap=function(btn,first,done){if(btn.dataset.arm==='1'){btn.dataset.arm='0';btn.classList.remove('armed');btn.textContent=btn.dataset.lab;done();return}btn.dataset.lab=btn.textContent;btn.dataset.arm='1';btn.classList.add('armed');btn.textContent=first;clearTimeout(btn._t);btn._t=setTimeout(function(){btn.dataset.arm='0';btn.classList.remove('armed');btn.textContent=btn.dataset.lab},3000)};
+twoTap.bind;
+$('stopDay').onclick=function(){twoTap(this,'Tap again: stop for the day',function(){toast('Mock: trading would stop for the day')})};
+$('closeAll').onclick=function(){twoTap(this,'Tap again: close all',function(){toast('Mock: every open position would be sold at the bid (paper)')})};
+
+/* guardrails */
+var G={on:true,loss:30,gain:100,trail:25,mode:'trail'};
+$('grOn').onclick=function(){G.on=!G.on;this.setAttribute('aria-checked',G.on);$('grState').textContent=G.on?'Guardrails on':'Guardrails off';drawCard()};
+[['grStop','loss'],['grTarget','gain'],['grTrail','trail']].forEach(function(p){$(p[0]).oninput=function(){var v=+this.value;if(v>0){G[p[1]]=v;drawCard()}}});
+document.querySelectorAll('.seg button').forEach(function(b){b.onclick=function(){G.mode=b.dataset.m;document.querySelectorAll('.seg button').forEach(function(x){x.classList.toggle('on',x===b)});$('grAtL').textContent=G.mode==='trail'?'once up':'when up';$('grTrailL').style.display=G.mode==='trail'?'':'none';drawCard()}});
+
+/* open trades */
+var T=[
+ {id:0,sym:'SPY',type:'call',strike:685,exp:'today',qty:2,entry:1.42,bid:1.55,peak:1.61,held:'14m',book:'Manual',auto:false,hold:false,hist:[1.42,1.40,1.44,1.47,1.45,1.50,1.53,1.55],flow:62},
+ {id:1,sym:'QQQ',type:'put',strike:618,exp:'today',qty:1,entry:1.87,bid:1.75,peak:1.90,held:'6m',book:'Auto',auto:true,hold:false,hist:[1.87,1.90,1.86,1.82,1.79,1.77,1.75],flow:41},
+ {id:2,sym:'SPY',type:'call',strike:686,exp:'Tue 12-08',qty:1,entry:2.10,bid:2.34,peak:2.40,held:'41m',book:'Manual',auto:false,hold:false,hist:[2.10,2.15,2.2,2.18,2.27,2.31,2.34],flow:68}
+];
+var cur=0;
+function pnl(p){return (p.bid-p.entry)*p.qty*100}
+function pct(p){return p.bid/p.entry-1}
+function tabsDraw(){
+  $('tabs').innerHTML=T.map(function(p){var v=pnl(p);return '<button class="tab" role="tab" aria-selected="'+(p.id===cur)+'" data-i="'+p.id+'"><span class="a">'+p.sym+' <span class="chip '+p.type+'">'+p.type.toUpperCase()+'</span>'+(p.auto?'<span class="chip auto">AUTO</span>':'')+'</span><span class="b '+(v>=0?'up':'dn')+'">'+money(v,true)+'</span></button>'}).join('');
+  document.querySelectorAll('.tab').forEach(function(b){b.onclick=function(){cur=+b.dataset.i;drawCard();tabsDraw()}})}
+function drawCard(){
+  var p=T[cur],v=pnl(p),c=pct(p),k=v>=0?'up':'dn';
+  var lo=p.auto?.3:G.loss/100,hi=p.auto?1:G.gain/100,span=lo+hi,zero=lo/span*100,pos=Math.min(1,Math.max(0,(c+lo)/span))*100;
+  var armed=!p.auto&&G.on&&G.mode==='trail'&&c>=G.gain/100,tp=p.peak*(1-G.trail/100),tc=tp/p.entry-1,tpos=Math.min(100,Math.max(0,(tc+lo)/span*100));
+  var fl='left:'+Math.min(pos,zero)+'%;width:'+Math.abs(pos-zero)+'%;background:'+(c>=0?'var(--up)':'var(--down)');
+  var d='',h=p.hist,mn=Math.min.apply(null,h),mx=Math.max.apply(null,h),r=(mx-mn)||1;h.forEach(function(x,i){d+=(i?'L':'M')+(i/(h.length-1)*300).toFixed(1)+' '+(48-(x-mn)/r*44).toFixed(1)});
+  var gtxt,gcls='guard';
+  if(p.auto){gtxt='Auto exits (your manual guardrails do not apply): sells at +100% ('+m2(p.entry*2)+') or −30% ('+m2(p.entry*.7)+'). Once up 15%, sells if it falls back to the price paid; once up 50%, sells if half of the best gain is lost. Stock stop now 617.40, next level 615.80.'}
+  else if(!G.on){gcls='guard off';gtxt='Guardrails are OFF. Nothing sells for you on this trade, so a loss can keep growing. Everything still closes at 3:59 PM ET.'}
+  else if(armed){gcls='guard armed';gtxt='Trailing stop is on. It sells if the price drops to '+m2(tp)+' ('+(tc>=0?'+':'')+(tc*100).toFixed(0)+'%).'}
+  else{gtxt='Safety stop sells at −'+G.loss+'% ('+m2(p.entry*(1-G.loss/100))+'). '+(G.mode==='trail'?'Trailing stop turns on at +'+G.gain+'%.':'Everything sells at +'+G.gain+'% ('+m2(p.entry*(1+G.gain/100))+').')}
+  var lblL=p.auto?'−30% option stop':(G.on?'−'+G.loss+'% stop':'stop is off'),lblR=p.auto?'+100% sells':'+'+G.gain+(G.mode==='trail'?'% arms trail':'% sells all');
+  var later=p.exp!=='today';
+  var holdHtml=later?'<div class="holdbox"><button type="button" id="holdBtn">'+(p.hold?'Holding overnight: tap to sell at 3:59 PM instead':'Hold overnight')+'</button><div class="n">'+(p.hold?'Expires '+p.exp+'; sold at 3:59 PM ET that day at the latest. No automatic stop while the market is closed, and none until 9:35 AM ET after the open. A price can open far past your stop.':'Off: sold at 3:59 PM ET today. Expires '+p.exp+'.')+'</div></div>':'';
+  $('card').innerHTML=
+   '<div class="ctop"><span class="sym">'+p.sym+' '+p.type.toUpperCase()+'</span><span class="sub">'+p.strike+' strike · '+(later?'<span class="later">expires '+p.exp+', not today</span>':'expires today')+' · '+p.qty+' contract'+(p.qty>1?'s':'')+' · held '+p.held+'</span><span class="tag" style="margin-left:auto">'+p.book+'</span></div>'
+  +'<div class="cmid"><div><div class="amt num '+k+'">'+money(v,true)+'</div><div class="pc '+k+'">'+(c>=0?'+':'')+(c*100).toFixed(1)+'%</div></div><svg viewBox="0 0 300 52" preserveAspectRatio="none" aria-label="Price since entry"><path d="'+d+'" fill="none" stroke="var(--'+(k==='up'?'up':'down')+')" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>'
+  +'<div class="gauge" aria-label="Where the price is between the stop and the gain"><div class="rail"><div class="fill" style="'+fl+'"></div></div><span class="stopmk" style="left:0;opacity:'+(p.auto||G.on?1:.25)+'"></span><span class="z" style="left:'+zero+'%"></span>'+(armed?'<span class="trailmk" style="display:block;left:'+tpos+'%"></span>':'')+'<span class="goalmk" style="left:calc(100% - 2px)"></span><span class="mk" style="left:'+pos+'%"></span><span class="l" style="left:0">'+lblL+'</span><span class="l" style="right:0">'+lblR+'</span><span class="l b" style="left:clamp(0px,'+zero+'%,calc(100% - 90px))">breakeven '+m2(p.entry)+'</span></div>'
+  +'<div class="stats"><div><span class="k">'+'Paid</span><span class="v">'+m2(p.entry)+'</span></div><div><span class="k">Bid now</span><span class="v">'+m2(p.bid)+'</span></div><div><span class="k">Best so far</span><span class="v">'+m2(p.peak)+'</span></div><div><span class="k">Contracts</span><span class="v">'+p.qty+'</span></div></div>'
+  +'<div class="'+gcls+'">'+gtxt+'</div>'
+  +'<div class="flow"><span>Flow</span><div class="fb"><i style="width:'+p.flow+'%"></i></div><span class="mono">'+p.flow+'% buying</span></div>'
+  +'<div class="pv" id="pv"><svg viewBox="0 0 300 130" preserveAspectRatio="none"><polyline fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" points="0,90 25,84 50,92 75,70 100,76 125,58 150,62 175,48 200,52 225,40 250,44 275,32 300,28"/><line x1="0" y1="60" x2="300" y2="60" stroke="var(--dim)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><line x1="0" y1="100" x2="300" y2="100" stroke="var(--faint)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/></svg><div class="lv"><span>VWAP 684.62</span><span>Opening range 683.90 to 685.30</span><span>Prior-day high 686.40</span><span>Day low 683.10</span></div></div>'
+  +holdHtml
+  +'<div class="acts"><button type="button" id="addB">Add 1 contract</button>'+(p.qty>1?'<button type="button" id="halfB">Close half</button>':'')+'<button type="button" id="chartB">Chart and levels</button><span class="sp"></span><button type="button" class="danger" id="closeB">Close all '+p.qty+'</button></div>';
+  $('openCount').textContent=T.length+' open';
+  $('addB').onclick=function(){twoTap(this,'Tap again: buy 1 more',function(){toast('Mock: would buy 1 more '+p.sym+' '+p.strike+' '+p.type+' at the ask (paper)')})};
+  if($('halfB'))$('halfB').onclick=function(){twoTap(this,'Tap again: sell half',function(){toast('Mock: would sell '+Math.floor(p.qty/2)+' at the bid '+m2(p.bid)+' (paper)')})};
+  $('closeB').onclick=function(){twoTap(this,'Tap again: sell all',function(){toast('Mock: would sell '+p.qty+' '+p.sym+' '+p.strike+' '+p.type+' at the bid '+m2(p.bid)+' (paper)')})};
+  $('chartB').onclick=function(){$('pv').classList.toggle('show')};
+  if($('holdBtn'))$('holdBtn').onclick=function(){if(p.hold){p.hold=false;drawCard();return}twoTap(this,'Tap again: keep '+p.sym+' '+p.type.toUpperCase()+' '+p.strike+' overnight',function(){p.hold=true;drawCard()})};
+}
+tabsDraw();drawCard();
+
+/* signals */
+var S=[['SPY','▲','u',['u','u','u','u'],'','u',''],['QQQ','▲','u',['u','u','d','u'],'WATCH','u',''],['NVDA','▲','u',['u','u','u','u'],'LATE','',''],['TSLA','▼','d',['d','d','d','u'],'','',''],['AAPL','▼','d',['d','d','f','d'],'','',''],['AMD','/','f',['u','f','d','f'],'WATCH','',''],['META','/','f',['f','u','f','d'],'','','']];
+var Q=1;function qdraw(){$('qv').textContent=Q}
+$('qm').onclick=function(){Q=Math.max(1,Q-1);qdraw()};$('qp').onclick=function(){Q=Math.min(10,Q+1);qdraw()};
+$('tickers').innerHTML=S.map(function(s,i){var pips=['V','O','E','M'].map(function(l,j){return '<span class="pip '+s[3][j]+'">'+l+'</span>'}).join('');
+ return '<div class="srow"><button class="tk" type="button" data-t="'+s[0]+'">'+s[0]+'</button><span class="arrow '+(s[2]==='u'?'up':s[2]==='d'?'dn':'flat')+'">'+s[1]+'</span><span class="pips">'+pips+(s[4]?'<span class="flag '+s[4].toLowerCase()+'">'+s[4]+'</span>':'')+'</span><button class="cp c" type="button" data-s="'+s[0]+'" data-d="CALL">CALL</button><button class="cp p" type="button" data-s="'+s[0]+'" data-d="PUT">PUT</button></div>'}).join('');
+document.querySelectorAll('.cp').forEach(function(b){b.onclick=function(){var lab=b.dataset.d;twoTap(b,'Tap again',function(){toast('Mock: would buy '+Q+' '+b.dataset.s+' '+lab+(Q>1?'s':'')+' at the ask (paper). Nothing was sent.')})}});
+document.querySelectorAll('.tk').forEach(function(b){b.onclick=function(){toast('Chart and levels for '+b.dataset.t+' would open in the trade card (mock)')}});
+$('sgFold').onclick=function(){var s=$('sgBody'),o=s.style.display==='none';s.style.display=o?'':'none';this.textContent=o?'▾':'▸'};
+document.querySelectorAll('[data-close]').forEach(function(b){b.onclick=function(){twoTap(this,'Tap again: close',function(){toast('Mock: would close '+b.dataset.close+' at the bid (paper)')})}});
+
+/* calendar */
+(function(){var vals={1:128,2:-64,3:203,4:87,7:270.5},h='';
+['Mon','Tue','Wed','Thu','Fri','Sat','Sun','Week'].forEach(function(d){h+='<div class="dh">'+d+'</div>'});
+var offs=1;for(var i=0;i<offs;i++)h+='<div class="d off"></div>';var cells=offs,wk=0,wkn=0;
+function endWeek(){h+='<div class="w"><span>week</span><b class="'+(wk>=0?'up':'dn')+'">'+(wkn?(wk>=0?'+':'−')+'$'+Math.abs(wk).toFixed(0):'')+'</b></div>';wk=0;wkn=0}
+for(var d=1;d<=31;d++){var v=vals[d];var cls='d'+(v!==undefined?(v>=0?' up':' dn'):'')+(d===7?' today':'');
+ h+='<div class="'+cls+'"><span>'+d+'</span>'+(v!==undefined?'<b class="'+(v>=0?'up':'dn')+'">'+(v>=0?'+':'−')+'$'+Math.abs(v).toFixed(0)+'</b>':'')+'</div>';
+ if(v!==undefined){wk+=v;wkn++}cells++;if(cells%7===0)endWeek()}
+while(cells%7!==0){h+='<div class="d off"></div>';cells++;if(cells%7===0)endWeek()}
+$('calG').innerHTML=h})();
+})();
+</script>
+</body></html>

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scalp City — Trade Deck mockup (sample numbers)</title>
+<!-- MOCKUP ONLY. Static file, sample numbers, no server, no orders, nothing here reads or writes real data. Not part of the deployed app. -->
+<style>
+/* Tokens: same palette family as today's deck, one type scale (6 sizes), three radii, no glows, borders instead of shadows. */
+:root{
+  --bg:#0a0f13;--panel:#101920;--raised:#16222a;--line:#22323c;--ink:#e8f0f5;--dim:#8198a6;--faint:#566b78;
+  --up:#2fe08b;--down:#ff5a6e;--warn:#ffc247;--accent:#62b8ff;
+  --upBg:rgba(47,224,139,.10);--downBg:rgba(255,90,110,.10);
+  --f-disp:'Barlow Condensed','Arial Narrow',sans-serif;--f-body:'IBM Plex Sans',system-ui,sans-serif;--f-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  --s1:11px;--s2:13px;--s3:15px;--s4:20px;--s5:32px;--s6:56px;--r1:4px;--r2:8px;--rp:999px;color-scheme:dark}
+:root[data-theme="light"]{--bg:#eef2f5;--panel:#fff;--raised:#f3f6f8;--line:#d6e0e6;--ink:#0e1a22;--dim:#587081;--faint:#8aa0ae;--up:#0c9a5c;--down:#d63049;--warn:#b97800;--accent:#1f7fd1;--upBg:rgba(12,154,92,.09);--downBg:rgba(214,48,73,.08);color-scheme:light}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:var(--s2)/1.45 var(--f-body);padding:16px 16px 56px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.up{color:var(--up)}.dn{color:var(--down)}.flat{color:var(--dim)}
+h2{font:600 var(--s3)/1.2 var(--f-body);display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+h2 small{font:400 var(--s2) var(--f-body);color:var(--dim)}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:var(--r1);padding:0 14px;min-height:40px;cursor:pointer}
+button:hover{background:var(--raised)}button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.banner{font:var(--s1)/1 var(--f-mono);color:var(--warn);border:1px dashed var(--warn);border-radius:var(--r1);padding:8px 12px;text-align:center}
+
+/* header */
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{font:700 var(--s4)/1 var(--f-disp);letter-spacing:.02em}.brand span{color:var(--dim);font-weight:500;margin-left:8px}
+.tag{font:var(--s1)/1 var(--f-body);color:var(--dim);border:1px solid var(--line);border-radius:var(--rp);padding:5px 10px;display:inline-flex;align-items:center;gap:6px}
+.tag.paper{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--up)}.dot.off{background:var(--faint)}
+.right{margin-left:auto;display:flex;align-items:center;gap:12px;color:var(--dim)}.right .num{font-size:var(--s2)}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(260px,380px) 1fr;gap:28px;align-items:end;border-top:1px solid var(--line);padding-top:22px}
+.hero .k{color:var(--dim);font-size:var(--s2)}
+.hero .v{font:500 var(--s6)/1.05 var(--f-mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin:4px 0 8px}
+.hero .sub{color:var(--dim);display:flex;gap:16px;flex-wrap:wrap}.hero .sub b{color:var(--ink);font-weight:500}
+.ribbon{width:100%;height:110px}.ribbon text{fill:var(--faint);font:var(--s1) var(--f-mono)}
+
+/* books ledger */
+.ledger{width:100%;border-collapse:collapse}
+.ledger th{font:500 var(--s1)/1 var(--f-body);color:var(--faint);text-align:right;padding:0 10px 8px;border-bottom:1px solid var(--line)}
+.ledger th:first-child,.ledger td:first-child{text-align:left;padding-left:0}
+.ledger td{padding:13px 10px;border-bottom:1px solid var(--line);text-align:right;font:var(--s3) var(--f-mono);font-variant-numeric:tabular-nums}
+.ledger td.name{font:500 var(--s3) var(--f-body);display:flex;align-items:center;gap:10px}
+.ledger td.pnl{font-weight:500}.ledger tr.off td{color:var(--faint)}.ledger tr.off td.name{color:var(--dim)}
+.ledger .state{font:var(--s1) var(--f-body);color:var(--dim)}
+.ledger svg{width:84px;height:22px;vertical-align:middle}
+.more{margin-top:10px;color:var(--dim);display:flex;justify-content:space-between;align-items:center}
+
+/* open trades */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);padding:16px;display:flex;flex-direction:column;gap:14px}
+.card.upc{border-left:3px solid var(--up)}.card.dnc{border-left:3px solid var(--down)}
+.chead{display:flex;align-items:baseline;gap:10px}.chead .sym{font:600 var(--s4)/1 var(--f-disp);letter-spacing:.01em}.chead .con{color:var(--dim);font:var(--s2) var(--f-mono)}.chead .book{margin-left:auto}
+.big{display:flex;align-items:baseline;justify-content:space-between}.big .p{font:500 var(--s5)/1 var(--f-mono);font-variant-numeric:tabular-nums}.big .pct{font:var(--s3) var(--f-mono)}
+/* signature: where price sits between stop and target */
+.gauge{position:relative;height:34px}
+.gauge .rail{position:absolute;left:0;right:0;top:15px;height:4px;border-radius:var(--rp);background:linear-gradient(90deg,var(--downBg),var(--raised) 40%,var(--raised) 60%,var(--upBg));border:1px solid var(--line)}
+.gauge .mk{position:absolute;top:8px;width:2px;height:18px;background:var(--faint)}
+.gauge .now{position:absolute;top:9px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
+.gauge .lab{position:absolute;top:-4px;font:var(--s1) var(--f-mono);color:var(--dim);transform:translateX(-50%);white-space:nowrap}
+.gauge .lab.l{transform:none;left:0}.gauge .lab.r{transform:none;right:0}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.facts div{display:flex;flex-direction:column;gap:2px}
+.facts .k{color:var(--faint);font-size:var(--s1)}.facts .v{font:var(--s3) var(--f-mono);font-variant-numeric:tabular-nums}
+.acts{display:flex;gap:8px}.acts button{flex:1}.acts .danger{border-color:color-mix(in srgb,var(--down) 55%,transparent);color:var(--down)}
+
+/* closed + calendar */
+.tbl{width:100%;border-collapse:collapse}.tbl td,.tbl th{padding:10px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:var(--s2)}
+.tbl th{font:500 var(--s1) var(--f-body);color:var(--faint)}.tbl td.r,.tbl th.r{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.tbl td:first-child,.tbl th:first-child{padding-left:0}.tbl .m{color:var(--dim);font-family:var(--f-mono)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.cal .dow{font:var(--s1) var(--f-body);color:var(--faint);padding:0 2px 4px}
+.cal .d{min-height:64px;border:1px solid var(--line);border-radius:var(--r1);padding:6px 7px;display:flex;flex-direction:column;justify-content:space-between;background:var(--panel)}
+.cal .d i{font:normal var(--s1) var(--f-mono);color:var(--faint)}.cal .d b{font:500 var(--s2) var(--f-mono);font-variant-numeric:tabular-nums}
+.cal .d.e{background:transparent;border-color:transparent}.cal .d.fut{opacity:.45}
+.legend{color:var(--dim);margin-top:8px;font-size:var(--s1)}
+
+@media (max-width:760px){
+  body{padding:12px 12px 48px}.wrap{gap:24px}
+  .hero{grid-template-columns:1fr;gap:12px}.hero .v{font-size:44px}
+  .right{margin-left:0;width:100%}
+  .ledger th:nth-child(3),.ledger td:nth-child(3),.ledger th:nth-child(4),.ledger td:nth-child(4),.ledger th:nth-child(6),.ledger td:nth-child(6){display:none}
+  .cards{grid-template-columns:1fr}.facts{grid-template-columns:repeat(2,1fr)}
+  .tbl .hide-s{display:none}.cal .d{min-height:50px;padding:4px}
+}
+</style></head><body>
+<div class="wrap">
+  <div class="banner">MOCKUP — sample numbers, not your account. Nothing on this page is connected to the server.</div>
+
+  <header class="top">
+    <div class="brand">Scalp City<span>Trade deck</span></div>
+    <span class="tag paper">Paper</span>
+    <span class="tag"><i class="dot"></i>Market open · server scanning</span>
+    <div class="right"><span class="num">Mon 12-07 · 10:42:18 ET</span><button id="theme" type="button">Light</button></div>
+  </header>
+
+  <section class="hero" aria-label="Today, all books">
+    <div>
+      <div class="k">Today, all books</div>
+      <div class="v up num">+$412.50</div>
+      <div class="sub"><span><b>11</b> closed</span><span><b>2</b> open</span><span><b>64%</b> win rate</span></div>
+    </div>
+    <svg class="ribbon" viewBox="0 0 600 110" preserveAspectRatio="none" role="img" aria-label="Today's profit and loss over time">
+      <line x1="0" y1="78" x2="600" y2="78" stroke="var(--line)" stroke-dasharray="3 4"/>
+      <path d="M0,78 L40,76 L80,70 L120,74 L160,60 L200,52 L240,58 L280,40 L320,44 L360,30 L400,34 L440,22 L480,26 L520,18 L560,16 L600,14 L600,110 L0,110Z" fill="var(--upBg)"/>
+      <path d="M0,78 L40,76 L80,70 L120,74 L160,60 L200,52 L240,58 L280,40 L320,44 L360,30 L400,34 L440,22 L480,26 L520,18 L560,16 L600,14" fill="none" stroke="var(--up)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      <text x="2" y="106">9:30</text><text x="290" y="106">12:30</text><text x="562" y="106">16:00</text>
+    </svg>
+  </section>
+
+  <section aria-label="Books">
+    <h2>Books <small>today · paper</small></h2>
+    <table class="ledger">
+      <thead><tr><th>Book</th><th>Today</th><th>Open</th><th>Closed</th><th>Win rate</th><th>Trend</th></tr></thead>
+      <tbody>
+        <tr><td class="name"><i class="dot"></i>Manual</td><td class="pnl up">+$212.00</td><td>1</td><td>4</td><td>75%</td><td><svg viewBox="0 0 84 22"><polyline fill="none" stroke="var(--up)" stroke-width="1.5" points="0,18 14,15 28,16 42,10 56,12 70,5 84,3"/></svg></td></tr>
+        <tr><td class="name"><i class="dot"></i>Auto</td><td class="pnl up">+$96.50</td><td>1</td><td>3</td><td>67%</td><td><svg viewBox="0 0 84 22"><polyline fill="none" stroke="var(--up)" stroke-width="1.5" points="0,14 14,16 28,12 42,13 56,9 70,10 84,6"/></svg></td></tr>
+        <tr><td class="name"><i class="dot"></i>ORB15</td><td class="pnl up">+$142.00</td><td>0</td><td>2</td><td>100%</td><td><svg viewBox="0 0 84 22"><polyline fill="none" stroke="var(--up)" stroke-width="1.5" points="0,18 28,18 42,9 70,9 84,4"/></svg></td></tr>
+        <tr><td class="name"><i class="dot"></i>CSK</td><td class="pnl dn">−$38.00</td><td>0</td><td>2</td><td>0%</td><td><svg viewBox="0 0 84 22"><polyline fill="none" stroke="var(--down)" stroke-width="1.5" points="0,5 28,8 42,12 70,14 84,17"/></svg></td></tr>
+      </tbody>
+    </table>
+    <div class="more"><span>7 more books: Wheel, Condor, Scalper (ssc, ssc2, ssc3, ssc3q) and guests</span><button type="button">Show all books</button></div>
+  </section>
+
+  <section aria-label="Open trades">
+    <h2>Open trades <small>2 live</small></h2>
+    <div class="cards">
+      <article class="card upc">
+        <div class="chead"><span class="sym">SPY</span><span class="con">12-07 · 685 call</span><span class="tag book">Manual</span></div>
+        <div class="big"><span class="p up">+$26.00</span><span class="pct up">+9.2%</span></div>
+        <div class="gauge" aria-label="Price between stop and target">
+          <div class="rail"></div>
+          <span class="lab l">Stop 0.99</span><span class="lab r">Target 2.27</span>
+          <span class="mk" style="left:34%"></span><span class="lab" style="left:34%;top:30px">Entry 1.42</span>
+          <span class="now" style="left:44%"></span>
+        </div>
+        <div class="facts"><div><span class="k">Bid</span><span class="v">1.55</span></div><div><span class="k">Entry</span><span class="v">1.42</span></div><div><span class="k">Qty</span><span class="v">2</span></div><div><span class="k">Held</span><span class="v">14m</span></div></div>
+        <div class="acts"><button type="button">Close half</button><button type="button" class="danger">Close all</button></div>
+      </article>
+      <article class="card dnc">
+        <div class="chead"><span class="sym">QQQ</span><span class="con">12-07 · 618 put</span><span class="tag book">Auto</span></div>
+        <div class="big"><span class="p dn">−$18.00</span><span class="pct dn">−6.4%</span></div>
+        <div class="gauge" aria-label="Price between stop and target">
+          <div class="rail"></div>
+          <span class="lab l">Stop 1.31</span><span class="lab r">Target 3.00</span>
+          <span class="mk" style="left:34%"></span><span class="lab" style="left:34%;top:30px">Entry 1.87</span>
+          <span class="now" style="left:28%"></span>
+        </div>
+        <div class="facts"><div><span class="k">Bid</span><span class="v">1.75</span></div><div><span class="k">Entry</span><span class="v">1.87</span></div><div><span class="k">Qty</span><span class="v">1</span></div><div><span class="k">Held</span><span class="v">6m</span></div></div>
+        <div class="acts"><button type="button" class="danger">Close</button></div>
+      </article>
+    </div>
+  </section>
+
+  <section aria-label="Closed today">
+    <h2>Closed today <small>latest 6 of 11</small></h2>
+    <table class="tbl">
+      <thead><tr><th>Time</th><th>Book</th><th>Contract</th><th class="hide-s">Exit</th><th class="r">Result</th></tr></thead>
+      <tbody>
+        <tr><td class="m">10:31</td><td>ORB15</td><td>QQQ 618 put</td><td class="hide-s">Target</td><td class="r up">+$88.00</td></tr>
+        <tr><td class="m">10:14</td><td>Manual</td><td>SPY 685 call</td><td class="hide-s">Manual</td><td class="r up">+$54.00</td></tr>
+        <tr><td class="m">09:58</td><td>CSK</td><td>SPY 684 put</td><td class="hide-s">Stop</td><td class="r dn">−$21.00</td></tr>
+        <tr><td class="m">09:52</td><td>Auto</td><td>SPY 685 call</td><td class="hide-s">Trail</td><td class="r up">+$37.50</td></tr>
+        <tr><td class="m">09:47</td><td>ORB15</td><td>SPY 684 call</td><td class="hide-s">Target</td><td class="r up">+$54.00</td></tr>
+        <tr><td class="m">09:41</td><td>CSK</td><td>QQQ 619 call</td><td class="hide-s">Stop</td><td class="r dn">−$17.00</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section aria-label="Calendar">
+    <h2>December 2026 <small>daily result, all books</small></h2>
+    <div class="cal" id="cal"></div>
+    <div class="legend">Green: up day. Red: down day. Empty: no trades yet. Sample numbers.</div>
+  </section>
+</div>
+<script>
+// Mockup helpers only: build the December calendar from sample values and toggle the theme.
+(function(){var el=document.getElementById('cal'),dow=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],val={1:128,2:-64,3:203,4:87,7:412.5},h='';
+dow.forEach(function(d){h+='<div class="dow">'+d+'</div>'});
+for(var i=0;i<1;i++)h+='<div class="d e"></div>'; // Dec 1 2026 is a Tuesday
+for(var d=1;d<=31;d++){var v=val[d],fut=d>7,cls='d'+(fut?' fut':''),body='';
+  if(v!==undefined){var a=Math.min(.35,Math.abs(v)/900),c=v>=0?'47,224,139':'255,90,110';body='<b class="'+(v>=0?'up':'dn')+'">'+(v>=0?'+':'−')+'$'+Math.abs(v).toFixed(0)+'</b>';cls+='" style="background:rgba('+c+','+a+')'}
+  h+='<div class="'+cls+'"><i>'+d+'</i>'+body+'</div>'}
+el.innerHTML=h;
+var b=document.getElementById('theme');b.onclick=function(){var r=document.documentElement,l=r.getAttribute('data-theme')==='light';if(l){r.removeAttribute('data-theme');b.textContent='Light'}else{r.setAttribute('data-theme','light');b.textContent='Dark'}}})();
+</script>
+</body></html>

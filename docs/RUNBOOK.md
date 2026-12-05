@@ -210,6 +210,7 @@ In `rec:YYYY-MM-DD` -> `cskreal.list[]`: `pc` (taken once per spread at the 15:4
 - Data: `rec:YYYY-MM-DD` -> `gfk` (`open`, `trades`, `pnl`), `gfShut`; guardrails in kv `gf_guard`. Check: `select value->'gfk' from scalp.kv where key='rec:YYYY-MM-DD'`.
 - **Pre-push open-position check now includes `gfk.open`** as well as `sonk.open`. The heartbeat log line `open` carries both. CLAUDE.md's list is James's to change.
 - Tests: `node test/gf_page.test.js`, plus `son_access`, `son_book`, `deck_page`, `deck_levels`, `deck_calendar`, `manual_close`.
+- 2026-12-05: the deck's light look (`body.v3`) is on for James's page only. Add `&old=1` to the address for the previous look; `/son` and `/gf` keep it. Test: `node test/deck_light.test.js`.
 - Any new on-screen text in `public/deck.html` must be written as `L('English','Español')`; a new server refusal message needs a line in the page's `SRV` list.
 
 ## 2026-11-28 — Guides on the guest pages

@@ -24,6 +24,9 @@ Income of about $4,000/month from options, reached step by step. 0DTE options on
 
 Contribution amount not yet set by James. Yields are historical/estimated, not promised.
 
+## 2026-12-05 - Trade Deck light look pushed (James)
+Light-only restyle of James's deck (`public/deck.html`), display only. Switch: class `v3` on the body, added for James's page only; `/?key=...&old=1` shows the previous look; `/son` and `/gf` unchanged. Tests: `deck_light` (5) plus all 87 files pass. NOT checked visually: no render was possible here, so James should look at it Monday before the open and say what to fix. Open: guest pages wait for his yes; mockups kept in `mockups/`.
+
 ## 2026-12-05 - CDR condor: exit bug fixed, journal cleaned, real paper mirror built (James)
 CDR's simulated exit was priced on the wrong side and booked every condor as an instant profit; both live trades (2026-11-30, 2026-12-04) were artifacts and are removed. Fixed, and a real 4-leg Alpaca PAPER order mirror added (1 lot, `CDR_REAL_ON=1`, see DECISIONS, RISK_POLICY, RUNBOOK). No valid CDR result exists yet. Watch: the first real condor (rare, about 2 entries in 4 days), its `cdrreal.list` fill, slip and state, and whether Alpaca accepts the 4-leg order as built (the first real send is the proof). A CSK real entry on a contract a live real CDR condor holds is blocked too (added the same day).
 

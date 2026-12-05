@@ -326,6 +326,56 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
 .histline{font-size:12px;color:var(--dim);margin:6px 2px 0}
 @media (max-width:640px){.orow{grid-template-columns:44px 1fr auto}.orow .m{display:none}}
 </style>
+<style>
+/* LIGHT DECK (James 2026-12-05: chose mockup 3, light only, "go push now"). Every rule here starts with body.v3. The page script adds that class only on James's deck (never /son or /gf) and not when the address has old=1, so the previous look stays reachable with &old=1 until James approves. Display only: no id, endpoint or behaviour changes. */
+body.v3{--bg:#f0f3f6;--panel:#ffffff;--panel2:#f5f7fa;--line:#dde5ec;--ink:#0f1c26;--text:#0f1c26;--dim:#566b7b;--up:#0b8f55;--down:#cc2d44;--warn:#a26200;--accent:#1c6fc4;--upBg:rgba(11,143,85,.10);--downBg:rgba(204,45,68,.09);--shadow:0 1px 2px rgba(15,28,38,.05);color-scheme:light}
+/* sentence-case labels, no tracked capitals, no pulsing status dot */
+body.v3 .brand{font:700 20px/1 var(--f-body);letter-spacing:-.01em;text-transform:none}
+body.v3 .pill{letter-spacing:0;text-transform:none;font-weight:500}
+body.v3 .pill.live::before{animation:none}
+body.v3 .clock{font-size:13px}
+body.v3 .btn,body.v3 .tgl,body.v3 .seg button,body.v3 .close,body.v3 .addb,body.v3 .confirm .go,body.v3 .confirm .no,body.v3 .pick button{letter-spacing:0;text-transform:none}
+body.v3 .btn{border-radius:6px;font:600 13px var(--f-body);padding:8px 12px;background:var(--panel2)}
+body.v3 .btn.on,body.v3 .lvb.near,body.v3 .seg button.on{color:#fff}
+body.v3 .tgl{border-radius:6px;padding:4px 12px 4px 6px;font:600 13px var(--f-body)}
+body.v3 .tgl i::after{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+body.v3 .banner,body.v3 .mockflag{border-radius:6px}
+body.v3 .hd h2,body.v3 .sh b,body.v3 .cal .ch2 h2{font:600 15px var(--f-body);letter-spacing:0;text-transform:none}
+body.v3 .t3head .k,body.v3 .tile .k,body.v3 .ascore .k,body.v3 .goals .gl,body.v3 .t3p h4,body.v3 .facts small,body.v3 .lvx summary,body.v3 .pick .lab,body.v3 .sr.hdr,body.v3 .sw,body.v3 .lvb,body.v3 .flh b,body.v3 .orow .lb,body.v3 .cg .dh{letter-spacing:0;text-transform:none}
+body.v3 .t3head .k{font:500 13px var(--f-body)}
+/* scoreboard: one panel, the headline on the left, the books in a grid on the right */
+body.v3 .t3{gap:0;grid-template-columns:minmax(280px,360px) minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
+body.v3 .t3head{grid-column:1;grid-row:1;flex-direction:column;align-items:flex-start;gap:6px;padding:16px 18px;border-right:1px solid var(--line)}
+body.v3 .t3head .v{font:500 44px/1 var(--f-mono)}
+body.v3 .t3al{grid-column:1;grid-row:2;margin:0 18px 16px;border:1px solid var(--warn);border-radius:6px;background:color-mix(in srgb,var(--warn) 12%,var(--panel));font:500 13px/1.4 var(--f-body);padding:8px 10px}
+body.v3 .t3g{grid-column:2;grid-row:1/3;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line)}
+body.v3 .t3c{border:0;border-radius:0;box-shadow:none}
+body.v3 .t3c.hit{box-shadow:inset 0 0 0 2px var(--warn)}
+body.v3 .t3c .hd b{letter-spacing:0;font-weight:600}
+body.v3 .t3c .pl{letter-spacing:0;font-weight:500}
+body.v3 .t3c .pn{font-weight:500;font-size:28px}
+body.v3 .t3c .br{height:4px}
+body.v3 .t3p{grid-column:1/-1;border:0;border-top:1px solid var(--line);border-radius:0}
+body.v3 .t3more{border-radius:8px;box-shadow:var(--shadow)}
+body.v3 .tile,body.v3 .ascore,body.v3 .goals{border-radius:8px;box-shadow:var(--shadow)}
+body.v3 .tile .v{font-weight:500}
+@media (max-width:980px){body.v3 .t3{grid-template-columns:minmax(0,1fr)}body.v3 .t3head,body.v3 .t3al,body.v3 .t3g{grid-column:1;grid-row:auto}body.v3 .t3head{border-right:0;border-bottom:1px solid var(--line)}body.v3 .t3g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){body.v3 .t3g{grid-template-columns:minmax(0,1fr)}body.v3 .t3head .v{font-size:38px}}
+/* panels and open-trade cards */
+body.v3 .gr,body.v3 .rail,body.v3 .tape,body.v3 .cal,body.v3 .empty,body.v3 .card{border-radius:8px}
+body.v3 .gr,body.v3 .rail,body.v3 .tape,body.v3 .cal,body.v3 .card{box-shadow:var(--shadow)}
+body.v3 .card.pos{background:var(--panel);border-left:3px solid var(--up)}
+body.v3 .card.neg{background:var(--panel);border-left:3px solid var(--down)}
+body.v3 .sym{font:700 26px/1 var(--f-body);letter-spacing:-.01em}
+body.v3 .side{letter-spacing:0;font-weight:600}
+body.v3 .pl .amt{font-weight:500;font-size:40px}
+body.v3 .empty b{font:600 18px var(--f-body);letter-spacing:0;text-transform:none}
+body.v3 .sn b{font:700 16px var(--f-body);letter-spacing:0}
+body.v3 .otab{border-radius:6px 6px 0 0}
+body.v3 .otab .t1{font:700 15px/1 var(--f-body);letter-spacing:0}
+body.v3 .otab .k{letter-spacing:0}
+body.v3 .cg .d,body.v3 .cg .w{border-radius:5px}
+</style>
 <!--WEB-->
 <div class="wrap">
   <header class="top">
@@ -448,6 +498,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
 (function(){
   var $=function(id){return document.getElementById(id)};
   var SON=window.__WHO__==='son', GF=window.__WHO__==='gf', GUEST=SON||GF; /* GUEST = not James. GF = the page in Latin American Spanish. */
+  if(!GUEST&&!/[?&]old=1/.test(location.search))document.body.classList.add('v3'); /* light deck, James 2026-12-05: only his page, and add &old=1 to the address for the previous look */
   function L(en,es){return GF?es:en}
   var KEY=new URLSearchParams(location.search).get('key')||'';
   function url(p){return p+(p.indexOf('?')<0?'?':'&')+'key='+encodeURIComponent(KEY)}
