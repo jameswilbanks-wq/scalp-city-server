@@ -924,6 +924,7 @@ async function cskRealEnter(r, p) {
   let bp = NaN; try { const a = await apTrade('GET', '/v2/account'); bp = +a.options_buying_power; } catch (e) {}
   const why = isFinite(bp) ? CSKO.riskCheck({ on: true, halted: st.halted, haltWhy: st.haltWhy, qty: R.qty, qtyMax: CSK_REAL_QTY, ks: p.ks, kl: p.kl, expShort: p.exp, expLong: p.exp, bp, maxLoss: p.width * 100 - p.creditNat * 100, dayLoss: cskRealDayLoss(st), dayLimit: CSK_REAL_DAYLIMIT }) : 'account read failed, no real order sent';
   let why2 = why; if (!why2) { const ov = CSKO.legOverlap(st.list, R); if (ov) why2 = 'legs overlap live real spread ' + ov + ' (Alpaca nets positions per contract); no real order sent'; }
+  if (!why2) { const liveC = ['entering', 'open', 'exiting', 'exit_failed'], held = new Set(); ((r.cdrreal && r.cdrreal.list) || []).forEach(x => { if (liveC.includes(x.state)) [x.instSP, x.instSC, x.instLP, x.instLC].forEach(y => held.add(y)); }); const hit = [R.short, R.long].find(y => held.has(y)); if (hit) why2 = 'leg ' + hit + ' is held by a live real CDR condor (Alpaca nets positions per contract); no real order sent'; } // 2026-12-05 James: "yes, add the CSK overlap check too"
   if (why2) { R.state = 'blocked'; R.why = why2; } st.list.push(R);
 }
 function cskRealOnClose(p, costNat, reason, expired, u) {

@@ -69,6 +69,11 @@ t('reconciliation: two consecutive mismatches halt new real orders; one clean re
   w.setPos([]); st.lastRecon = 0; await w.cskRealTick(); assert.strictEqual(st.reconMiss, 1); assert.ok(!st.halted); st.lastRecon = 0; await w.cskRealTick(); assert.strictEqual(st.halted, true);
   await w.cskRealEnter(w.P.rec, Object.assign(spread(), { sym: 'QQQ' })); assert.ok(/halted/.test(st.list[1].why));
 });
+t('overlap with CDR (2026-12-05): a CSK spread whose leg is held by a live real CDR condor is blocked with no order; a finished CDR condor does not block', async () => {
+  const mkc = state => ({ cdrreal: { list: [{ state, instSP: 'x1', instLP: 'x2', instSC: 'SPY261123C00711000', instLC: 'x4' }] } });
+  const a = build({ CSK_REAL_ON: '1' }); Object.assign(a.P.rec, mkc('open')); await a.cskRealEnter(a.P.rec, spread()); await a.cskRealTick(); const R = a.P.rec.cskreal.list[0]; assert.strictEqual(R.state, 'blocked'); assert.ok(/CDR/.test(R.why)); assert.strictEqual(posts(a).length, 0);
+  const b = build({ CSK_REAL_ON: '1' }); Object.assign(b.P.rec, mkc('closed')); await b.cskRealEnter(b.P.rec, spread()); await b.cskRealTick(); assert.strictEqual(b.P.rec.cskreal.list[0].state, 'entering'); assert.strictEqual(posts(b).length, 1);
+});
 t('overlap: a slot-2 spread whose leg is a live slot-1 contract is blocked with no order sent (the 2026-11-23 SPY rejection)', async () => {
   const w = build({ CSK_REAL_ON: '1' }), a = spread(); a.ks = 728; a.kl = 730; await w.cskRealEnter(w.P.rec, a); await w.cskRealTick(); w.fill('o1', -0.56); await w.cskRealTick();
   const n = posts(w).length, b = Object.assign(spread(), { slot: 2, ks: 726, kl: 728 }); await w.cskRealEnter(w.P.rec, b); await w.cskRealTick(); const R2 = w.P.rec.cskreal.list[1]; assert.strictEqual(R2.state, 'blocked'); assert.ok(/overlap/.test(R2.why)); assert.strictEqual(posts(w).length, n);
