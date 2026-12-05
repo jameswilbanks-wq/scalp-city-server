@@ -3,7 +3,7 @@
 Node paper-trading server (`server.js`) on Render, journal in Supabase `scalp.kv`. Paper trading only. James approves every strategy or trading-logic change.
 
 ## Read first, every session
-1. `docs/PROJECT_STATE.md` (status, blockers), then `docs/DECISIONS.md`. Open the others as the task needs: `STRATEGY_REGISTRY.md`, `RISK_POLICY.md`, `EXPERIMENT_LOG.md`, `RUNBOOK.md`.
+1. `docs/PROJECT_STATE.md` (status, blockers), then `docs/DECISIONS.md`. Open the others as the task needs: `STRATEGY_REGISTRY.md`, `RISK_POLICY.md`, `EXPERIMENT_LOG.md`, `RUNBOOK.md`. `docs/README.md` indexes every doc and lists the path constraints to check before moving files.
 2. Supabase `scalp.kv` key `notes` (project `rmktbayxhplkuonifxfw`): newest strategy changes. It beats the docs when they disagree.
 3. Facts about the world (prices, broker rules, who holds what) get looked up, not recalled.
 
@@ -32,5 +32,5 @@ Keep these current after meaningful changes: PROJECT_STATE, DECISIONS, STRATEGY_
 ## Pointers
 - Signal and exit improvement: follow `docs/IMPROVEMENT_PROCESS.md` (weekly review on Fridays after close, or on James's request). It proposes changes only; nothing goes live without James's yes to that specific change. Open-position bid/ask path is in kv `path:YYYY-MM-DD`.
 - Saved studies live in `scalp.kv` as `bt*` keys; study harnesses are `study_*.js`, run server-side after boot and saved once.
-- Tests are plain Node scripts: `node test/<name>.test.js`.
+- Tests are plain Node scripts: `node test/<name>.test.js`. `npm test` (`test/run_all.js`) runs all of them and exits 1 on any failure; `npm test orb` runs only files whose name contains "orb". Known failure since before 2026-12-04: `csk_path_log.test.js` (a brittle source-text check on server.js, not a regression).
 - Known gap: no broker-resident stop exists for options at Alpaca, so stops exist only while the Render process runs (see `docs/RISK_POLICY.md`).

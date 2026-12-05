@@ -2,6 +2,12 @@ node_modules
 .env
 *.log
 
+# Local-only research data and tool debris (large; never deployed). Previously hidden only via .git/info/exclude.
+harness_local/
+gfb_data/
+spy_quotes/
+.playwright-mcp/
+
 # Triple RSI (Python) local artifacts
 .venv-trsi/
 __pycache__/
