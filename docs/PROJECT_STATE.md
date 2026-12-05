@@ -291,3 +291,5 @@ AUTO no-daily-limits and combined manual trades (commit aa868dd) are live: Rende
 - Watch on the first session: no AUTO entry before 9:45 ET; `break-even` rows; heartbeat `autoFast.n` rising while an auto trade is open; no 429 or `auto_error`; no duplicate trade rows. Overnight hold is a separate build (docs/overnight-hold-spec.md).
 
 - 2026-12-04 evening: AUTO -$225 today (39 trades since 11-30, -$54 total). bt46 stop-floor replay done (see EXPERIMENT_LOG); forward shadow `autosh2` built, goes live on the after-close push. bt45 scalper count was due to run after the 14:21 ET deploy (read kv bt45). No live rule changed.
+## 2026-12-05 - Nasdaq 23/5 overnight (starts Sun 2026-12-06)
+Hours gating pinned by test (no book trades 21:00 to 04:00 ET or on weekends). New logging-only `rec.gap` (prior regular close to 09:30 open) from the first trading day after deploy; compare gaps before and after 12-06. Stock-only overnight strategy: ideas only, awaiting James (docs/OVERNIGHT_23H.md). Watch Monday 12-07: first 09:30 bars, `rec.gap`, `extBarsPrior`/`extBarsToday` counts.

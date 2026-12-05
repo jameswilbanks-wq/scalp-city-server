@@ -43,6 +43,7 @@ Algo-lines notes and video summaries (`algo-levels.md`, `algo-lines-*`), CSK rev
 | repo root, Python | `spy_*.py`, `moomoo_*.py`, `requirements-triple-rsi.txt` and the Triple RSI folders stay at the root (see below) |
 
 **Old names:** older docs, frozen specs, EXPERIMENT_LOG entries and commit messages cite the old root names (for example `study_sig.js`, `engine.js`, `run_scan_local.js`). Add the folder: `study_*` and `study0dte*` are in `studies/`, `run_*_local.js` in `tools/`, every other old root `.js` in `src/`. The frozen specs themselves were not edited.
+- `OVERNIGHT_23H.md`: Nasdaq 23/5 overnight session (starts 2026-12-06): verified facts, hours gating test, open-gap log, stock-only overnight ideas (nothing built).
 
 ## Path-stability notes (read before moving anything)
 - Specs stay in `docs/`: dozens of code comments and study headers cite `docs/<name>-spec.md` by path, so moving a spec means updating those in the same commit (not done; they were not moved).

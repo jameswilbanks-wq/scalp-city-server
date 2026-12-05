@@ -17,6 +17,7 @@ const OrderFlow = require('./src/orderflow.js');
 const AutoLive = require('./src/auto_live.js');
 const MA = require('./src/man_alerts.js'); // James 2026-12-02: "1,2, and 3 can be implimented": display-only warnings on the manual page (late entry, give-back, size); never touches an order; docs/EXPERIMENT_LOG.md 2026-12-02
 const manAlertsSafe = mk => { try { return MA.alerts(mk, nowET().min, Engine.et); } catch (e) { return []; } };
+const OG = require('./src/open_gap.js'); // open-gap LOG (James 2026-12-05 "yes, do 1 and 2", Nasdaq 23-hour session): prior regular close -> 09:30 open per symbol, logging only
 const HO = require('./src/hold_overnight.js'); // James's manual book: hold a trade overnight (James 2026-12-01 "yes build and push"); pure rules, see docs/overnight-hold-spec.md
 const OL = require('./src/openlog.js');
 
@@ -1481,6 +1482,7 @@ async function tick() {
       const bars = await pBars(s, !open);
       if (bars.length >= 60) { P.bars[s] = bars; P.info[s] = Engine.latest(bars, Object.assign({ emaFilter: EMA_FILTER }, TRIG_CFG, open ? {} : ext.cfg)); }
     }
+    try { if (open && P.rec && !P.rec.gap && nowET().min >= 571) { const g = OG.gapAll(P.bars, P.scan, day); if (Object.keys(g).length) { P.rec.gap = g; saveRec(); } } } catch (e) { /* logging only: never disturbs a book */ }
     P.stage = 'manage'; if (P.rec.pos) await managePos();
     P.stage = 'books'; await manageShadows();
     try { if (open) await fpLook(); await fpManage(); } catch (e) { P.fpErr = String(e && e.message || e).slice(0, 120); }
