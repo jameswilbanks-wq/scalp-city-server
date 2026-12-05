@@ -1,6 +1,6 @@
 /* Manual-trade alerts (man_alerts.js; James 2026-12-02: "1,2, and 3 can be implimented"). DISPLAY ONLY. Behaviour under test: late-day alert counts trades opened from 14:00 ET and only fires in 14:00-16:00; give-back fires only when a position that peaked $30+ is at or below break-even and no trail is armed; size alert fires for 2+ contracts opened after 10:30 ET; scan never writes; log writes only mk.alertLog, once per key, capped; wiring in server.js and city.html is display-only. No network, no orders. Run: node test/man_alerts.test.js */
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), MA = require('../man_alerts.js');
+const assert = require('assert'), fs = require('fs'), path = require('path'), MA = require('../src/man_alerts.js');
 const tests = [], t = (n, f) => tests.push([n, f]);
 const et = ms => { const d = new Date(ms - 5 * 3600000); return { min: d.getUTCHours() * 60 + d.getUTCMinutes() }; }; // December: ET = UTC-5
 const at = (h, m) => Date.UTC(2026, 11, 2, h + 5, m, 0); // ET clock time on 2026-12-02 as ms
@@ -45,7 +45,7 @@ t('wiring: server.js only calls it inside try/catch, never for guest books, and 
   const S = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), H = fs.readFileSync(path.join(__dirname, '..', 'public', 'city.html'), 'utf8');
   assert.strictEqual((S.match(/man_alerts\.js/g) || []).length, 1); assert.ok(/if \(!cfg\.guest\) \{ try \{ MA\.log\(mk, e\.min, Engine\.et, now0\); \} catch/.test(S)); assert.ok(/al: manAlertsSafe\(r\.mank\)/.test(S));
   assert.strictEqual((S.match(/\bMA\./g) || []).length, 2, 'only log and alerts are used');
-  const code = fs.readFileSync(path.join(__dirname, '..', 'man_alerts.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''); assert.ok(!/rh\(|apTrade|\/v2\/orders|place_|fetch\(|https?:\/\/|process\.env|saveRec|closePaper|\.sellQty|\.manual\s*=/.test(code), 'no order, network or save of its own');
+  const code = fs.readFileSync(path.join(__dirname, '..', 'src/man_alerts.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''); assert.ok(!/rh\(|apTrade|\/v2\/orders|place_|fetch\(|https?:\/\/|process\.env|saveRec|closePaper|\.sellQty|\.manual\s*=/.test(code), 'no order, network or save of its own');
   const i = H.indexOf('odAlertPaint:function'), fnText = H.slice(i, H.indexOf('},\r\n', i)); assert.ok(/textContent/.test(fnText) && !/innerHTML/.test(fnText));
 });
 (async () => { let ok = 0; for (const [n, f] of tests) { try { await f(); ok++; console.log('ok - ' + n); } catch (e) { console.log('FAIL - ' + n + '\n  ' + ((e && e.stack) || e)); process.exitCode = 1; } } console.log(ok + '/' + tests.length + ' passed'); })();

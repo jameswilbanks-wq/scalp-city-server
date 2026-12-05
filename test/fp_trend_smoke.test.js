@@ -10,7 +10,7 @@
    AGREEING reversion is NOT filtered by trend3/trend5 (only contOnly blocks it, since contOnly ignores direction).
    Run: node test/fp_trend_smoke.test.js */
 const assert = require('assert');
-const studyFpTrend = require('../study_fp_trend.js');
+const studyFpTrend = require('../studies/study_fp_trend.js');
 
 // ET->UTC assuming EST (+5h) -- only valid outside the US DST window (roughly mid-March to early November).
 // All synthetic days below use JANUARY dates specifically to stay clear of the 2026-03-08 spring-forward

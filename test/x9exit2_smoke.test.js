@@ -1,7 +1,7 @@
 /* bt31 X9 exit study v2 (study_x9_exits2.js) test: premium-exit walk and decision criteria on synthetic data only. No network, no orders. Run: node test/x9exit2_smoke.test.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const S = require('../study_x9_exits2.js');
+const S = require('../studies/study_x9_exits2.js');
 let pass = 0; const tests = []; const t = (n, f) => tests.push([n, f]);
 const T0 = Date.parse('2026-03-02T15:00:00Z'), M = 60000, PIN = 2.0;
 const mk = pcts => pcts.map((p, i) => ({ t: T0 + i * M, o: PIN * (1 + p / 100), c: PIN * (1 + p / 100) })); // % path vs entry premium, one bar per minute (bar 0 = the fill bar)
@@ -62,7 +62,7 @@ t('analyze: the peaked subset counts trades that reached +40%; the SPY reference
   assert.deepStrictEqual(a.SPY.variants.T1.ci995, b.SPY.variants.T1.ci995); assert.ok(S.verdict(a).length >= 12);
 });
 t('source guard: no order endpoint, no require(), kv writes only bt31/bt31p', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'study_x9_exits2.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'studies/study_x9_exits2.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/\/v2\/orders|alpacaBuy|alpacaSell|apTrade|require\(/.test(src)); assert.ok(/kset\(KEY \+ 'p'/.test(src) && !/kset\('(?!bt31)/.test(src));
 });
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.error('FAIL ' + n + '\n' + (e && e.stack || e)); process.exitCode = 1; } } console.log(pass + '/' + tests.length + ' passed'); })();

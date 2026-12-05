@@ -1,7 +1,7 @@
 /* AUTO exit shadow (logging only): rule steps, per-trade logging, restart carry-on, failures cannot throw, and no path to the real book. James 2026-12-03: "yes, build the shadow". Run: node test/auto_shadow.test.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const S = require('../auto_shadow.js'), SRC = fs.readFileSync(path.join(__dirname, '..', 'auto_shadow.js'), 'utf8'), SRV = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+const S = require('../src/auto_shadow.js'), SRC = fs.readFileSync(path.join(__dirname, '..', 'src/auto_shadow.js'), 'utf8'), SRV = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 const tests = []; const t = (n, f) => tests.push([n, f]); const V = S.VARIANTS;
 const FLAT = 959;
 t('step: target, time, stop, give-back, break-even in the book order; stale quotes only allow the time exit', () => {
@@ -48,8 +48,8 @@ t('failing quotes or store cannot throw; 429 pauses polling; day change is ignor
 t('no path to the real book: the module has no requires, env, order, network or auto_live reference; the real book is not handed to it; wiring is a read-only quote reader', () => {
   const code = SRC.replace(/\/\*[\s\S]*?\*\//, '');
   assert.ok(!/require\(|process\.env|\/orders|apTrade|placeOrder|AUTO\b|fetch\(/.test(code), 'no requires, env, orders, network'); assert.ok(!/\b(k|r\.autok)\.(open|trades)\s*=[^=]|\b(k|r\.autok)\.(open|trades)\.(push|splice|pop|shift|unshift)|\bp\.[a-zA-Z]+\s*=[^=]/.test(code), 'never writes to the real book rows');
-  const w = /const AUTOSH = process\.env\.AUTOSHADOW !== '0' \? require\('\.\/auto_shadow\.js'\)\.create\(\{[^\n]*\}\) : null;/.exec(SRV); assert.ok(w, 'wired once behind the AUTOSHADOW switch'); assert.ok(/quotes: ids => cskQuotes\(ids\)/.test(w[0]) && !/AUTO\b|autoCloseMin|apTradeGet/.test(w[0].replace('AUTOSHADOW', '').replace('AUTOSH', '')), 'only a quote reader, store and clock');
-  assert.strictEqual((SRV.match(/require\('\.\/auto_shadow\.js'\)/g) || []).length, 1);
+  const w = /const AUTOSH = process\.env\.AUTOSHADOW !== '0' \? require\('\.\/src\/auto_shadow\.js'\)\.create\(\{[^\n]*\}\) : null;/.exec(SRV); assert.ok(w, 'wired once behind the AUTOSHADOW switch'); assert.ok(/quotes: ids => cskQuotes\(ids\)/.test(w[0]) && !/AUTO\b|autoCloseMin|apTradeGet/.test(w[0].replace('AUTOSHADOW', '').replace('AUTOSH', '')), 'only a quote reader, store and clock');
+  assert.strictEqual((SRV.match(/require\('\.\/src\/auto_shadow\.js'\)/g) || []).length, 1);
 });
-t('auto_live.js and auto_rules.js are untouched by this change (no shadow reference)', () => { for (const f of ['auto_live.js', 'auto_rules.js']) assert.ok(!/auto_shadow|autosh/i.test(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')), f); });
+t('auto_live.js and auto_rules.js are untouched by this change (no shadow reference)', () => { for (const f of ['src/auto_live.js', 'src/auto_rules.js']) assert.ok(!/auto_shadow|autosh/i.test(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')), f); });
 (async () => { let pass = 0; for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.log('FAIL ' + n + '\n' + (e && e.stack || e)); } } console.log(pass + '/' + tests.length + ' passed'); process.exit(pass === tests.length ? 0 : 1); })();

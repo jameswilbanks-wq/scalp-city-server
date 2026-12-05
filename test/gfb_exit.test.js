@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'gfbx-')); process.env.GFB_DIR = TMP;
-const G = require('../study_gfb.js'), X = require('../study_gfb_exit.js');
+const G = require('../studies/study_gfb.js'), X = require('../studies/study_gfb_exit.js');
 const tests = [], t = (n, f) => tests.push([n, f]);
 const near = (a, b, e) => assert.ok(Math.abs(a - b) <= (e || 1e-9), a + ' vs ' + b);
 function mkDay(o) {
@@ -40,6 +40,6 @@ t('cell rows: counts n, no-exit and no-tail per split and exit; days without a t
   assert.strictEqual(rows.filter(x => x.w === 2 && x.sp === 'L').length, 4); assert.strictEqual(rows.filter(x => x.isNew).length, 12, '3 new exits x 2 cells x 2 splits'); near(r(2, 'L', 955).perDay01, r(2, 'L', 955).avg01 * 2 / 2);
 });
 t('RESEARCH ONLY: no order endpoint, no Supabase, no server hook in the script', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'study_gfb_exit.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''); assert.ok(!/\/orders|paper-api|supabase|kset|place|POST/i.test(src)); assert.ok(!/study_gfb_exit/.test(fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8')));
+  const src = fs.readFileSync(path.join(__dirname, '..', 'studies/study_gfb_exit.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''); assert.ok(!/\/orders|paper-api|supabase|kset|place|POST/i.test(src)); assert.ok(!/study_gfb_exit/.test(fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8')));
 });
 (async () => { let ok = 0; for (const [n, f] of tests) { try { await f(); ok++; console.log('ok - ' + n); } catch (e) { console.log('FAIL - ' + n + '\n  ' + ((e && e.stack) || e)); process.exitCode = 1; } } console.log(ok + '/' + tests.length + ' passed'); fs.rmSync(TMP, { recursive: true, force: true }); })();

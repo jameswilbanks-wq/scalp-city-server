@@ -1,6 +1,6 @@
 /* gfb_shadow.js (forward SHADOW log for the GFB butterfly, LOGGING ONLY): mock market, mock store, mock clock. No network, no keys, no orders. Run: node test/gfb_shadow.test.js */
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), S = require('../gfb_shadow.js'), Study = require('../study_gfb.js');
+const assert = require('assert'), fs = require('fs'), path = require('path'), S = require('../src/gfb_shadow.js'), Study = require('../studies/study_gfb.js');
 const tests = [], t = (n, f) => tests.push([n, f]);
 const near = (a, b, e) => assert.ok(Math.abs(a - b) <= (e || 1e-9), a + ' vs ' + b);
 function rngf(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let x = a; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
@@ -109,13 +109,13 @@ t('works on a daylight-saving day (July): entry at 13:30 EDT, bars filtered by E
   const W = world({ day: '2026-07-08' }), st = kv(); await day(W, st); const r = JSON.parse(st.m.get('gfb:2026-07-08')); assert.strictEqual(r.cells.length, 4); assert.ok(r.cells.every(c => c.status === 'open' && c.settle && c.exit), JSON.stringify(r.cells.map(c => c.skip)));
 });
 t('LOGGING ONLY: the module has no order path (source has no order endpoint, no POST, no trading host) and does not touch server state', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'gfb_shadow.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src/gfb_shadow.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/\/orders|paper-api|api\.alpaca|method\s*:|'POST'|"POST"|place|cancel|buy_to_open|sell_to_open|require\(/i.test(src), 'order-like text found in code');
   assert.ok(/ap\(|D\.ap/.test(src));
 });
 t('server.js wiring: required once, own timer, kill switch GFB_SHADOW=0, heartbeat error field, and gfb_shadow.js is handed no order function', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  assert.ok(/require\('\.\/gfb_shadow\.js'\)\.create\(\{ ap, kget, kset, now: \(\) => Date\.now\(\), slog,/.test(src), 'create call lists only data reader, store, clock, logger, feed');
+  assert.ok(/require\('\.\/src\/gfb_shadow\.js'\)\.create\(\{ ap, kget, kset, now: \(\) => Date\.now\(\), slog,/.test(src), 'create call lists only data reader, store, clock, logger, feed');
   assert.ok(/process\.env\.GFB_SHADOW !== '0'/.test(src)); assert.ok(/setInterval\(\(\) => \{ GFBS\.tick\(\); \}, 30000\)/.test(src)); assert.ok(/gfb: \(typeof GFBS/.test(src));
   assert.strictEqual((src.match(/gfb_shadow/g) || []).length, 2, 'only the comment and the one require mention the module');
 });

@@ -1,6 +1,6 @@
 /* bt46 AUTO stop-floor replay (spec FROZEN 2026-12-04: docs/auto-trade-spec.md sibling docs/auto-stop-floor-spec.md; James 2026-12-04: "stop floor"). RESEARCH ONLY: pure functions, no network, no env, no orders, no kv. Re-runs the frozen Stage 1 simulation (study_auto.js) with only the stop-distance floor changed. auto_rules.js and study_auto.js are NOT edited: the module swaps R.plan for a floor-parameterised copy inside a try/finally and restores it. */
 'use strict';
-const R = require('./auto_rules.js'), study = require('./study_auto.js');
+const R = require('../src/auto_rules.js'), study = require('./study_auto.js');
 const FLOORS = [{ key: 'F0', floor: 0.0010 }, { key: 'F1', floor: 0.0015 }, { key: 'F2', floor: 0.0020 }, { key: 'F3', floor: 0.0025 }], COST = 1.0, COSTS = [0.3, 1.0, 2.0], BOOT = 2000, EPS = 1e-9;
 const r2 = x => x === null || x === undefined || !isFinite(x) ? null : Math.round(x * 100) / 100, sum = a => a.reduce((s, v) => s + v, 0), mean = a => a.length ? sum(a) / a.length : 0;
 const pctile = (s, p) => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];

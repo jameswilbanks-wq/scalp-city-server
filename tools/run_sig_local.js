@@ -2,18 +2,19 @@
    Usage (PowerShell; type the credentials into THIS window only, they vanish when it closes; a PAPER-account key is fine, market data works with any Alpaca account's keys):
      $env:ALPACA_KEY_ID = '...'
      $env:ALPACA_SECRET = '...'
-     node run_sig_local.js fetch     # download and cache 1-minute SIP bars WITH VOLUME for SPY and QQQ, 2016-01-04 .. 2026-11-25 (resumable; no analysis). Only 'fetch' needs credentials.
-     node run_sig_local.js dev       # dev stage: HARD CUTOFF 2023-12-31 before any computation; holdout is never read; prints the dev tables
-     node run_sig_local.js final     # ONE full run after the code is committed and the tree is clean; writes harness_local/sig/out/bt38*.json
+     node tools/run_sig_local.js fetch     # download and cache 1-minute SIP bars WITH VOLUME for SPY and QQQ, 2016-01-04 .. 2026-11-25 (resumable; no analysis). Only 'fetch' needs credentials.
+     node tools/run_sig_local.js dev       # dev stage: HARD CUTOFF 2023-12-31 before any computation; holdout is never read; prints the dev tables
+     node tools/run_sig_local.js final     # ONE full run after the code is committed and the tree is clean; writes harness_local/sig/out/bt38*.json
    Safety: Alpaca DATA host only, GET only, keys read from env and never printed or written; the only other process it starts is `git` (read-only, for the commit SHA). */
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process');
-const study = require('./study_sig.js');
+const REPO = path.join(__dirname, '..');
+const study = require('../studies/study_sig.js');
 
 const AK = process.env.ALPACA_KEY_ID, AS = process.env.ALPACA_SECRET, cmd = process.argv[2], flags = process.argv.slice(3);
-const DIR = path.join(__dirname, 'harness_local', 'sig'), CACHE = path.join(DIR, 'cache'), OUT = path.join(DIR, 'out'), CAL = path.join(__dirname, 'harness_local', 'ger', 'calendar.json');
+const DIR = path.join(REPO, 'harness_local', 'sig'), CACHE = path.join(DIR, 'cache'), OUT = path.join(DIR, 'out'), CAL = path.join(REPO, 'harness_local', 'ger', 'calendar.json');
 const SYMS = ['SPY', 'QQQ'], START_YEAR = 2016, END_MS = Date.parse('2026-11-26T00:00:00Z'), sleep = ms => new Promise(r => setTimeout(r, ms));
-if (!['fetch', 'dev', 'final'].includes(cmd)) { console.error('usage: node run_sig_local.js fetch|dev|final [--draws=N] [--allow-dirty]'); process.exit(2); }
+if (!['fetch', 'dev', 'final'].includes(cmd)) { console.error('usage: node tools/run_sig_local.js fetch|dev|final [--draws=N] [--allow-dirty]'); process.exit(2); }
 if (cmd === 'fetch' && (!AK || !AS)) { console.error('fetch needs $env:ALPACA_KEY_ID and $env:ALPACA_SECRET set in this PowerShell window (paper-account key).'); process.exit(2); }
 fs.mkdirSync(CACHE, { recursive: true }); fs.mkdirSync(OUT, { recursive: true });
 
@@ -57,10 +58,10 @@ function show(res) {
 }
 
 (async () => {
-  if (cmd === 'fetch') { for (const sym of SYMS) { let tot = 0; for (let y = START_YEAR; y <= 2026; y++) { const n = await fetchYear(sym, y); tot += n; console.log(sym + ' ' + y + ': ' + n + ' bars'); } console.log(sym + ' total ' + tot); } console.log('fetch done. Next: node run_sig_local.js dev'); return; }
+  if (cmd === 'fetch') { for (const sym of SYMS) { let tot = 0; for (let y = START_YEAR; y <= 2026; y++) { const n = await fetchYear(sym, y); tot += n; console.log(sym + ' ' + y + ': ' + n + ' bars'); } console.log(sym + ' total ' + tot); } console.log('fetch done. Next: node tools/run_sig_local.js dev'); return; }
   let calendar = null; try { calendar = JSON.parse(fs.readFileSync(CAL, 'utf8')); } catch (e) { /* handled below */ } if (!calendar || !calendar.length) { console.error('missing ' + CAL + ' (exchange calendar saved by the GER study)'); process.exit(2); }
   const sf = flags.find(f => /^--draws=/.test(f)), draws = sf ? +sf.split('=')[1] : undefined;
-  let sha = 'unknown', dirty = true; try { sha = cp.execSync('git rev-parse --short HEAD', { cwd: __dirname }).toString().trim(); dirty = cp.execSync('git status --porcelain', { cwd: __dirname }).toString().trim().length > 0; } catch (e) { /* no git */ }
+  let sha = 'unknown', dirty = true; try { sha = cp.execSync('git rev-parse --short HEAD', { cwd: REPO }).toString().trim(); dirty = cp.execSync('git status --porcelain', { cwd: REPO }).toString().trim().length > 0; } catch (e) { /* no git */ }
   if (cmd === 'final' && dirty && !flags.includes('--allow-dirty')) { console.error('final needs a clean committed tree (git status --porcelain is not empty). Commit first.'); process.exit(2); }
   const recs = {}, dq = {};
   for (const sym of SYMS) {

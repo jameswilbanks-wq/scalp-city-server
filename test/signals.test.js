@@ -1,7 +1,7 @@
 /* Signal board engine (signals.js) test. Behaviour under test: five display-only signals per ticker (VWAP, 30-minute ORB, RSI(14) on 5-minute closes, EMA 9/21, first-half-hour momentum for index ETFs), each +1 / -1 / 0 / null; the row lights buy or sell only when 3 or more signals agree; null signals never count; a stale last bar never lights; and the module can never touch a network, an order or the journal. Synthetic bars, no network. Run: node test/signals.test.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const { computeSignals, grouped, rsiWilder, ema, macdCross, bollinger, NEED, N_SIG } = require('../signals.js');
+const { computeSignals, grouped, rsiWilder, ema, macdCross, bollinger, NEED, N_SIG } = require('../src/signals.js');
 let pass = 0; const tests = []; const t = (n, f) => tests.push([n, f]);
 const T0 = Date.parse('2026-11-27T14:30:00Z'); // 9:30 ET
 /* n one-minute bars from 9:30 ET on `day`; px(i) gives the close of bar i; high/low = close +/- 0.05 */
@@ -68,7 +68,7 @@ t('stale last bar (older than 5 minutes) never lights and is flagged; no bars or
   assert.strictEqual(computeSignals([], {}).state, 'none'); assert.strictEqual(computeSignals(null, {}).stale, true); assert.strictEqual(computeSignals(mk(D, 1, () => 100), {}).state, 'none');
 });
 t('source guard: display only, no require, no network or order call, no file or journal write, no env', () => {
-  const SRC = fs.readFileSync(path.join(__dirname, '..', 'signals.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''); assert.ok(!/require\(/.test(SRC), 'no requires'); assert.ok(!/fetch\(|https?:|place_|alpaca|\brh\(|saveRec|kset|writeFile|process\.env/i.test(SRC));
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'src/signals.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''); assert.ok(!/require\(/.test(SRC), 'no requires'); assert.ok(!/fetch\(|https?:|place_|alpaca|\brh\(|saveRec|kset|writeFile|process\.env/i.test(SRC));
 });
 
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.log('FAIL ' + n + '\n' + (e && e.stack || e)); } } console.log(pass + '/' + tests.length + ' passed'); process.exit(pass === tests.length ? 0 : 1); })();

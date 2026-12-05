@@ -1,7 +1,7 @@
 /* CSK downside-protection study (study_csk_downside.js, bt35) test. Behaviour under test: simulate() applies each variant's rule exactly as the spec (docs/csk-downside-study-spec.md) fixes it (hold; credit-multiple stops that need two consecutive bars; dollar-loss caps; underlying-price stops that fire on one bar; up-morning entry filters that skip the day); analyze() scores variants against the M3 control per trading day with zero on skipped days, splits train and lock, finds a clearly better stop and rejects a variant that never changes anything, and checks the H control against bt9; the file can only READ market data (no order call, no trading URL) and is launched once from server.js. Synthetic rows only, no network, no orders. No existing test covers study files. Run: node test/csk_downside.test.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const S = require('../study_csk_downside.js'), SRC = fs.readFileSync(path.join(__dirname, '..', 'study_csk_downside.js'), 'utf8'), SERVER = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+const S = require('../studies/study_csk_downside.js'), SRC = fs.readFileSync(path.join(__dirname, '..', 'studies/study_csk_downside.js'), 'utf8'), SERVER = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 let pass = 0; const tests = []; const t = (n, f) => tests.push([n, f]);
 const row = (o) => Object.assign({ credit: 0.4, ks: 100, closeU: 98, openU: 100, entryU: 100, path: [] }, o);
 const g6 = x => +x.toFixed(6);

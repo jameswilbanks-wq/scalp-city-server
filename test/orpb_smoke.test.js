@@ -2,8 +2,8 @@
 /* Synthetic smoke test for orpb.js + study_orpb.js (bt29, read-only Stage 0). Hand-checkable bars; no network, no kv.
    Run: node test/orpb_smoke.test.js */
 const assert = require('assert');
-const O = require('../orpb.js');
-const study = require('../study_orpb.js');
+const O = require('../studies/orpb.js');
+const study = require('../studies/study_orpb.js');
 const H = study.helpers;
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= (tol || 1e-6), (msg || 'near') + ': got ' + a + ' expected ' + b);
 

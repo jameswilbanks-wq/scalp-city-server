@@ -14,7 +14,7 @@ function build(o) {
   const pick = async (sym, dir) => { calls.pick++; if (env.during) env.during(); const type = dir > 0 ? 'call' : 'put'; return { qAge: 1000, inst: sym + env.strike + type, strike: env.strike, exp: '2026-11-30', type, ask: env.ask, bid: env.bid }; };
   const rh = async (n, a) => { if (env.during) env.during(); return { results: a.instrument_ids.map(i => ({ quote: { instrument_id: i, bid_price: String(env.bid), ask_price: String(env.ask), updated_at: new Date(Date.now() - (env.stale ? 600000 : 1000)).toISOString() } })) }; };
   const args = [P, { syms: ['SPY', 'QQQ'], maxSpread: 0.12 }, () => true, () => ({ min: 700, day: '2026-11-30' }), pick, (...a) => calls.sig.push(a), () => {}, rh, d => new Date(d).toISOString(), ['SPY', 'QQQ'], o.cap === undefined ? 100000 : o.cap, false, { syms: [], width: 2, min: 660 }, { on: true, min: 750 }, async () => []];
-  const api = new Function(...NAMES, 'HO', 'autoCloseMin', CODE + '\nreturn { manualEnter, enterB: manualEnterB, SONCFG, GFCFG, manageMan, manualCloseBook, mergeLot, MAN };')(...args, require('../hold_overnight.js'), async () => null);
+  const api = new Function(...NAMES, 'HO', 'autoCloseMin', CODE + '\nreturn { manualEnter, enterB: manualEnterB, SONCFG, GFCFG, manageMan, manualCloseBook, mergeLot, MAN };')(...args, require('../src/hold_overnight.js'), async () => null);
   const price = (bid, ask) => { env.bid = bid; env.ask = ask === undefined ? Math.round((bid + 0.02) * 100) / 100 : ask; };
   return Object.assign({ P, env, calls, price, open: () => P.rec.mank.open }, api);
 }

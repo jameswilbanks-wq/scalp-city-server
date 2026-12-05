@@ -4,7 +4,7 @@
    study finds exactly one condor trade and prices it sensibly. Also checks a trending day (no chop) is
    correctly gate-blocked and produces zero trades. Run: node test/cdr_smoke.test.js */
 const assert = require('assert');
-const studyCdr = require('../study_cdr.js');
+const studyCdr = require('../studies/study_cdr.js');
 
 function barTimeMs(y, m, d, min) { const h = Math.floor(min / 60), mm = min % 60; return Date.UTC(y, m, d, h + 5, mm, 0); } // ET->UTC, EST offset
 

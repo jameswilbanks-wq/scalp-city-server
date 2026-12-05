@@ -2,7 +2,7 @@
    Run: node test/spy_scalp_paper.test.js   (the differential test needs `python` on PATH; it is skipped with a loud message if not found)
    James 2026-12-03: "can we just push the spy scalper to live now. let's get some data going." -> "Both". */
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), S = require('../spy_scalp_paper.js');
+const assert = require('assert'), fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), S = require('../src/spy_scalp_paper.js');
 const ROOT = path.join(__dirname, '..'), tests = [], t = (n, f) => tests.push([n, f]);
 const DAY = '2026-12-03', iso = ms => { const d = new Date(ms), p = n => String(n).padStart(2, '0'); const e = S.et(ms); return DAY + 'T' + p(Math.floor(e.min / 60)) + ':' + p(e.min % 60) + ':' + p(d.getUTCSeconds()) + '-05:00'; };
 
@@ -96,7 +96,7 @@ t('differential: 60 random sessions give identical trades in spy_scalper.py and 
 
 // ---- no order path
 t('no order path: the module cannot place, cancel or change an order, and talks to no broker trading API', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'spy_scalp_paper.js'), 'utf8'), code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const src = fs.readFileSync(path.join(ROOT, 'src/spy_scalp_paper.js'), 'utf8'), code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   ['/orders', 'paper-api', 'apTrade', 'POST', 'fetch(', 'require(', 'process.env', 'https://', 'supabase', 'APCA'].forEach(w => assert.ok(!code.includes(w), 'forbidden word in code: ' + w));
   assert.ok(src.includes('NO order function'));
 });

@@ -1,6 +1,6 @@
 /* bt46 stop-floor replay (docs/auto-stop-floor-spec.md; James 2026-12-04: "stop floor"): offline tests. Run: node test/auto_floor.test.js */
 'use strict';
-const assert = require('assert'), R = require('../auto_rules.js'), F = require('../study_auto_floor.js'), tests = [], t = (n, f) => tests.push([n, f]);
+const assert = require('assert'), R = require('../src/auto_rules.js'), F = require('../studies/study_auto_floor.js'), tests = [], t = (n, f) => tests.push([n, f]);
 t('planWith(0.10%) equals R.plan on a spread of inputs (control is the frozen rule)', () => {
   const p0 = F.planWith(R.K.STOP_MIN); let n = 0;
   for (let e = 100; e < 700; e += 37.3) for (const side of [1, -1]) for (const lv of [[], [e - 0.4], [e + 5, e - 0.2], [e - 3, e + 0.5], [e + 0.3]]) { assert.deepStrictEqual(p0(side, e, lv), R.plan(side, e, lv)); n++; }

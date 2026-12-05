@@ -1,7 +1,7 @@
 /* bt32 X9 level-exit study (study_x9_level.js) test: level-exit variants, occupancy rule, per-day accounting and decision criteria on synthetic data only. No network, no orders. Run: node test/x9level_smoke.test.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const L = require('../study_x9_level.js');
+const L = require('../studies/study_x9_level.js');
 let pass = 0; const tests = []; const t = (n, f) => tests.push([n, f]);
 const T0 = Date.parse('2026-03-02T14:30:00Z'), M = 60000, DAY = '2026-03-02';
 const x9Exit = (b, dir) => dir > 0 ? b.c < b.e9 : b.c > b.e9, hooks = over => Object.assign({ x9At: () => null, x9Exit }, over);
@@ -64,7 +64,7 @@ t('analyze: bootstrap is deterministic; verdict has 7 lines per symbol', () => {
   assert.deepStrictEqual(a.QQQ.variants.E1.ci99dayDelta, b.QQQ.variants.E1.ci99dayDelta); assert.strictEqual(L.verdict(a).length, 7);
 });
 t('source guard: no order endpoint; only require is the bt31 module; kv writes only bt32/bt32p', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'study_x9_level.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'studies/study_x9_level.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/\/v2\/orders|alpacaBuy|alpacaSell|apTrade/.test(src)); assert.deepStrictEqual(src.match(/require\([^)]*\)/g), ["require('./study_x9_exits2.js')"]); assert.ok(/kset\(KEY \+ 'p'/.test(src) && !/kset\('(?!bt32)/.test(src));
 });
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.error('FAIL ' + n + '\n' + (e && e.stack || e)); process.exitCode = 1; } } console.log(pass + '/' + tests.length + ' passed'); })();

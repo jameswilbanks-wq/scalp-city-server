@@ -31,6 +31,6 @@ Keep these current after meaningful changes: PROJECT_STATE, DECISIONS, STRATEGY_
 
 ## Pointers
 - Signal and exit improvement: follow `docs/IMPROVEMENT_PROCESS.md` (weekly review on Fridays after close, or on James's request). It proposes changes only; nothing goes live without James's yes to that specific change. Open-position bid/ask path is in kv `path:YYYY-MM-DD`.
-- Saved studies live in `scalp.kv` as `bt*` keys; study harnesses are `study_*.js`, run server-side after boot and saved once.
+- Saved studies live in `scalp.kv` as `bt*` keys; study harnesses are `studies/study_*.js`, run server-side after boot and saved once (launched lazily from `server.js`). Code layout (2026-12-05): `server.js` is the only JS at the repo root; live modules are in `src/`, study harnesses in `studies/`, local research runners in `tools/` (`node tools/run_<name>_local.js`). `test/require_paths.test.js` fails if any relative `require` path breaks or a stray `.js` appears at the root. Older docs and commit messages cite the old root names.
 - Tests are plain Node scripts: `node test/<name>.test.js`. `npm test` (`test/run_all.js`) runs all of them and exits 1 on any failure; `npm test orb` runs only files whose name contains "orb". Known failure since before 2026-12-04: `csk_path_log.test.js` (a brittle source-text check on server.js, not a regression).
 - Known gap: no broker-resident stop exists for options at Alpaca, so stops exist only while the Render process runs (see `docs/RISK_POLICY.md`).

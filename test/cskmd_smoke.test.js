@@ -1,7 +1,7 @@
 /* bt33 CSK multi-day study (study_csk_multiday.js) test: spread exit logic, costs, decision criteria, control gate. Synthetic data only. No network, no orders. Run: node test/cskmd_smoke.test.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const S = require('../study_csk_multiday.js');
+const S = require('../studies/study_csk_multiday.js');
 let pass = 0; const tests = []; const t = (n, f) => tests.push([n, f]);
 const HALF = 30 * 60000, T0 = Date.parse('2026-03-02T16:00:00Z');
 const vals = vs => vs.map((v, i) => ({ end: T0 + (i + 1) * HALF, v })); // one same-bar 30-minute read per half hour, values in $ of spread
@@ -54,7 +54,7 @@ t('bootstrap deterministic; verdict starts with the control line and lists candi
   const v = S.verdict(a); assert.ok(/^control vs bt9/.test(v[0])); assert.ok(v.some(l => /candidates/.test(l)));
 });
 t('source guard: no order endpoint, no require(), kv writes only bt33/bt33p', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'study_csk_multiday.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'studies/study_csk_multiday.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/\/v2\/orders|alpacaBuy|alpacaSell|apTrade|require\(/.test(src)); assert.ok(/kset\(KEY \+ 'p'/.test(src) && !/kset\('(?!bt33)/.test(src));
 });
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.error('FAIL ' + n + '\n' + (e && e.stack || e)); process.exitCode = 1; } } console.log(pass + '/' + tests.length + ' passed'); })();

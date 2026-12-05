@@ -1,7 +1,7 @@
 /* AUTO book rules and Stage 1 simulator (docs/auto-trade-spec.md). Offline, made-up bars. */
 'use strict';
 const assert = require('assert');
-const R = require('../auto_rules.js'), S = require('../study_auto.js');
+const R = require('../src/auto_rules.js'), S = require('../studies/study_auto.js');
 const tests = []; const t = (n, f) => tests.push([n, f]);
 const close = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6, (m || '') + ' got ' + a + ' want ' + b);
 

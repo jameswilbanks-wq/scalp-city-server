@@ -1,6 +1,6 @@
 /* bt44 wheel study (spec docs/wheel-study-spec.md; James 2026-12-04: "yes, run 1,2,3 and push now"): offline tests of the pure parts of study_wheel_v1.js with a synthetic provider (Black-Scholes prices, constant 18% vol). Run: node test/wheel_study.test.js */
 'use strict';
-const assert = require('assert'), W = require('../study_wheel_v1.js'), tests = [], t = (n, f) => tests.push([n, f]);
+const assert = require('assert'), W = require('../studies/study_wheel_v1.js'), tests = [], t = (n, f) => tests.push([n, f]);
 const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), dte = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 function mk(path, vol, opts) {
   opts = opts || {}; const sessions = []; let d = '2023-06-01'; while (d < '2025-09-01') { const w = new Date(d + 'T00:00:00Z').getUTCDay(); if (w !== 0 && w !== 6) sessions.push(d); d = addDays(d, 1); }

@@ -2,7 +2,7 @@
 /* Unit test for orb15.js (ORB15 signal detection). Synthetic one-minute bars only, no network.
    Run: node test/orb15_detect.test.js */
 const assert = require('assert');
-const { find } = require('../orb15.js');
+const { find } = require('../src/orb15.js');
 
 const T0 = Date.UTC(2026, 10, 18, 14, 30, 0); // 9:30 ET on 2026-11-18 (EST)
 // Build one day of 1-minute bars from minute 570 through lastMin. price(min) gives the close; high/low are close +/- 0.05 unless overridden.

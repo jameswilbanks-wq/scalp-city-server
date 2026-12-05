@@ -51,7 +51,7 @@ function book() {
   const rh = async (n, a) => ({ results: a.instrument_ids.map(i => ({ quote: { instrument_id: i, bid_price: String(env.bid), ask_price: String(env.ask), updated_at: new Date().toISOString() } })) });
   const names = ['P', 'CFG', 'marketOpen', 'nowET', 'pickContract', 'logSignal', 'saveRec', 'rh', 'iso', 'CORR_GROUPS', 'CORR_CAP_USD', 'CSK_ON', 'CSK', 'CSK2', 'pBars'];
   const args = [P, { syms: ['SPY', 'QQQ'] }, () => true, () => ({ min: env.min, day: '2026-11-30' }), pick, (...a) => sig.push(a), () => {}, rh, d => new Date(d).toISOString(), ['SPY', 'QQQ'], 1200, false, { syms: [], width: 2, min: 660 }, { on: true, min: 750 }, async () => []];
-  return Object.assign({ P, env, sig }, new Function(...names, 'HO', 'autoCloseMin', CODE + '\nreturn { manualEnter, manualEnterSon, manualEnterGf, manageGf, manageSon, manualCloseBook, guardCfg, MANCFG, SONCFG, GFCFG };')(...args, require('../hold_overnight.js'), async () => null));
+  return Object.assign({ P, env, sig }, new Function(...names, 'HO', 'autoCloseMin', CODE + '\nreturn { manualEnter, manualEnterSon, manualEnterGf, manageGf, manageSon, manualCloseBook, guardCfg, MANCFG, SONCFG, GFCFG };')(...args, require('../src/hold_overnight.js'), async () => null));
 }
 t('gf trades live in r.gfk only, with their own stop flag, guardrails, partial close and end-of-day sell', async () => {
   const w = book(); assert.strictEqual((await w.manualEnterGf('SPY', 'call', 3)).ok, true);

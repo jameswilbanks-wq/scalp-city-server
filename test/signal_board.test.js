@@ -41,7 +41,7 @@ t('nothing runs when the market is closed, Robinhood is disconnected, the journa
   const z = build(); z.P.sgBusy = true; await z.sigTick(); assert.strictEqual(z.env.pulls.length, 0);
 });
 t('wiring: cityData carries sg, a 60 s interval and a boot kick start the loop, the page shows the table and repaints it with every data load', () => {
-  assert.ok(/sg: sigOut\(\)/.test(SRC)); assert.ok(/setInterval\(\(\) => \{ sigTick\(\); \}, 60000\)/.test(SRC)); assert.ok(/setTimeout\(\(\) => \{ sigTick\(\); \}, 15000\)/.test(SRC)); assert.ok(/require\('\.\/signals\.js'\)/.test(SRC));
+  assert.ok(/sg: sigOut\(\)/.test(SRC)); assert.ok(/setInterval\(\(\) => \{ sigTick\(\); \}, 60000\)/.test(SRC)); assert.ok(/setTimeout\(\(\) => \{ sigTick\(\); \}, 15000\)/.test(SRC)); assert.ok(/require\('\.\/src\/signals\.js'\)/.test(SRC));
   assert.ok(/id="sgBox"/.test(HTML) && /id="sgBody"/.test(HTML) && /sgPaint:function/.test(HTML) && /Web\.sgPaint\(\)/.test(HTML) && /\$\('sgBox'\)\.hidden=false/.test(HTML), 'table, painter, call and reveal');
   assert.ok(/id="sgHead"[^>]*><b>SIGNALS<\/b>/.test(HTML) && /id="sgSum"/.test(HTML) && /sg0/.test(HTML), 'header with summary and fold'); for (const h of ['TREND: VWAP', 'opening range', 'RSI(14)', 'EMA 9/21', 'First half hour', 'MACD 12/26/9', 'Bollinger (20, 2 sd)', 'never votes buy or sell']) assert.ok(HTML.includes(h), 'header tip ' + h);
   assert.ok(/tr\.g-buy/.test(HTML) && /tr\.g-sell/.test(HTML) && /tr\.g-late/.test(HTML) && /tr\.g-watch/.test(HTML), 'row tints for the four grouped statuses');

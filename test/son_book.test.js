@@ -2,7 +2,7 @@
    Behaviour under test: the son's entries go to r.sonk only (never r.mank), his stop flag is his own (James's r.shut never blocks him and his r.sonShut never blocks James), his orders write nothing to James's signal list and do not count in James's correlation cap, his guard settings are his own; partial close sells n of N contracts at the bid, journals one row, keeps peak and the armed trail; guardrail percentages are bounded by the server; close-at-gain mode sells at +gain; the son's key reaches only the son routes and a key equal to ADMIN_KEY is ignored; scoreOf and the days list never count sonk; CSK starts OFF on a new day record; levels are plain reference prices. Mock quotes and clock, no network, no orders, no keys. Run: node test/son_book.test.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), SIG = require('../signals.js');
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), SIG = require('../src/signals.js');
 let pass = 0; const tests = []; const t = (n, f) => tests.push([n, f]);
 function fn(name) { let i = SRC.indexOf('async function ' + name + '('); if (i < 0) i = SRC.indexOf('function ' + name + '('); assert.ok(i >= 0, 'missing ' + name); let d = 0; for (let k = SRC.indexOf('{', i); k < SRC.length; k++) { if (SRC[k] === '{') d++; else if (SRC[k] === '}') { d--; if (d === 0) return SRC.slice(i, k + 1); } } throw new Error('unbalanced ' + name); }
 const line = start => { const i = SRC.indexOf(start); assert.ok(i >= 0, 'missing ' + start); return SRC.slice(i, SRC.indexOf('\n', i)); };
@@ -14,7 +14,7 @@ function build(o) {
   const pickContract = async (sym, dir) => { calls.pick++; return { qAge: 1000, inst: 'opt-' + sym + (env.k || ''),strike: 710, exp: '2026-11-27', type: dir > 0 ? 'call' : 'put', ask: env.ask, bid: env.bid, iv: 0.2, delta: dir * 0.5 }; };
   const rh = async (n, a) => ({ results: a.instrument_ids.map(i => ({ quote: { instrument_id: i, bid_price: String(env.bid), ask_price: String(env.ask), updated_at: new Date(Date.now() - (env.stale ? 600000 : 1000)).toISOString() } })) });
   const stubs = [P, { syms: ['SPY', 'QQQ'] }, () => env.open, () => ({ min: env.min, day: '2026-11-27' }), pickContract, (...a) => { calls.sig.push(a); }, () => {}, rh, d => new Date(d).toISOString(), ['SPY', 'QQQ'], o.cap === undefined ? 1200 : o.cap, false, { syms: ['SPY', 'QQQ'], width: 2, min: 660 }, { on: true, min: 750 }, async () => [{ t: Date.now() - 30000, c: 200 }]];
-  const api = new Function(...NAMES, 'HO', 'autoCloseMin', CODE + '\nreturn { manualEnter, manualEnterSon, manageMan, manageSon, manualCloseBook, guardCfg, cleanGuard, MAN, MANCFG, SONCFG };')(...stubs, require('../hold_overnight.js'), async () => null);
+  const api = new Function(...NAMES, 'HO', 'autoCloseMin', CODE + '\nreturn { manualEnter, manualEnterSon, manageMan, manageSon, manualCloseBook, guardCfg, cleanGuard, MAN, MANCFG, SONCFG };')(...stubs, require('../src/hold_overnight.js'), async () => null);
   return Object.assign({ P, env, calls }, api);
 }
 

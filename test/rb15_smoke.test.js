@@ -1,7 +1,7 @@
 'use strict';
 /* Smoke test for study_rb15.js (bt28). Synthetic bars only; no network, no kv. Run: node test/rb15_smoke.test.js */
 const assert = require('assert');
-const study = require('../study_rb15.js'), H = study.helpers;
+const study = require('../studies/study_rb15.js'), H = study.helpers;
 let pass = 0; const T = (name, fn) => { try { fn(); pass++; console.log('ok   ' + name); } catch (e) { console.log('FAIL ' + name + ' -> ' + e.message); process.exitCode = 1; } };
 const TA = []; const ta = (name, fn) => TA.push([name, fn]);
 const r2 = x => Math.round(x * 100) / 100;

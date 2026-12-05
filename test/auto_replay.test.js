@@ -1,7 +1,7 @@
 /* bt42 AUTO exit replay: the simulation rules, the contract symbols, and that the study only reads. James 2026-12-03: "yes, run the replay". Run: node test/auto_replay.test.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const S = require('../study_auto_replay.js'), SRC = fs.readFileSync(path.join(__dirname, '..', 'study_auto_replay.js'), 'utf8'), SRV = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+const S = require('../studies/study_auto_replay.js'), SRC = fs.readFileSync(path.join(__dirname, '..', 'studies/study_auto_replay.js'), 'utf8'), SRV = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 let pass = 0; const tests = []; const t = (n, f) => tests.push([n, f]);
 const T0 = Date.parse('2026-12-03T18:00:00Z'), FLAT = Date.parse('2026-12-03T20:59:00Z');
 const mk = px => px.map((c, i) => ({ t: T0 + (i + 1) * 60000, c }));   // first bar starts one minute after the entry minute
@@ -37,6 +37,6 @@ t('analyze: totals, deltas, validation, skipped trades without bars', () => {
 });
 t('study only reads: no order, no broker trading call, no secrets, no write other than the one kv key from the loader; wired once, behind an empty-key check', () => {
   assert.ok(!/require\(|process\.env|\/orders|POST|apTrade|supabase|APCA|fetch\(/i.test(SRC.replace(/\/\*[\s\S]*?\*\//, '')), 'no requires, env, orders, network of its own');
-  assert.ok(/if \(await kget\('bt42'\)\) return; await kset\('bt42', await require\('\.\/study_auto_replay\.js'\)\(ap, async \(\) =>/.test(SRV), 'server.js runs it once and saves bt42'); assert.strictEqual((SRV.match(/kset\('bt42'/g) || []).length, 1);
+  assert.ok(/if \(await kget\('bt42'\)\) return; await kset\('bt42', await require\('\.\/studies\/study_auto_replay\.js'\)\(ap, async \(\) =>/.test(SRV), 'server.js runs it once and saves bt42'); assert.strictEqual((SRV.match(/kset\('bt42'/g) || []).length, 1);
 });
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.log('FAIL ' + n + '\n' + (e && e.stack || e)); } } console.log(pass + '/' + tests.length + ' passed'); process.exit(pass === tests.length ? 0 : 1); })();

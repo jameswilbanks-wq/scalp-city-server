@@ -1,6 +1,6 @@
 /* AUTO stop-floor shadow (auto_floor_shadow.js; James 2026-12-04: "stop floor", then "yes" to the forward shadow): offline tests. Run: node test/auto_floor_shadow.test.js */
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), R = require('../auto_rules.js'), S = require('../auto_floor_shadow.js'), tests = [], t = (n, f) => tests.push([n, f]);
+const assert = require('assert'), fs = require('fs'), path = require('path'), R = require('../src/auto_rules.js'), S = require('../src/auto_floor_shadow.js'), tests = [], t = (n, f) => tests.push([n, f]);
 const DAY = '2026-12-04', T0 = Date.parse('2026-12-04T15:39:33Z');
 function rig(levels, store) {
   const st = { now: T0 + 5000, bid: 2.30, u: 730.52, store: store || {}, uOk: true, levels };
@@ -35,7 +35,7 @@ t('a restart reloads the saved day and carries on; the real exit is attached', a
   h.rec.autok.trades.push({ sym: 'SPY', entryT: new Date(T0).toISOString(), exitT: 'x', exitBid: 1.95, pnl: -42, reason: 'stock stop', exitU: 731.28, stopU: 731.25 }); h.rec.autok.open = []; const y = (await h.step()).trades[0]; assert.strictEqual(y.real.pnl, -42);
 });
 t('no order path: the module only reads, and imports nothing but the rules and the live exit function', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'auto_floor_shadow.js'), 'utf8').split('\n').filter(l => !/^\s*\/\*|^\s*\*|^'use strict'/.test(l)).join('\n');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src/auto_floor_shadow.js'), 'utf8').split('\n').filter(l => !/^\s*\/\*|^\s*\*|^'use strict'/.test(l)).join('\n');
   assert.deepStrictEqual((src.match(/require\('[^']+'\)/g) || []).sort(), ["require('./auto_live.js')", "require('./auto_rules.js')"]);
   assert.ok(!/process\.env|placeOrder|place_order|\.post\(|fetch\(|\/orders/.test(src), 'order or network call found');
 });

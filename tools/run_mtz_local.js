@@ -1,15 +1,16 @@
 /* MTZ steps 1-2 local runner (docs/mtz-demand-zone-spec.md). RESEARCH ONLY: reads the cached bt38 SIP bars on this PC; no network, no keys, no orders, no server, no Supabase.
    Counts signals and draws 15 setups. It computes NO exits and NO returns. The holdout (2025 on) is never opened: only the 2016-2024 files are read and the cutoff is applied before any computation.
-   Run: node run_mtz_local.js            (counts + charts)
-        node run_mtz_local.js --verify   (also re-derives every entry, all arms, from data cut off at its entry minute) */
+   Run: node tools/run_mtz_local.js            (counts + charts)
+        node tools/run_mtz_local.js --verify   (also re-derives every entry, all arms, from data cut off at its entry minute) */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const M = require('./study_mtz.js'), { prep, rng } = require('./study_sig.js');
-const ROOT = path.join(__dirname, 'harness_local'), CACHE = path.join(ROOT, 'sig', 'cache'), OUT = path.join(ROOT, 'mtz', 'out');
+const REPO = path.join(__dirname, '..');
+const M = require('../studies/study_mtz.js'), { prep, rng } = require('../studies/study_sig.js');
+const ROOT = path.join(REPO, 'harness_local'), CACHE = path.join(ROOT, 'sig', 'cache'), OUT = path.join(ROOT, 'mtz', 'out');
 const SYMS = ['SPY', 'QQQ'], YEARS = [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024], CUTOFF = '2024-12-31', SEED = 20261128, N_PLOTS = 15, SPACING = 45;
 const period = day => day <= '2021-12-31' ? 'dev' : 'val';
 const calendar = JSON.parse(fs.readFileSync(path.join(ROOT, 'ger', 'calendar.json'), 'utf8'));
-const sha = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, f))).digest('hex');
+const sha = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(REPO, f))).digest('hex');
 
 function load(sym) {
   const raw = { t: [], o: [], h: [], l: [], c: [], v: [] };
@@ -107,7 +108,7 @@ body{background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;margin:
 
 (function main() {
   fs.mkdirSync(OUT, { recursive: true });
-  const verify = process.argv.includes('--verify'), data = {}, summary = { spec: sha('docs/mtz-demand-zone-spec.md'), engine: sha('study_mtz.js'), runner: sha('run_mtz_local.js'), cutoff: CUTOFF, seed: SEED, syms: {} };
+  const verify = process.argv.includes('--verify'), data = {}, summary = { spec: sha('docs/mtz-demand-zone-spec.md'), engine: sha('studies/study_mtz.js'), runner: sha('tools/run_mtz_local.js'), cutoff: CUTOFF, seed: SEED, syms: {} };
   for (const sym of SYMS) {
     const L = load(sym), res = M.run(L.bars); data[sym] = { bars: L.bars, res };
     const entries = {}; for (const a of Object.keys(M.ARMS)) { const s = res.decisions.filter(d => d.arm === a && d.ok); const stop = s.map(d => d.entry - d.stop); entries[a] = { medianStopDistance: median(stop), medianPlannedRR: median(s.map(d => d.rr)), medianCost012InR: median(stop.map(x => 0.12 / x)) }; }

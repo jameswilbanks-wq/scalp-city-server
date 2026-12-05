@@ -1,7 +1,7 @@
 /* study_csk_variable.js (bt43, read-only, spec docs/csk-variable-entry-study-spec.md): entry rules, no lookahead, warm-up, resume, storage keys, criteria. Synthetic data and a mock Alpaca only; no network, no keys.
    Run: node test/csk_variable.test.js   James 2026-12-04: "yes, let's test it" */
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), S = require('../study_csk_variable.js');
+const assert = require('assert'), fs = require('fs'), path = require('path'), S = require('../studies/study_csk_variable.js');
 const ROOT = path.join(__dirname, '..'), tests = [], t = (n, f) => tests.push([n, f]);
 
 t('V0 is the live rule: short strike = round(p x 1.0045); a strike not above price is skipped and counted', () => {
@@ -57,7 +57,7 @@ t('loader (mock market): warm-up dropped, A10 uses only PRIOR sessions, M uses o
   const w4 = mkAp(), d = await S(w4.ap, null, null, kset, Object.assign({ kget }, base)); assert.ok(d.resumed && d.rows.length === 4); assert.strictEqual(w4.calls.filter(p => p.includes('options')).length, 0, 'resume must not refetch option bars');
 });
 t('no order path, no bt36 key, kv key bt43/bt43p only, criteria and spec constants present', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'study_csk_variable.js'), 'utf8'), code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const src = fs.readFileSync(path.join(ROOT, 'studies/study_csk_variable.js'), 'utf8'), code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   ['/orders', 'apTrade', 'POST', 'fetch(', 'process.env', 'https://', 'supabase', 'APCA'].forEach(w => assert.ok(!code.includes(w), 'forbidden: ' + w));
   assert.ok(!/bt36/.test(code)); assert.ok(/opts\.key \|\| 'bt43'/.test(code));
   ['c1_avgDay', 'c2_worst5', 'c3_lock_worstDay', 'c4_fires', 'c5_avgDay03', 'c6_diff_ci99', 'c7_plateau', 'improves'].forEach(w => assert.ok(code.includes(w), w));

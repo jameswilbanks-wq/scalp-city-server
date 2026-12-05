@@ -1,6 +1,6 @@
 /* CVR study logic on synthetic bars (spec: docs/knowledge/cvr-spec-2026-12-02.md). Plain Node: node test/cvr.test.js */
 'use strict';
-const assert = require('assert'), C = require('../study_cvr.js');
+const assert = require('assert'), C = require('../studies/study_cvr.js');
 const tests = [], t = (n, f) => tests.push([n, f]);
 const bar = (i, o, h, l, c, v, day) => ({ day: day || '2023-03-01', min: 570 + 15 * i, o, h, l, c, v: v || 1000 });
 /* 20 quiet bars, then climax (up) at 20, bearish confirmation at 21, entry bar 22 opens 102.0; short, stop 103, risk 1.0, target 100.5 */

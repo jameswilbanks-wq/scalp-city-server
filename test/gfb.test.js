@@ -1,6 +1,6 @@
 /* GFB Stage 0 study logic on synthetic data (spec: docs/gfb-gamma-fly-spec.md section 5; rules frozen in the header of study_gfb.js). No network, no keys. Run: node test/gfb.test.js */
 'use strict';
-const assert = require('assert'), G = require('../study_gfb.js');
+const assert = require('assert'), G = require('../studies/study_gfb.js');
 const tests = [], t = (n, f) => tests.push([n, f]);
 const near = (a, b, e) => assert.ok(Math.abs(a - b) <= (e || 1e-9), a + ' vs ' + b);
 // A day with legs priced by a function of strike; bars every minute from 13:20 (800) to 15:46 (946), start-stamped.

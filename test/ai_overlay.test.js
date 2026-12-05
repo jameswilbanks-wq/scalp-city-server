@@ -1,7 +1,7 @@
 'use strict';
 /* Safety tests for ai_overlay.js, ported from the Python prototype's SafetyTests. Run: node test/ai_overlay.test.js */
 const assert = require('assert');
-const overlay = require('../ai_overlay.js');
+const overlay = require('../src/ai_overlay.js');
 
 function demoSnapshot(now) {
   now = now == null ? Date.now() / 1000 : now;

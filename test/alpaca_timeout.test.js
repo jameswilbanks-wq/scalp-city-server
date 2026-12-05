@@ -2,7 +2,7 @@
    The limits are shortened for the test. server.js is never loaded or started. Run: node test/alpaca_timeout.test.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), http = require('http');
-const CSKO = require('../csk_orders.js');
+const CSKO = require('../src/csk_orders.js');
 const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8').replace(/\r\n/g, '\n');
 const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, 'cannot locate ' + a); return src.slice(i, j); };
 const fnSrc = name => { const i = src.indexOf('async function ' + name + '('), j = src.indexOf('\n}\n', i); assert.ok(i > 0 && j > i, name); return src.slice(i, j + 3); };

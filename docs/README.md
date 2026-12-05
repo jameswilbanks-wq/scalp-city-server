@@ -32,7 +32,20 @@ Study ids (`btNN`) are the saved result keys in Supabase `scalp.kv`.
 ## 3. `knowledge/` (research notes, not rules)
 Algo-lines notes and video summaries (`algo-levels.md`, `algo-lines-*`), CSK reviews (`csk-*`), `cvr-spec-2026-12-02.md`, `gex-usage.md`, and two chart-replay image sets (`replay-sample/`, `replay-v2/`).
 
+## Code layout (changed 2026-12-05; files moved with `git mv`, history preserved)
+| Where | What |
+|---|---|
+| `server.js` | The only JavaScript at the repo root. Render starts `node server.js` |
+| `src/` | Live modules loaded by `server.js`: `engine`, `orb15`, `ai_overlay`, `orderflow`, `signals`, `levels_ext`, `man_alerts`, `hold_overnight`, `openlog`, `csk_orders`, `gfb_shadow`, `spy_scalp_paper`, and the AUTO modules `auto_rules`, `auto_live`, `auto_shadow`, `auto_floor_shadow` |
+| `studies/` | Every `study_*.js` and `study0dte*.js` harness, plus their helpers `orpb.js` and `sweepvar.js`. `server.js` launches the server-side ones lazily after boot, once each, and saves to `scalp.kv` |
+| `tools/` | Local-only research runners: `node tools/run_<name>_local.js` (read the gitignored `harness_local/` cache) |
+| `test/` | Node tests. `npm test` runs all. `require_paths.test.js` guards the layout |
+| repo root, Python | `spy_*.py`, `moomoo_*.py`, `requirements-triple-rsi.txt` and the Triple RSI folders stay at the root (see below) |
+
+**Old names:** older docs, frozen specs, EXPERIMENT_LOG entries and commit messages cite the old root names (for example `study_sig.js`, `engine.js`, `run_scan_local.js`). Add the folder: `study_*` and `study0dte*` are in `studies/`, `run_*_local.js` in `tools/`, every other old root `.js` in `src/`. The frozen specs themselves were not edited.
+
 ## Path-stability notes (read before moving anything)
-- Dozens of code comments (including in `server.js`) and the study headers cite `docs/<name>-spec.md` by path. Moving a spec means updating those in the same commit.
+- Specs stay in `docs/`: dozens of code comments and study headers cite `docs/<name>-spec.md` by path, so moving a spec means updating those in the same commit (not done; they were not moved).
+- `tools/run_*_local.js` hash their input files by repo-relative name (for example `src/auto_rules.js`) into the saved result, so a run after 2026-12-05 records the new names.
 - The Render cron `triple-rsi-dryrun` runs from the repo root: build `pip install -r requirements-triple-rsi.txt`, start `python -m execution.triple_rsi_paper --once`. The folders `strategies/`, `backtests/`, `execution/`, `config/`, `reports/`, `tests/`, `data/` and the file `requirements-triple-rsi.txt` must stay at the repo root unless the cron's build and start commands are changed in Render first.
 - Large local-only data (`harness_local/`, `gfb_data/`, `spy_quotes/`, `.venv-trsi/`, `.playwright-mcp/`) is gitignored and never deployed.

@@ -2,10 +2,10 @@
 /* Smoke tests for sweepvar.js and study_sweep_variants.js (bt30) on SYNTHETIC data only: nothing here proves anything about real results.
    Run: node test/sweepvar_smoke.test.js */
 const assert = require('assert');
-const SV = require('../sweepvar.js');
-const study = require('../study_sweep_variants.js');
+const SV = require('../studies/sweepvar.js');
+const study = require('../studies/study_sweep_variants.js');
 const H = study.helpers;
-const Engine = require('../engine.js');
+const Engine = require('../src/engine.js');
 
 let ok = 0;
 const pending = [];

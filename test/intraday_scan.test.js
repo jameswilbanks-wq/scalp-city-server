@@ -1,6 +1,6 @@
 /* bt47 intraday signal scan (docs/intraday-signal-scan-spec.md; James 2026-12-04: "let's do 1,2,3,4 and 5 ..."): offline tests of the pure parts. Run: node test/intraday_scan.test.js */
 'use strict';
-const assert = require('assert'), X = require('../study_intraday_scan.js'), tests = [], t = (n, f) => tests.push([n, f]);
+const assert = require('assert'), X = require('../studies/study_intraday_scan.js'), tests = [], t = (n, f) => tests.push([n, f]);
 // build a one-day P from a bar generator g(min, k) -> { o, h, l, c, v } or null; days = [{ day, gen }]
 function mk(days, closeMin) {
   const bars = [], dl = [];

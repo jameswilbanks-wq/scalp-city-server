@@ -1,7 +1,7 @@
 /* Climax Volume Reversal (CVR) study. Spec frozen in docs/knowledge/cvr-spec-2026-12-02.md BEFORE any data was run.
    Research only: reads bar files, sends nothing, places no order. Not for deploy.
-   Usage:  node study_cvr.js fetch SPY 2021-01-04 2024-12-31   (needs APCA_API_KEY_ID and APCA_API_SECRET_KEY in the local environment; never printed)
-           node study_cvr.js run                               (dev sample only; reads cvr_data/<SYM>.json)  */
+   Usage:  node studies/study_cvr.js fetch SPY 2021-01-04 2024-12-31   (needs APCA_API_KEY_ID and APCA_API_SECRET_KEY in the local environment; never printed)
+           node studies/study_cvr.js run                               (dev sample only; reads cvr_data/<SYM>.json)  */
 'use strict';
 const fs = require('fs'), path = require('path');
 const DEV = { from: '2021-01-04', to: '2024-12-31' };
@@ -85,7 +85,7 @@ async function fetchBars(sym, from, to) {
 }
 
 if (require.main === module) (async () => {
-  const [cmd, a, b, c] = process.argv.slice(2), dir = path.join(__dirname, 'cvr_data');
+  const [cmd, a, b, c] = process.argv.slice(2), dir = path.join(__dirname, '..', 'cvr_data');
   if (cmd === 'fetch') { fs.mkdirSync(dir, { recursive: true }); const bars = await fetchBars(a, b, c); fs.writeFileSync(path.join(dir, a + '.json'), JSON.stringify(bars)); console.log(a, bars.length, 'bars saved'); }
   else if (cmd === 'run') {
     for (const sym of ['SPY', 'QQQ']) {

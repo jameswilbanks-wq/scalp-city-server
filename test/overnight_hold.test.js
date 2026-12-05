@@ -1,7 +1,7 @@
 /* HOLD OVERNIGHT for James's manual book (rules approved 2026-11-30, build ordered 2026-12-01). Offline: hold_overnight.js runs with a fake clock; server.js and public/deck.html are read as text; setHold is run with stubs. No network, broker or database. */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const HO = require('../hold_overnight.js');
+const HO = require('../src/hold_overnight.js');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8').replace(/\r\n/g, '\n'), HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'deck.html'), 'utf8').replace(/\r\n/g, '\n');
 const tests = []; const t = (n, f) => tests.push([n, f]);
 function fn(name) { let i = SRC.indexOf('async function ' + name + '('); if (i < 0) i = SRC.indexOf('function ' + name + '('); assert.ok(i >= 0, 'missing ' + name); let d = 0; for (let k = SRC.indexOf('{', i); k < SRC.length; k++) { if (SRC[k] === '{') d++; else if (SRC[k] === '}') { d--; if (d === 0) return SRC.slice(i, k + 1); } } throw new Error('unbalanced ' + name); }
@@ -141,7 +141,7 @@ t('manageManB itself (real code, stub quotes): held trade Friday 15:59 stays; cl
 });
 t('server: guest books, AUTO and strategy books are unchanged (no hold in their code)', () => {
   assert.ok(!/hold/i.test(fn('manageSon')) && !/hold/i.test(fn('manageGf')) && !/hold/i.test(fn('manageOrb')));
-  assert.ok(!/\.hold/.test(fs.readFileSync(path.join(__dirname, '..', 'auto_live.js'), 'utf8')));
+  assert.ok(!/\.hold/.test(fs.readFileSync(path.join(__dirname, '..', 'src/auto_live.js'), 'utf8')));
   assert.ok(/guest: true/.test(SRC) && !/gfk[^\n]*hold/.test(SRC));
 });
 t('page: the switch is James-only, off until two taps, only for a later expiry, posts to /api/hold, shows "held from"', () => {

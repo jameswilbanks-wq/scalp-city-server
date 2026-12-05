@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
 let pass = 0; const t = async (n, f) => { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.error('FAIL ' + n + '\n' + (e && e.stack || e)); process.exitCode = 1; } };
-const OL = require('../openlog.js');
+const OL = require('../src/openlog.js');
 const tick = () => new Promise(r => setTimeout(r, 5));
 const T0 = Date.parse('2026-11-30T15:00:00Z'), pos = () => ({ sym: 'SPY260930C00500000', t0: T0, trig: 'orb5' });
 
@@ -51,7 +51,7 @@ const T0 = Date.parse('2026-11-30T15:00:00Z'), pos = () => ({ sym: 'SPY260930C00
     const site = 'p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null };';
     const n = src.split(site).length - 1, w = src.split(site + ' try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {}').length - 1;
     assert.strictEqual(n, 6); assert.strictEqual(w, 6);
-    assert.ok(src.includes("const OL = require('./openlog.js');") && src.includes('OL.init(kget, kset);'));
+    assert.ok(src.includes("const OL = require('./src/openlog.js');") && src.includes('OL.init(kget, kset);'));
   });
   console.log(pass + ' passed');
 })();

@@ -1,7 +1,7 @@
 /* AUTO book, live version 2 (James 2026-11-28). Offline: the engine (auto_live.js) runs with stubbed quotes, prices and option picker; the server wiring and the page are read from server.js and public/deck.html; the real request handler is run with stubs for the access tests. No network, broker or database. */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const A = require('../auto_live.js');
+const A = require('../src/auto_live.js');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8').replace(/\r\n/g, '\n'), HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'deck.html'), 'utf8').replace(/\r\n/g, '\n');
 const tests = []; const t = (n, f) => tests.push([n, f]);
 function fn(name) { let i = SRC.indexOf('async function ' + name + '('); if (i < 0) i = SRC.indexOf('function ' + name + '('); assert.ok(i >= 0, 'missing ' + name); let d = 0; for (let k = SRC.indexOf('{', i); k < SRC.length; k++) { if (SRC[k] === '{') d++; else if (SRC[k] === '}') { d--; if (d === 0) return SRC.slice(i, k + 1); } } throw new Error('unbalanced ' + name); }
@@ -167,7 +167,7 @@ t('server: the switch is a positive flag set only by POST /api/autoday after the
   assert.strictEqual(SRC.split('autoOn = ').length - 1, 1, 'nothing else sets it'); assert.ok(!/autoOn/.test(fn('newRec')));
 });
 t('server: the auto code places no broker order, and the tick, close button, risk cap and heartbeat include it', () => {
-  const blk = SRC.slice(SRC.indexOf('/* AUTO BOOK (James 2026-11-28'), SRC.indexOf('async function manageAuto()')) + fs.readFileSync(path.join(__dirname, '..', 'auto_live.js'), 'utf8');
+  const blk = SRC.slice(SRC.indexOf('/* AUTO BOOK (James 2026-11-28'), SRC.indexOf('async function manageAuto()')) + fs.readFileSync(path.join(__dirname, '..', 'src/auto_live.js'), 'utf8');
   assert.ok(!/apTrade\(|alpacaBuy|alpacaSell|place_|\/v2\/orders/.test(blk), 'no order call');
   assert.ok(/try \{ if \(open\) await AUTO\.look\(P\.sg, P\.sgAt\); await manageAuto\(\);/.test(SRC)); assert.ok(/const MANUAL_BOOKS = \{ auto: \['autok', \(\) => AUTO\.manage\(\)\]/.test(SRC)); assert.ok(/autok: n\('autok'\)/.test(SRC));
   assert.ok(!/AUTO\.|manageAuto|autok/.test(fn('sigTick')), 'the signal board stays display only');

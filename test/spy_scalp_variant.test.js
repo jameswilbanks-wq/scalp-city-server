@@ -2,7 +2,7 @@
    Proves: the default (ssc) engine still uses 150 and the key 'ssc'; the variant uses 300 and its own key; nothing else differs; the server wires ssc2 with cap 300 and leaves the ssc line unchanged.
    Run: node test/spy_scalp_variant.test.js   (no network, no keys) */
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), S = require('../spy_scalp_paper.js');
+const assert = require('assert'), fs = require('fs'), path = require('path'), S = require('../src/spy_scalp_paper.js');
 const ROOT = path.join(__dirname, '..'), tests = [], t = (n, f) => tests.push([n, f]);
 const DAY = '2026-12-04', T0 = S.etMs(DAY, 600), SYM = 'SPY261204P00732000';
 const pending = () => { const s = S.newState(); s.pending = { sym: SYM, t: T0, side: 'P', close: 732.23, rej: {} }; return s; };
@@ -43,7 +43,7 @@ t('server.js wiring: SSCP unchanged (no key, no cap); SSCP2 has key ssc2, cap 30
   assert.ok(!/SSCP2/.test(src.slice(i, k)), 'deck/history code must not read SSCP2'); assert.ok(/kscan\('ssc:'/.test(src.slice(j, k)), "history still scans 'ssc:' only");
 });
 t('the variant module still has no order path (same forbidden words as the frozen book test)', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'spy_scalp_paper.js'), 'utf8'), code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const src = fs.readFileSync(path.join(ROOT, 'src/spy_scalp_paper.js'), 'utf8'), code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   ['/orders', 'paper-api', 'apTrade', 'POST', 'fetch(', 'require(', 'process.env', 'https://', 'supabase', 'APCA'].forEach(w => assert.ok(!code.includes(w), 'forbidden word: ' + w));
 });
 

@@ -1,7 +1,7 @@
 /* CSK real order path (csk_orders.js) test, against a MOCK broker. No network, no orders, no keys. Behaviour under test: mleg payloads, D1 price ladders, order state machine (entry, ladder timeouts, fill/cancel race, idempotent adoption, rejects, exits, cutoff), risk checks, reconciliation, D2 pre-close rule, module source guard. No existing test for this module. Run: node test/cskreal.test.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const C = require('../csk_orders.js');
+const C = require('../src/csk_orders.js');
 let pass = 0; const tests = []; const t = (n, f) => tests.push([n, f]);
 class Broker { constructor() { this.orders = {}; this.n = 0; this.placed = []; this.failPlace = null; }
   api() { return { place: async p => { if (this.failPlace) { const e = this.failPlace; this.failPlace = null; throw e; } const id = 'o' + (++this.n); this.orders[id] = { id, status: 'new', filled_qty: '0', client_order_id: p.client_order_id, payload: p }; this.placed.push(p); return { id }; },
@@ -96,5 +96,5 @@ t('reconciliation ignores expired spreads (Alpaca lists expired legs until its o
   const b = new Broker(), R = mk(); await C.advance(R, ctxOf(b, 0)); b.fill('o1', -0.58); await C.advance(R, ctxOf(b, 10)); const good = [{ symbol: R.short, qty: '1', side: 'short' }, { symbol: R.long, qty: '1', side: 'long' }];
   assert.ok(C.reconcile([R], [], [good[1]]).some(p => /missing position/.test(p))); C.settleReal(R, 0, 99); assert.deepStrictEqual(C.reconcile([R], [], good), []); assert.deepStrictEqual(C.reconcile([R], [], []), []);
 });
-t('module source guard: no network, env, require or URLs in csk_orders.js', () => { const src = fs.readFileSync(path.join(__dirname, '..', 'csk_orders.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''); assert.ok(!/fetch\(|process\.env|require\(|https?:\/\//.test(src)); });
+t('module source guard: no network, env, require or URLs in csk_orders.js', () => { const src = fs.readFileSync(path.join(__dirname, '..', 'src/csk_orders.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''); assert.ok(!/fetch\(|process\.env|require\(|https?:\/\//.test(src)); });
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.error('FAIL ' + n + '\n' + (e && e.stack || e)); process.exitCode = 1; } } console.log(pass + '/' + tests.length + ' passed'); })();

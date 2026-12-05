@@ -2,7 +2,7 @@
    Runs offline: fake trade pages, fake clock. */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const OF = require('../orderflow.js');
+const OF = require('../src/orderflow.js');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'deck.html'), 'utf8');
 const tests = []; const t = (n, f) => tests.push([n, f]);
 const T0 = Date.parse('2026-11-30T15:30:20.000Z');

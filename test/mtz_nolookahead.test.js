@@ -1,8 +1,8 @@
 /* MTZ steps 1-2: no-look-ahead tests (docs/mtz-demand-zone-spec.md sections 4, 6.1, 11). Pure: synthetic bars, plus the local bt38 cache (dev years only) when present. Run: node test/mtz_nolookahead.test.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const M = require('../study_mtz.js');
-const { prep, rng } = require('../study_sig.js');
+const M = require('../studies/study_mtz.js');
+const { prep, rng } = require('../studies/study_sig.js');
 const tests = []; const t = (n, f) => tests.push([n, f]);
 
 /* ---- synthetic market: random walk with trend regimes and occasional bursts, so zones and signals occur ---- */
@@ -52,7 +52,7 @@ function checkInvariance(engine, bars, nRandom, nEach, seed, opts) {
   return { full, n: list.length };
 }
 /* load a copy of the engine with one deliberate leak planted, to prove the tests can see it */
-function leaky(from, to) { const src = fs.readFileSync(path.join(__dirname, '..', 'study_mtz.js'), 'utf8'); assert.ok(src.includes(from), 'leak anchor missing: ' + from); const m = { exports: {} }; new Function('module', 'require', src.replace(from, to))(m, require); return m.exports; }
+function leaky(from, to) { const src = fs.readFileSync(path.join(__dirname, '..', 'studies/study_mtz.js'), 'utf8'); assert.ok(src.includes(from), 'leak anchor missing: ' + from); const m = { exports: {} }; new Function('module', 'require', src.replace(from, to))(m, require); return m.exports; }
 
 const S = synth(600, 7), OPEN_FILTER = { cfg: { minRR: 0 } }; // reward filter off in ONE test pass only, so more setups reach the entry step; never used on study counts
 
@@ -120,7 +120,7 @@ t('one trade per zone and per base bar; A3 is exactly the A5 setups whose trend 
   assert.strictEqual(r.zones.filter(z => z.end === 'dead: 30m close below').length, 0);
 });
 t('the engine holds no exit, profit or return calculation (steps 1-2 only)', () => {
-  const code = fs.readFileSync(path.join(__dirname, '..', 'study_mtz.js'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  const code = fs.readFileSync(path.join(__dirname, '..', 'studies/study_mtz.js'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
   assert.ok(!/pnl|profit|exitPx|exitPrice|rMultiple|\bwin\b|1530/i.test(code));
 });
 t('REAL data (SPY 2016-2017 from the local cache): truncation and future-scramble invariance', () => {

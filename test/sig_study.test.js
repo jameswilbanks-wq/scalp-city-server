@@ -1,9 +1,9 @@
 /* bt38 signal confluence study (study_sig.js, run_sig_local.js) test. Behaviour under test: session/calendar/cutoff prep; decision points every 5 minutes from 10:00 to 30 minutes before the close, entry at the NEXT bar's open, exit H minutes later capped at the session's last bar; no look-ahead (changing bars after a decision never changes that decision's signal vector); direction-adjusted excess return against the same-period unconditional mean; day-clustered bootstrap; shifted-signal null; the six pre-set verdict criteria; the dev stage never reads a holdout record; and the study and runner can never reach an order, a broker or the live server. Synthetic bars, no network. Run: node test/sig_study.test.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const S = require('../study_sig.js');
+const S = require('../studies/study_sig.js');
 let pass = 0; const tests = []; const t = (n, f) => tests.push([n, f]);
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'study_sig.js'), 'utf8'), RUN = fs.readFileSync(path.join(__dirname, '..', 'run_sig_local.js'), 'utf8');
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'studies/study_sig.js'), 'utf8'), RUN = fs.readFileSync(path.join(__dirname, '..', 'tools/run_sig_local.js'), 'utf8');
 
 const DAYS = ['2020-01-06', '2020-01-07', '2020-01-08', '2020-01-09', '2020-01-10', '2020-01-13', '2020-01-14', '2020-01-15', '2020-01-16', '2020-01-17', '2020-01-21', '2020-01-22', '2020-01-23', '2020-01-24']; // January: ET = UTC-5, no DST; 01-20 is a holiday (not a session)
 const CAL = DAYS.map(d => ({ date: d, open: '09:30', close: d === '2020-01-24' ? '13:00' : '16:00' }));
@@ -92,7 +92,7 @@ t('ladder and light bookkeeping: buy k counts records with exactly k signals at 
   assert.strictEqual(a.all['30'].buy.n, 1); assert.ok('neff' in a.corr && 'mean' in a.corr && Array.isArray(a.corr.m) && a.corr.names.length === 5); assert.ok(Math.abs(S.spearman([1, 2, 3, 4], [1, 2, 3, 4]) - 1) < 1e-12 && S.spearman([1, 2], [1, 2]) === null);
 });
 t('source guard: the study is pure (only requires signals.js; no network, env, file, order or broker call); the runner talks to the Alpaca DATA host with GET only and never prints a key', () => {
-  const code = SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1'); assert.deepStrictEqual((code.match(/require\([^)]*\)/g) || []), ["require('./signals.js')"]);
+  const code = SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1'); assert.deepStrictEqual((code.match(/require\([^)]*\)/g) || []), ["require('../src/signals.js')"]);
   assert.ok(!/fetch\(|https?:|process\.|alpaca|place_|writeFile|readFile|rh\(|kset|kget|\.env/i.test(code), 'pure');
   const rc = RUN.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1'); assert.ok(/data\.alpaca\.markets/.test(rc) && !/paper-api|api\.alpaca\.markets|onrender|supabase|robinhood/i.test(rc), 'data host only'); assert.ok(/method: 'GET'/.test(rc) && !/method: 'POST'|method: 'DELETE'|method: 'PUT'|method: 'PATCH'/.test(rc), 'GET only');
   assert.ok(!/console\.(log|error)\([^)]*\b(AK|AS)\b/.test(rc), 'keys are never printed'); assert.ok(/status --porcelain/.test(rc) && /clean committed tree/.test(rc), 'final needs a clean tree'); assert.ok(/cutoffDay: cmd === 'dev' \? study\.SPLIT/.test(rc), 'dev has a hard cutoff');

@@ -3,7 +3,7 @@
    Two signal sets are analysed from the same decision points: S7 = all seven board signals, light at 4 or more agreeing (PRIMARY); S5 = the original first five signals, light at 3 or more (replication of the board that ran on 2026-11-27).
    Input per symbol: raw columns {t:[ms bar start], o:[], h:[], l:[], c:[], v:[]} (Alpaca SIP, adjustment=all). Outcome = underlying move in basis points; option P&L is NOT modelled (spec section 5). */
 'use strict';
-const { computeSignals } = require('./signals.js');
+const { computeSignals } = require('../src/signals.js');
 
 const SPLIT = '2023-12-31', OPEN = 570, CLOSE = 960, WARM_DAYS = 5, WIN_DAYS = 3, SLOT_FROM = 600, SLOT_STEP = 5, TAIL = 30, MIN_N = 300;
 const HZ = ['15', '30', '60', 'close'], HMIN = { '15': 15, '30': 30, '60': 60 }, NAMES = ['vwap', 'orb', 'rsi', 'ema', 'ihh', 'macd', 'bb'];

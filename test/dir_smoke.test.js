@@ -1,7 +1,7 @@
 /* bt34 daily-direction Stage 0 (study_dir.js) test: indicator votes, no lookahead, skip rules, metrics, pass criteria, source guard. Synthetic data only. No network, no orders. No existing test for this module (orpb_smoke covers a different study). Run: node test/dir_smoke.test.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const H = require('../study_dir.js').helpers;
+const H = require('../studies/study_dir.js').helpers;
 let pass = 0; const tests = []; const t = (n, f) => tests.push([n, f]);
 // one session of minute bars 570..959; px(min) gives the close, bars are flat-ish around it
 const day = (px, o) => { o = o || {}; const a = []; for (let m = o.start || 570; m < 960; m++) { const c = px(m); a.push({ min: m, o: o.open !== undefined && m === 570 ? o.open : c, h: c + 0.05, l: c - 0.05, c, v: o.vol === undefined ? 100 : o.vol }); } return a; };
@@ -70,6 +70,6 @@ t('bootstrap deterministic and verdict leads with the Stage 0 line', () => {
   const x = [1, -2, 3, 4, -1, 2, 5, 0, 1, 2]; assert.deepStrictEqual(H.bootCI(x, 500, 5), H.bootCI(x, 500, 5)); const an = H.analyze({ SPY: rowsFor(300, i => (i % 2 ? 0.004 : -0.003)) }); assert.ok(/^Stage 0/.test(H.verdict(an)[0])); assert.ok(/NO variant passed/.test(H.verdict(an)[0]));
 });
 t('source guard: no order endpoint, no require(), only bt34/bt34p keys', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'study_dir.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''); assert.ok(!/\/v2\/orders|alpacaBuy|alpacaSell|apTrade|require\(|process\.env/.test(src)); assert.ok(/'bt34'/.test(src) && !/kset\('(?!bt34)/.test(src));
+  const src = fs.readFileSync(path.join(__dirname, '..', 'studies/study_dir.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''); assert.ok(!/\/v2\/orders|alpacaBuy|alpacaSell|apTrade|require\(|process\.env/.test(src)); assert.ok(/'bt34'/.test(src) && !/kset\('(?!bt34)/.test(src));
 });
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.error('FAIL ' + n + '\n' + (e && e.stack || e)); process.exitCode = 1; } } console.log(pass + '/' + tests.length + ' passed'); })();

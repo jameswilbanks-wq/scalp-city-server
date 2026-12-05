@@ -1,5 +1,5 @@
 /* GFB exit-time curve (option 3 of James 2026-12-03: "yes to 1, 2 and 3"; proposal docs/gfb-hold-expiry-proposal.md section 5). RESEARCH ONLY, DESCRIPTIVE ONLY: reads Alpaca market data into the local cache gfb_data/, writes nothing to Supabase, no orders,
-   no server.js launcher, not deployed. Run locally: node study_gfb_exit.js fetch SPY | fetch QQQ | run   (fetch needs APCA_API_KEY_ID and APCA_API_SECRET_KEY in the LOCAL environment; they are never printed or stored)
+   no server.js launcher, not deployed. Run locally: node studies/study_gfb_exit.js fetch SPY | fetch QQQ | run   (fetch needs APCA_API_KEY_ID and APCA_API_SECRET_KEY in the LOCAL environment; they are never printed or stored)
    QUESTION: in the Stage 0 data, where between 15:45 and the close does the hold-to-close reference edge appear? Exit at 15:45 (the Stage 0 reference), 15:50, 15:55, 15:59 ET, with modeled fills.
    RULES FROZEN 2026-12-03 BEFORE ANY OF THE NEW BARS WAS FETCHED OR RUN:
    - Cells: variant A (center = the listed strike nearest spot, a tie to the lower), SPY W2 and W3 ($2, $3), QQQ W2 and W3 (0.27% and 0.405% of spot, whole dollars): 4 cells. Entry exactly as Stage 0 (13:30 decision, bars up to 13:29, modeled spread h, credit rule, skips counted).
@@ -9,7 +9,7 @@
    - Data: Stage 0 cache for 13:20-15:45, plus a TAIL file per day and symbol (optx_SYM_YYYY-MM-DD.json = { 'C740': [[startMin, close], ...], ... }) with 1-minute option bars that START 15:46-15:59 ET, for the 6 leg strikes of the 2 cells of that symbol (call center, call center+W2/W3, put center, put center-W2/W3). Days without a tail file are counted as "no tail", not guessed. */
 'use strict';
 const fs = require('fs'), path = require('path'), G = require('./study_gfb.js');
-const DIR = process.env.GFB_DIR || path.join(__dirname, 'gfb_data'), FROM = '2024-03-01', TO = '2026-12-02', SPLIT = '2026-01-01';
+const DIR = process.env.GFB_DIR || path.join(__dirname, '..', 'gfb_data'), FROM = '2024-03-01', TO = '2026-12-02', SPLIT = '2026-01-01';
 const EXITS = [945, 950, 955, 959], CELLS = [['SPY', 2], ['SPY', 3], ['QQQ', 2], ['QQQ', 3]], H = [0.01, 0.03];
 const sleep = ms => new Promise(s => setTimeout(s, ms));
 const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -65,6 +65,6 @@ if (require.main === module) (async () => {
       rows.forEach(r => { const f = x => (x === null ? '  --' : x.toFixed(1)); console.log('W' + r.w + '  ' + r.sp + '    ' + (r.exit === 945 ? '15:45*' : r.exit === 950 ? '15:50 ' : r.exit === 955 ? '15:55 ' : '15:59 ') + ' | ' + String(r.n).padStart(4) + ' ' + String(r.noexit).padStart(5) + ' ' + String(r.skips).padStart(5) + ' ' + String(r.noTail).padStart(6) + ' ' + (r.win === null ? ' --' : (100 * r.win).toFixed(0) + '%') + ' ' + f(r.avg01) + ' ' + f(r.avg03) + ' ' + f(r.worst) + ' ' + f(r.perDay01) + ' ' + f(r.perDay03)); });
       console.log('(* = the Stage 0 15:45 exit, for comparison, not a new variant)'); }
     fs.writeFileSync(path.join(DIR, 'gfb_exit_results.json'), JSON.stringify({ rules: { EXITS, CELLS, H, SPLIT }, rows: all }, null, 1)); console.log('\nsaved gfb_data/gfb_exit_results.json (local only, nothing uploaded)');
-  } else console.log('usage: node study_gfb_exit.js fetch SYM [FROM TO] | run');
+  } else console.log('usage: node studies/study_gfb_exit.js fetch SYM [FROM TO] | run');
 })().catch(e => { console.error(e.message); process.exitCode = 1; });
 module.exports = { tailLegs, mergeTail, cellRows, EXITS, CELLS };

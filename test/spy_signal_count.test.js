@@ -1,6 +1,6 @@
 /* bt45 SPY scalper signal-count study (spec docs/scalper-signal-count-spec.md; James 2026-12-04: "the point of the scalper is to trade maybe 20 times per session day. 0 is unacceptable."): offline tests of the pure parts. Run: node test/spy_signal_count.test.js */
 'use strict';
-const assert = require('assert'), S = require('../study_spy_signal_count.js'), tests = [], t = (n, f) => tests.push([n, f]);
+const assert = require('assert'), S = require('../studies/study_spy_signal_count.js'), tests = [], t = (n, f) => tests.push([n, f]);
 const mkBars = (opts) => { opts = opts || {}; const b = []; for (let m = 571; m <= 695; m++) { if (m === opts.missing) continue; const c = 500 + 0.05 * (m - 571); b.push({ m, c, h: c + 0.02, l: opts.dip === m ? c - 1.0 : c - 0.02, v: 100 }); } return b; };
 t('a pullback bar touching VWAP then a close above it gives a call signal inside the window only', () => {
   const r = S.signalsForDay(mkBars({ dip: 600 })); assert.strictEqual(r.gap, null); assert.ok(r.signals.length >= 1, 'no signal'); assert.ok(r.signals.every(s => s.m >= 585 && s.m < 690), 'outside window'); assert.strictEqual(r.signals[0].side, 'C'); assert.strictEqual(r.signals[0].m, 601); assert.strictEqual(r.signals[0].strike, Math.floor(r.signals[0].close + 0.5));

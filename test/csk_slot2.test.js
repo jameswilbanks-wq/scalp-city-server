@@ -1,6 +1,6 @@
 /* bt36 CSK slot-2 study logic on synthetic rows (spec: docs/csk-slot2-study-spec.md). No network, no keys. Run: node test/csk_slot2.test.js */
 'use strict';
-const assert = require('assert'), S = require('../study_csk_slot2.js');
+const assert = require('assert'), S = require('../studies/study_csk_slot2.js');
 const tests = [], t = (n, f) => tests.push([n, f]);
 const sp = (credit, ks, uEntry, vals) => ({ credit, ks, uEntry, path: vals.map((v, i) => [700 + 5 * i, v, uEntry]) });
 t('trade: expires worthless keeps the credit; 3x on two consecutive bars stops at the second bar; one bar is not enough', () => {
@@ -43,7 +43,7 @@ t('analyze: deterministic, S6 is a reference without criteria, combined day sums
   assert.ok(S.verdict(a).length > 10);
 });
 t('source guard: only reads market data (two GET paths via ap, no order, broker, network or secret of its own), saves only kv bt36/bt36p, launched exactly once from server.js after bt35', () => {
-  const fs = require('fs'), path = require('path'), SRC = fs.readFileSync(path.join(__dirname, '..', 'study_csk_slot2.js'), 'utf8'), SERVER = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const fs = require('fs'), path = require('path'), SRC = fs.readFileSync(path.join(__dirname, '..', 'studies/study_csk_slot2.js'), 'utf8'), SERVER = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const code = SRC.replace(/\/\*[\s\S]*?\*\//g, ''); assert.ok(!/rh\(|apTrade|\/v2\/orders|place_|fetch\(|https?:\/\/|process\.env|api[_-]?key|secret/i.test(code), 'no order, network or secret access of its own');
   assert.deepStrictEqual([...code.matchAll(/ap\('([^']+)'/g)].map(m => m[1]).sort(), ['/v1beta1/options/bars', '/v2/stocks/']);
   assert.ok(/opts\.key \|\| 'bt36'/.test(code)); assert.strictEqual((SERVER.match(/study_csk_slot2\.js/g) || []).length, 1);

@@ -1,5 +1,5 @@
 /* GFB Stage 0 (spec docs/gfb-gamma-fly-spec.md; James 2026-12-03: "yes, use the modeled spread and build it"). 1:30pm ET 0DTE iron butterfly on SPY and QQQ. Variants A and B only, plus the random-center control.
-   RESEARCH ONLY: reads Alpaca market data into a local cache (gfb_data/), writes nothing to Supabase, no orders, no server.js launcher, not deployed. Run locally: node study_gfb.js fetch SYM [FROM TO] | run
+   RESEARCH ONLY: reads Alpaca market data into a local cache (gfb_data/), writes nothing to Supabase, no orders, no server.js launcher, not deployed. Run locally: node studies/study_gfb.js fetch SYM [FROM TO] | run
    RULES FROZEN 2026-12-03 BEFORE ANY DATA WAS FETCHED OR RUN (nothing below is tuned to the reel's 64-68% win rate):
    - Window 2024-03-01 to 2026-12-02 (today excluded). Dev = before 2026-01-01, lock = 2026-01-01 on (reported once). Spot = IEX 1-minute underlying. 13:30 ET decision.
    - Look-ahead: the 13:30 decision (and each exit minute) may use only bars that START at least one minute before it (13:29 or earlier). A bar starting exactly at the decision minute is never used.
@@ -75,7 +75,7 @@ function control(days, wl, ex, h, fee, draws, seed) {
 const pctile = (draws, x) => { const v = draws.filter(y => y !== null); if (!v.length || x === null) return null; return 100 * (v.filter(y => y < x).length + 0.5 * v.filter(y => y === x).length) / v.length; };
 
 // ---------------- data: fetch (local cache) ----------------
-const DIR = process.env.GFB_DIR || path.join(__dirname, 'gfb_data');
+const DIR = process.env.GFB_DIR || path.join(__dirname, '..', 'gfb_data');
 const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
 const et = ms => { const p = {}; fmt.formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; }); return { day: p.year + '-' + p.month + '-' + p.day, min: (+p.hour % 24) * 60 + +p.minute }; };
 const etMs = (day, min) => { let t = Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) + min * 60000 + 5 * 3600000; if (et(t).min !== min) t -= 3600000; return t; };
@@ -170,6 +170,6 @@ if (require.main === module) (async () => {
     for (const sym of ['SPY', 'QQQ']) { const L = loadDays(sym); if (!L) { console.log(sym + ': no cache, run fetch first'); continue; } const t = table(sym, L); R[sym] = t.rows; t.lines.forEach(l => console.log(l)); }
     const lab = labels(R); console.log('\n=== PRELIMINARY LABELS (not recorded; the pass rule is in the header; the event-day and gamma checks are not done) ==='); lab.forEach(l => console.log(l));
     fs.writeFileSync(path.join(DIR, 'gfb_results.json'), JSON.stringify({ rules: { DEC, STALE, H, FEE_STRESS, DRAWS, SEED, SPLIT_END, FROM, TO }, rows: R, labels: lab }, null, 1)); console.log('\nsaved gfb_data/gfb_results.json (local only, nothing uploaded)');
-  } else console.log('usage: node study_gfb.js fetch SYM [FROM TO] | run');
+  } else console.log('usage: node studies/study_gfb.js fetch SYM [FROM TO] | run');
 })().catch(e => { console.error(e.message); process.exitCode = 1; });
 module.exports = { flyOwed, pxAt, snap, centerOf, wingFor, bucketOk, tradeFly, holdRef, stats, bootCI, control, pctile, loadDays, DEC };

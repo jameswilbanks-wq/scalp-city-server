@@ -5,7 +5,7 @@
    shaped like Alpaca's paginated bars response, and checks the study records exactly the trades we built in.
    Run: node test/ib_smoke.test.js */
 const assert = require('assert');
-const studyIB = require('../study_ib.js');
+const studyIB = require('../studies/study_ib.js');
 
 // Build one ET trading day, 2026-03-02 (a Monday, arbitrary), bars every 5 min from 570 (9:30) to 955 (15:55).
 const DAY = '2026-03-02';

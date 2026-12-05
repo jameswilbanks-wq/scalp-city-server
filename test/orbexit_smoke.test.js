@@ -1,7 +1,7 @@
 /* bt27 ORB15 exit study (study_orb_exit.js) test: trade simulator, premium-exit scan and statistics on synthetic data only. No network, no orders. Run: node test/orbexit_smoke.test.js */
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const S = require('../study_orb_exit.js');
+const S = require('../studies/study_orb_exit.js');
 let pass = 0; const tests = []; const t = (n, f) => tests.push([n, f]);
 const T0 = Date.parse('2026-03-02T14:30:00Z'), M = 60000;
 const mkB = over => { const B = []; for (let i = 0; i < 78; i++) B.push(Object.assign({ t: T0 + i * 5 * M, min: 570 + i * 5, o: 100, h: 100.2, l: 99.8, c: 100 }, over && over[i])); return B; };
@@ -66,7 +66,7 @@ t('analyze: V9 needs V3 and a V6/V7 filter to pass alone; with them passing it i
   const lines = S.verdict(a1); assert.strictEqual(lines.length, 12, 'one line per variant: L0, V1-V8, V9a, V9b, V9');
 });
 t('source guard: the study file has no order endpoint or require(), and writes only kv keys bt27/bt27p', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'study_orb_exit.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'studies/study_orb_exit.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/\/v2\/orders|alpacaBuy|alpacaSell|apTrade|require\(/.test(src), 'no orders, no requires'); assert.ok(/kset\(KEY \+ 'p'/.test(src) && /kset\(KEY/.test(src) === true);
 });
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.error('FAIL ' + n + '\n' + (e && e.stack || e)); process.exitCode = 1; } } console.log(pass + '/' + tests.length + ' passed'); })();

@@ -1,9 +1,9 @@
 /* AUTO book, Stage 1: stock history (docs/auto-trade-spec.md section 8). RESEARCH ONLY: pure functions, no network, no env, no orders, no kv. Result unit: underlying move in basis points in the trade direction, minus an assumed cost. Option prices are NOT modelled. */
 'use strict';
-const { computeSignals } = require('./signals.js');
-const LX = require('./levels_ext.js');
+const { computeSignals } = require('../src/signals.js');
+const LX = require('../src/levels_ext.js');
 const SIG = require('./study_sig.js');
-const R = require('./auto_rules.js');
+const R = require('../src/auto_rules.js');
 
 const OPEN = 570, CLOSE = 960, WARM_DAYS = 5, WIN_DAYS = 3, COST = 1.0, COSTS = [0.3, 1.0, 2.0], DRAWS = 500, BOOT = 2000;
 const PERIODS = [{ key: 'older', from: '2016-01-01', to: '2023-12-31' }, { key: 'recent', from: '2024-01-01', to: '2026-11-25' }];
