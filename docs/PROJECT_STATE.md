@@ -27,6 +27,9 @@ Contribution amount not yet set by James. Yields are historical/estimated, not p
 ## 2026-12-05 - CDR condor: exit bug fixed, journal cleaned, real paper mirror built (James)
 CDR's simulated exit was priced on the wrong side and booked every condor as an instant profit; both live trades (2026-11-30, 2026-12-04) were artifacts and are removed. Fixed, and a real 4-leg Alpaca PAPER order mirror added (1 lot, `CDR_REAL_ON=1`, see DECISIONS, RISK_POLICY, RUNBOOK). No valid CDR result exists yet. Watch: the first real condor (rare, about 2 entries in 4 days), its `cdrreal.list` fill, slip and state, and whether Alpaca accepts the 4-leg order as built (the first real send is the proof). A CSK real entry on a contract a live real CDR condor holds is blocked too (added the same day).
 
+## 2026-12-05 - SPY scalper: $30 a day yardstick, bt49 cost study piloted (James)
+James: "yes, do 1 and 2 3. yes, let's start with $30 a day". Study only, no rule or sizing change. bt49 pilot on the 2026-12-04 recording: zero-skill entries lose about $4 to $7 per contract under every tested exit; the live +12c/-8c rule hit its stop 77% of the time. No verdict before 20 recorded sessions. To do each trading day: start `python spy_quote_recorder.py record` before 09:30 ET with the Alpaca keys in that window's environment (not set machine-wide on this PC), then `node tools/run_scalper_cost_local.js`.
+
 ## 2026-12-04 (afternoon) — Wheel on Moomoo paper: guard, drill started, study bt44 queued
 - Moomoo paper account (simulated, $1,000,000) is reachable through `moomoo_paper_guard.py`; first paper orders sent (see EXPERIMENT_LOG). Study bt44 starts 15 minutes after the next boot. James approved all three steps ("yes, run 1,2,3 and push now"). Open: assignment of the 0DTE 733 put after the close, covered-call test next session, the unfilled 12-31 713 put (cancel at 15:50 ET if still open), bt44 result.
 
