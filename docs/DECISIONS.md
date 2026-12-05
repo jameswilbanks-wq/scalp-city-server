@@ -26,6 +26,9 @@ Decisions James has made, with rationale and date. Newest at the bottom of each 
 
 ## Decision log
 
+**2026-12-05 — Moomoo paper wheel drill: covered-call rule, James chose option 1 (follow the delta band).** After the SPY 733 put was assigned (100 SPY at 733, cost basis 729.91 after the 3.09 premium), the draft's call rule conflicted on current data: delta +0.20 to +0.30 means strikes 745 to 752 on the 12-31 expiry, but the upper Bollinger band (20-day SMA 734.08 + 2 SD) is 766.8 to 767.7, where delta is about 0.06 and the premium about $0.65. James: "option 1" = sell the call by the delta band (about the 750 strike, roughly $3.40), accepting that it sits below the Bollinger band. Still needed before any order: a fresh quote check at or after 09:35 ET on Monday 2026-12-07 (open interest at least 500, bid/ask spread within about 10% of mid, strike still above 729.91), and James's yes to the exact order; the drill guard allows 1 contract, limit, covered by the 100 shares. Paper only. The draft stays unfrozen: this is a one-off drill choice, not a rule change to the wheel study (bt44 and its frozen spec are unaffected).
+- **Not authorized:** any order before the Monday quote check, any strike outside delta 0.20 to 0.30, more than 1 contract, any live account.
+
 **2026-11-10 — Sweep "run" exit adopted.** Sweep trades drop the fixed dollar target/trail/stop/time-stop in favor of: wick stop, then a chandelier trail one stop-distance behind the best price, a -50% premium catastrophic stop, flat before close. Evidence: bt3 (wick+1R trail PF 1.04 vs. quick targets PF 0.76-0.97). EMA kept its dollar exits by James's choice despite losing in all 30 tested variants.
 
 **2026-11-10 — ORB5 book approved** after a year of data (PF ~1.08, positive in both halves of the year, small edge). James chose to let it run in paper knowingly despite bt5 showing it lost in the first two-thirds and won only in the locked third — "let the ORB book run... knowing this."
