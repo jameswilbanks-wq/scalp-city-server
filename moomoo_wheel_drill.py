@@ -1,6 +1,6 @@
 """Moomoo PAPER mechanics drill for the wheel (docs/wheel-strategy-draft-2026-12-04.md step 3). James 2026-12-04: "yes, run 1,2,3 and push now".
 Run by hand on James's PC (OpenD on 127.0.0.1:11111). Subcommands:
-  python moomoo_wheel_drill.py quote [YYYY-MM-DD]      list SPY puts for that expiry (default: today) with bid/ask/delta/OI, read only
+  python moomoo_wheel_drill.py quote [YYYY-MM-DD] [put|call]   list SPY puts (default) or calls for that expiry (default: today) with bid/ask/delta/OI, read only
   python moomoo_wheel_drill.py sell  OPTION_CODE [PRICE]   one guarded paper SELL (limit; default price = current bid)
   python moomoo_wheel_drill.py buy   OPTION_CODE [PRICE]   one guarded paper BUY to close an existing short (limit; default price = current ask)
   python moomoo_wheel_drill.py sellcall OPTION_CODE [PRICE]   same as sell, for a covered call once 100 SPY shares are held
@@ -33,17 +33,18 @@ def quote_of(ft, code):
         q.close()
 
 
-def cmd_quote(ft, exp):
+def cmd_quote(ft, exp, kind='put'):
     et = ZoneInfo('America/New_York')
     q = ft.OpenQuoteContext(host=HOST, port=PORT)
     try:
         ret, snap = q.get_market_snapshot(['US.SPY'])
         px = float(snap.iloc[0]['last_price'])
-        print('SPY last %.2f at %s ET, expiry %s' % (px, datetime.now(et).strftime('%H:%M:%S'), exp))
-        ret, ch = q.get_option_chain(code='US.SPY', start=exp, end=exp, option_type=ft.OptionType.PUT)
+        print('SPY last %.2f at %s ET, %s chain, expiry %s' % (px, datetime.now(et).strftime('%H:%M:%S'), kind, exp))
+        ret, ch = q.get_option_chain(code='US.SPY', start=exp, end=exp, option_type=ft.OptionType.CALL if kind == 'call' else ft.OptionType.PUT)
         if ret != ft.RET_OK:
             raise SystemExit('chain failed: %s' % (ch,))
-        ch = ch[(ch['strike_price'] > px * 0.97) & (ch['strike_price'] < px * 1.03)].sort_values('strike_price', ascending=False)
+        lo, hi = (0.99, 1.06) if kind == 'call' else (0.97, 1.03)  # calls: out-of-the-money side matters for a covered call
+        ch = ch[(ch['strike_price'] > px * lo) & (ch['strike_price'] < px * hi)].sort_values('strike_price', ascending=False)
         ret, sn = q.get_market_snapshot(list(ch['code'])[:40])
         show(sn.sort_values('option_strike_price', ascending=False), ['code', 'option_strike_price', 'bid_price', 'ask_price', 'last_price', 'option_delta', 'option_open_interest', 'volume'])
     finally:
@@ -71,7 +72,8 @@ def main():
         print(__doc__); return 1
     cmd = a[0]
     if cmd == 'quote':
-        cmd_quote(ft, a[1] if len(a) > 1 else datetime.now(ZoneInfo('America/New_York')).strftime('%Y-%m-%d')); return 0
+        rest = a[1:]; kind = 'call' if 'call' in rest else 'put'; dates = [x for x in rest if x[:2] == '20']
+        cmd_quote(ft, dates[0] if dates else datetime.now(ZoneInfo('America/New_York')).strftime('%Y-%m-%d'), kind); return 0
     if cmd in ('sell', 'sellcall', 'buy'):
         code = a[1]
         bid, ask = quote_of(ft, code)
