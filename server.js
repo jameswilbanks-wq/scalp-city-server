@@ -974,6 +974,7 @@ function cskRealSummary(r) { const st = r && r.cskreal; return st ? { on: CSK_RE
    risk is capped at $200 (including a $20 fee/slippage reserve) and the day's reserved risk (realized losses, not
    reduced by realized profits, plus open risk) is capped at $400; a $280 combined realized daily loss halts the book
    for the rest of the day. CDR_ON=0 turns it off. ---------- */
+const CDRP = require('./src/cdr_pricing.js');
 const CDR_ON = process.env.CDR_ON !== '0';
 const CDR = {
   syms: (process.env.CDR_SYMS || 'SPY,QQQ').split(',').map(x => x.trim().toUpperCase()).filter(Boolean),
@@ -1032,15 +1033,15 @@ async function cdrSelect(sym, bounds) {
   pCand.forEach(p => { need.add(p.id); [1, 2, 3].forEach(w => { const lp = byStrike(puts, p.strike - w); if (lp) need.add(lp.id); }); });
   cCand.forEach(c => { need.add(c.id); [1, 2, 3].forEach(w => { const lc = byStrike(calls, c.strike + w); if (lc) need.add(lc.id); }); });
   const q = await cskQuotes([...need]);
-  const fresh = id => { const z = q[id]; return z && z.updated_at && Date.now() - Date.parse(z.updated_at) <= 180000 && +z.bid_price >= 0 && +z.ask_price >= +z.bid_price; };
+  const fresh = id => CDRP.quotesFreshForEntry(q, [id], Date.now(), 180000);
   let best = null;
   for (const sp of pCand) for (const sc of cCand) for (const w of [1, 2, 3]) {
     const lp = byStrike(puts, sp.strike - w), lc = byStrike(calls, sc.strike + w); if (!lp || !lc) continue;
     if (![sp.id, lp.id, sc.id, lc.id].every(fresh)) continue;
-    const credit = Math.floor((+q[sp.id].bid_price + +q[sc.id].bid_price - +q[lp.id].ask_price - +q[lc.id].ask_price) * 100 + 1e-7) / 100;
+    const legIds = { sp: sp.id, lp: lp.id, sc: sc.id, lc: lc.id }, credit = CDRP.entryCredit(q, legIds), creditMid = CDRP.entryCreditMid(q, legIds);
     const risk = (w - credit) * 100 + CDR.fee;
     if (!(credit >= 0.20 && credit < w && credit / w >= 0.20 && risk <= CDR.tradeMax)) continue;
-    const ratio = credit / w; if (!best || ratio > best.ratio) best = { shortPut: sp, longPut: lp, shortCall: sc, longCall: lc, width: w, credit, risk, ratio };
+    const ratio = credit / w; if (!best || ratio > best.ratio) best = { shortPut: sp, longPut: lp, shortCall: sc, longCall: lc, width: w, credit, creditMid, risk, ratio };
   }
   return best || { why: 'no condor met the credit/risk thresholds' };
 }
@@ -1049,6 +1050,7 @@ async function cdrLook() {
   const r = P.rec; if (!CDR_ON || !r || r.shut || !marketOpen(Date.now())) return;
   r.cdrk = r.cdrk || { open: [], trades: [], pnl: 0, done: {}, haltedToday: false };
   const k = r.cdrk, e = nowET(); if (k.haltedToday || e.min < CDR.entryFrom || e.min > CDR.entryTo) return;
+  if ((await autoCloseMin(e.day)) !== 960) return; // 2026-12-05: entries only on a confirmed regular 16:00 close; the 14:50 time exit and the entry window assume it (an early-close day would run into the close). Unknown calendar = no entry, retried next tick.
   for (const s of CDR.syms) {
     if (k.done[s]) continue; const bars = P.bars[s]; if (!bars || !bars.length) continue;
     const bounds = cdrRangeSig(s); if (!bounds) continue;
@@ -1061,7 +1063,8 @@ async function cdrLook() {
     if (AI_OVERLAY_ON) { const nowS = Date.now() / 1000; aiShadowLog(k, 'entry', s, { now: nowS, market_at: nowS, market_open: true, position_units: 0, position_revision: s + ':' + e.day, base_exit: false, entries_allowed: true, risk_budget_usd: Math.round((CDR.dailyMax - cdrReserved(k)) * 100) / 100, candidate: { id: s + '-' + e.day + '-' + pick.shortPut.strike, description: 'Iron condor ' + pick.longPut.strike + '/' + pick.shortPut.strike + '/' + pick.shortCall.strike + '/' + pick.longCall.strike + ' exp ' + e.day + ', $' + pick.width + ' wings, credit $' + pick.credit.toFixed(2) + ', max risk $' + pick.risk.toFixed(2), risk_usd: pick.risk }, facts: [{ id: 'range', observed_at: nowS, max_age_seconds: 300, text: s + ' opening-range bounds ' + bounds.low.toFixed(2) + '-' + bounds.high.toFixed(2) + ' (this book\'s chop filter already confirmed choppy); current price ' + px.toFixed(2) + ', position back in the middle half of the range (entry condition).' }, { id: 'candidate_math', observed_at: nowS, max_age_seconds: 300, text: 'Condor credit $' + pick.credit.toFixed(2) + ' on $' + pick.width + ' wings (' + (pick.ratio * 100).toFixed(0) + '% credit/width), max defined risk $' + pick.risk.toFixed(2) + '. No news feed is wired into this system; absence of a news fact does not mean no news exists.' }] }); }
     k.open.push({ sym: s, exp: e.day, low: bounds.low, high: bounds.high, width: pick.width, credit: pick.credit, risk: pick.risk,
       ksp: pick.shortPut.strike, klp: pick.longPut.strike, ksc: pick.shortCall.strike, klc: pick.longCall.strike,
-      instSP: pick.shortPut.id, instLP: pick.longPut.id, instSC: pick.shortCall.id, instLC: pick.longCall.id, t0: Date.now() });
+      instSP: pick.shortPut.id, instLP: pick.longPut.id, instSC: pick.shortCall.id, instLC: pick.longCall.id, creditMid: pick.creditMid, t0: Date.now() });
+    try { await cdrRealEnter(r, k.open[k.open.length - 1]); } catch (err) { P.cdrRealErr = String(err && err.message || err).slice(0, 120); }
     logSignal(s, fake, px, 'entered', 'condor ' + pick.longPut.strike + '/' + pick.shortPut.strike + '/' + pick.shortCall.strike + '/' + pick.longCall.strike + ' exp ' + e.day + ', $' + pick.width + ' wings, credit $' + pick.credit.toFixed(2) + ', budgeted risk $' + pick.risk.toFixed(2));
   }
   saveRec();
@@ -1070,7 +1073,9 @@ function cdrClose(p, debit, reason) {
   const k = P.rec.cdrk, pnl = Math.round((p.credit - debit) * 10000) / 100;
   k.trades.push({ sym: p.sym, type: 'condor', width: p.width, ksp: p.ksp, klp: p.klp, ksc: p.ksc, klc: p.klc, exp: p.exp, entryT: iso(p.t0), exitT: iso(Date.now()), credit: p.credit, closeDebit: debit, pnl, reason, instSP: p.instSP, instLP: p.instLP, instSC: p.instSC, instLC: p.instLC, trig: 'condor', qty: 1 });
   k.pnl = Math.round((k.pnl + pnl) * 100) / 100; k.open = k.open.filter(x => x !== p);
+  try { cdrRealOnClose(p, debit, reason); } catch (err) { P.cdrRealErr = String(err && err.message || err).slice(0, 120); }
 }
+function cdrTimeExit(day) { const c = AUTO_CLOSE[day] && AUTO_CLOSE[day].min; return c ? Math.min(CDR.timeExit, c - 70) : CDR.timeExit; } // 70 minutes before the real close when the calendar is known (regular day: 14:50)
 async function cdrManage() {
   const k = P.rec && P.rec.cdrk; if (!k) return;
   const dayLoss = k.trades.reduce((s, t) => s + Math.max(0, -t.pnl), 0); if (dayLoss >= CDR.dailyStop) k.haltedToday = true;
@@ -1079,13 +1084,13 @@ async function cdrManage() {
     const q = await cskQuotes(k.open.flatMap(p => [p.instSP, p.instLP, p.instSC, p.instLC])), e = nowET();
     for (const p of k.open.slice()) {
       const ids = [p.instSP, p.instLP, p.instSC, p.instLC];
-      const have = ids.every(id => q[id] && q[id].updated_at && Date.now() - Date.parse(q[id].updated_at) <= 180000 && +q[id].ask_price >= 0);
-      const debit = have ? Math.max(0.01, Math.ceil((+q[p.instLP].ask_price + +q[p.instLC].ask_price - +q[p.instSP].bid_price - +q[p.instSC].bid_price) * 100) / 100) : null;
+      const have = CDRP.quotesFreshForClose(q, p, Date.now(), 180000); // 2026-12-05 fix: the old close debit used entry-side prices (always <= 0, floored at 0.01), so every condor "hit the profit target" instantly
+      const debit = have ? CDRP.closeDebit(q, p) : null;
       p.live = debit === null ? p.live : { closeDebit: debit, t: Date.now() };
-      if (p.manual) { const dm = debit !== null ? debit : (p.live && p.live.closeDebit !== undefined ? p.live.closeDebit : null); if (dm !== null) { cdrClose(p, Math.min(p.width, dm), 'manual close'); continue; } if (!k.haltedToday && e.min < CDR.timeExit) continue; } // manual close; with no quote at all it waits (instead of the automatic stale-quote exit at the full wing width) unless the halt or time exit is due anyway
+      if (p.manual) { const dm = debit !== null ? debit : (p.live && p.live.closeDebit !== undefined ? p.live.closeDebit : null); if (dm !== null) { cdrClose(p, Math.min(p.width, dm), 'manual close'); continue; } if (!k.haltedToday && e.min < cdrTimeExit(e.day)) continue; } // manual close; with no quote at all it waits (instead of the automatic stale-quote exit at the full wing width) unless the halt or time exit is due anyway
       let reason = null;
       if (k.haltedToday) reason = 'daily halt';
-      else if (e.min >= CDR.timeExit) reason = 'time exit';
+      else if (e.min >= cdrTimeExit(e.day)) reason = 'time exit';
       else if (debit === null) reason = 'stale/missing quotes';
       else if ((debit - p.credit) * 100 + CDR.fee >= CDR.tradeStop) reason = 'trade stop';
       else if (debit <= p.credit * 0.5) reason = 'profit target';
@@ -1109,6 +1114,50 @@ async function cdrManage() {
     saveRec();
   } catch (err) { P.cdrErr = String(err && err.message || err).slice(0, 120); }
 }
+/* CDR-REAL-BEGIN. CDR real order path (James 2026-12-05: "let's just move this from simulated only to live with paper money so we get a real idea of this trade"). Mirrors each SIMULATED condor with a real 4-leg mleg limit order on the Alpaca PAPER account (apTrade is hardcoded to the paper endpoint; no live key exists here). OFF unless CDR_REAL_ON=1. The simulated book still makes every entry/exit decision; this adds real orders, reconciles them against Alpaca once a minute (two consecutive mismatches halt new real orders for the day) and records slippage. Quantity is hard-capped at 1 in src/cdr_orders.js. CDR_REAL_DAYLIMIT (default = CDR_DAILY_STOP 280) = daily real-loss halt in $. A new real condor is blocked when any of its four contracts is held by another real-order book (CSK mirror, Sweep): Alpaca nets positions per contract. Only CDR yields; the other books' entry rules are unchanged. */
+const CDRO = require('./src/cdr_orders.js');
+const CDR_REAL_ON = process.env.CDR_REAL_ON === '1', CDR_REAL_DAYLIMIT = +process.env.CDR_REAL_DAYLIMIT || CDR.dailyStop;
+function cdrRealState(r) { r.cdrreal = r.cdrreal || { list: [], halted: false, haltWhy: '', lastRecon: 0, reconMiss: 0 }; return r.cdrreal; }
+function cdrRealDayLoss(st) { return Math.round(st.list.reduce((a, x) => a + (+x.realPnl || 0), 0) * 100) / 100; }
+function cdrRealLiveSymbols(r) { // option contracts that other real-order books hold or are working right now
+  const s = new Set(), live = ['entering', 'open', 'exiting', 'exit_failed'];
+  ((r.cskreal && r.cskreal.list) || []).forEach(x => { if (live.includes(x.state)) { s.add(x.short); s.add(x.long); } });
+  if (r.pos && r.pos.real && r.pos.inst) s.add(r.pos.inst);
+  ((r.cdrreal && r.cdrreal.list) || []).forEach(x => { if (live.includes(x.state)) CDRO.legsOf(x).forEach(y => s.add(y)); });
+  return s;
+}
+async function cdrRealEnter(r, p) {
+  if (!CDR_REAL_ON || !p) return; const st = cdrRealState(r), R = CDRO.newReal(p, { qty: 1 }, Date.now()); p.realId = R.id; if (st.list.some(x => x.id === R.id)) return;
+  let bp = NaN; try { const a = await apTrade('GET', '/v2/account'); bp = +a.options_buying_power; } catch (e) {}
+  let cm = null; try { cm = await autoCloseMin(p.exp); } catch (e) {}
+  const live = cdrRealLiveSymbols(r), ov = CDRO.legsOf(R).find(x => live.has(x)) || null;
+  const why = isFinite(bp) ? CDRO.riskCheck({ on: true, halted: st.halted, haltWhy: st.haltWhy, qty: R.qty, qtyMax: 1, klp: p.klp, ksp: p.ksp, ksc: p.ksc, klc: p.klc, regularDay: cm === 960, bp, maxLoss: p.width * 100 - p.credit * 100, dayLoss: cdrRealDayLoss(st), dayLimit: CDR_REAL_DAYLIMIT, overlap: ov }) : 'account read failed, no real order sent';
+  if (why) { R.state = 'blocked'; R.why = why; } st.list.push(R); saveRec();
+}
+function cdrRealOnClose(p, debit, reason) { // the simulated book just closed p: mirror it with a real close (or queue it if the real entry has not filled yet)
+  const st = P.rec && P.rec.cdrreal, R = st && p.realId ? st.list.find(x => x.id === p.realId) : null; if (!R) return;
+  const nat = (reason === 'stale/missing quotes' && p.live && Number.isFinite(p.live.closeDebit)) ? Math.min(p.width, p.live.closeDebit) : debit; // never start a real close ladder at the full wing width when a live debit is known
+  if (!CDRO.startExit(R, reason, nat, Date.now()) && R.state === 'entering') R.pendingStop = { reason, nat };
+}
+async function cdrRealTick() {
+  const r = P.rec, st = r && r.cdrreal; if (!st || !st.list.length) return;
+  const e = nowET(), ctx = { now: Date.now(), api: cskRealApi, cfg: { creditSign: -1 }, afterCutoff: e.min >= 955 }; let changed = false;
+  for (const R of st.list) {
+    if (R.state === 'open' && R.pendingStop) { CDRO.startExit(R, R.pendingStop.reason, R.pendingStop.nat, ctx.now); R.pendingStop = null; changed = true; }
+    if (R.state === 'closed' && !R.verified && (R.vt || 0) < 12 && e.min >= 962) { // true P&L from Alpaca's fills; null (unverified) if any leg is left unclosed
+      R.vt = (R.vt || 0) + 1; try { const pn = CDRO.pnlFromFills(R, await cskRealApi.fills(R.day)); if (pn !== null) { R.realPnlJournal = R.realPnl; R.realPnl = pn; R.verified = true; changed = true; } } catch (err) {}
+    }
+    const was = R.state; let ev; try { ev = await CDRO.advance(R, ctx); } catch (err) { R.error = String(err && err.message || err).slice(0, 160); }
+    if (ev || R.state !== was) { changed = true; if (ev) slog('cdr_real', { id: R.id, ev, state: R.state, why: R.why || null }); }
+  }
+  if (Date.now() - (st.lastRecon || 0) >= 60000 && st.list.some(x => !['nofill', 'blocked'].includes(x.state))) {
+    st.lastRecon = Date.now(); changed = true;
+    try { const probs = CDRO.reconcile(st.list, await cskRealApi.openOrders(), await cskRealApi.positions()); if (probs.length) { st.reconMiss = (st.reconMiss || 0) + 1; st.lastProblems = probs.slice(0, 5); if (st.reconMiss >= 2 && !st.halted) { st.halted = true; st.haltWhy = probs.join('; ').slice(0, 300); } } else st.reconMiss = 0; } catch (err) {}
+  }
+  if (changed) saveRec();
+}
+function cdrRealSummary(r) { const st = r && r.cdrreal; return st ? { on: CDR_REAL_ON, halted: st.halted, haltWhy: st.haltWhy, dayLoss: cdrRealDayLoss(st), problems: st.lastProblems || [], list: st.list.map(x => ({ id: x.id, state: x.state, why: x.why || null, credit: x.fillPx === undefined ? null : x.fillPx, slip: x.slip === undefined ? null : x.slip, pnl: x.realPnl === undefined ? null : x.realPnl })) } : { on: CDR_REAL_ON, list: [] }; }
+/* CDR-REAL-END */
 /* ---------- X9 paper book: EMA9 x VWAP crossover (reel shared by James 2026-11-11, "@austin.daytrades" via "@algo.jan"; the reviewer's backtest claimed 174 trades, 55.8% winners, profit factor 2.17, +200% in about 8 months; the original trader claimed +$215k in October 2026). Rules as shown: EMA9 crosses above VWAP -> buy a call; EMA9 crosses below VWAP -> buy a put; exit when a candle closes back through EMA9 against the trade, or at -30% on the premium; no take-profit shown. Added: an opposite cross also exits, flat before the close, same-day at-the-money contract, 1 contract, one position per symbol in this book, entries 9:45 to 15:30 ET. Runs as its own book (journal field x9k) so it never blocks the other books. X9_ON=0 disables.
    Candle size (2026-11-13): switched from 1-minute to 5-minute. This project's own backtest (bt12, study_x9.js) of this
    exact rule set never reproduced the reel's claimed 55.8%-win/2.17-PF track record on 1-minute candles -- QQQ came
@@ -1438,6 +1487,7 @@ async function tick() {
     try { if (open) await cskLook(); await cskManage(); } catch (e) { P.cskErr = String(e && e.message || e).slice(0, 120); }
     try { await cskRealTick(); } catch (e) { P.cskRealErr = String(e && e.message || e).slice(0, 120); }
     try { if (open) await cdrLook(); await cdrManage(); } catch (e) { P.cdrErr = String(e && e.message || e).slice(0, 120); }
+    try { await cdrRealTick(); } catch (e) { P.cdrRealErr = String(e && e.message || e).slice(0, 120); }
     try { if (open) await wheel2CspTick(); } catch (e) { P.wheel2CspErr = String(e && e.message || e).slice(0, 120); }
     if (open) { try { await orbLook(); await manageOrb(); } catch (e) { P.orbErr = String(e && e.message || e).slice(0, 120); } } else { try { await manageOrb(); } catch (e) {} }
     try { if (open) await orbnLook(); await manageOrbN(); } catch (e) { P.orbnErr = String(e && e.message || e).slice(0, 120); } // ORBN: own try/catch so it can never disturb ORB, Sweep or any other book
@@ -1853,7 +1903,7 @@ function status() {
     fairPrice: r && r.fpk ? { pnl: r.fpk.pnl, closed: r.fpk.trades.length, open: r.fpk.open.length, on: FP_ON, err: P.fpErr } : null,
     x9: r && r.x9k ? { pnl: r.x9k.pnl, closed: r.x9k.trades.length, open: r.x9k.open.length, on: X9_ON, err: P.x9Err } : null,
     callSpreads: r && r.csk ? { pnl: r.csk.pnl, closed: r.csk.trades.length, open: r.csk.open.length, on: CSK_ON, err: P.cskErr, real: cskRealSummary(r), realErr: P.cskRealErr || null } : null,
-    condor: r && r.cdrk ? { pnl: r.cdrk.pnl, closed: r.cdrk.trades.length, open: r.cdrk.open.length, on: CDR_ON, err: P.cdrErr } : null,
+    condor: r && r.cdrk ? { pnl: r.cdrk.pnl, closed: r.cdrk.trades.length, open: r.cdrk.open.length, on: CDR_ON, err: P.cdrErr, real: cdrRealSummary(r), realErr: P.cdrRealErr || null } : null,
     shadow: r && r.sh ? { pnl: r.sh.pnl, closed: r.sh.trades.length, open: r.sh.open.length } : null,
     pos: p ? { sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryAsk: p.entryAsk, qty: p.qty || 1, half: p.half || null, t0: p.t0, bid: p.live && p.live.bid, peak: p.peak, asOf: p.live && p.live.t, stopPx: CFG.usd ? p.entryAsk - CFG.usd.stop / 100 : p.entryAsk * (1 - CFG.premStop), targetPx: CFG.usd ? p.entryAsk + CFG.usd.tp / 100 : p.entryAsk * (1 + CFG.tpUp) } : null,
     limits: { target: CFG.target, loss: CFG.loss, syms: CFG.syms } };

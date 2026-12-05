@@ -36,7 +36,7 @@ Algo-lines notes and video summaries (`algo-levels.md`, `algo-lines-*`), CSK rev
 | Where | What |
 |---|---|
 | `server.js` | The only JavaScript at the repo root. Render starts `node server.js` |
-| `src/` | Live modules loaded by `server.js`: `engine`, `orb15`, `ai_overlay`, `orderflow`, `signals`, `levels_ext`, `man_alerts`, `hold_overnight`, `openlog`, `csk_orders`, `gfb_shadow`, `spy_scalp_paper`, and the AUTO modules `auto_rules`, `auto_live`, `auto_shadow`, `auto_floor_shadow` |
+| `src/` | Live modules loaded by `server.js`: `engine`, `orb15`, `ai_overlay`, `orderflow`, `signals`, `levels_ext`, `man_alerts`, `hold_overnight`, `openlog`, `csk_orders`, `cdr_pricing`, `cdr_orders`, `gfb_shadow`, `spy_scalp_paper`, and the AUTO modules `auto_rules`, `auto_live`, `auto_shadow`, `auto_floor_shadow` |
 | `studies/` | Every `study_*.js` and `study0dte*.js` harness, plus their helpers `orpb.js` and `sweepvar.js`. `server.js` launches the server-side ones lazily after boot, once each, and saves to `scalp.kv` |
 | `tools/` | Local-only research runners: `node tools/run_<name>_local.js` (read the gitignored `harness_local/` cache) |
 | `test/` | Node tests. `npm test` runs all. `require_paths.test.js` guards the layout |

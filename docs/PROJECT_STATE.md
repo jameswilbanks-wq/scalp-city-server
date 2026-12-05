@@ -24,6 +24,9 @@ Income of about $4,000/month from options, reached step by step. 0DTE options on
 
 Contribution amount not yet set by James. Yields are historical/estimated, not promised.
 
+## 2026-12-05 - CDR condor: exit bug fixed, journal cleaned, real paper mirror built (James)
+CDR's simulated exit was priced on the wrong side and booked every condor as an instant profit; both live trades (2026-11-30, 2026-12-04) were artifacts and are removed. Fixed, and a real 4-leg Alpaca PAPER order mirror added (1 lot, `CDR_REAL_ON=1`, see DECISIONS, RISK_POLICY, RUNBOOK). No valid CDR result exists yet. Watch: the first real condor (rare, about 2 entries in 4 days), its `cdrreal.list` fill, slip and state, and whether Alpaca accepts the 4-leg order as built (the first real send is the proof). Open: a CSK entry on a contract CDR holds is not blocked.
+
 ## 2026-12-04 (afternoon) — Wheel on Moomoo paper: guard, drill started, study bt44 queued
 - Moomoo paper account (simulated, $1,000,000) is reachable through `moomoo_paper_guard.py`; first paper orders sent (see EXPERIMENT_LOG). Study bt44 starts 15 minutes after the next boot. James approved all three steps ("yes, run 1,2,3 and push now"). Open: assignment of the 0DTE 733 put after the close, covered-call test next session, the unfilled 12-31 713 put (cancel at 15:50 ET if still open), bt44 result.
 

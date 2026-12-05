@@ -9,15 +9,15 @@ function fn(name) { // text of a top-level function by brace matching
 }
 const MB = SRC.slice(SRC.indexOf('const MANUAL_BOOKS'), SRC.indexOf('\n', SRC.indexOf('const MANUAL_BOOKS')));
 const ln = s => { const i = SRC.indexOf(s); return SRC.slice(i, SRC.indexOf('\n', i)); };
-const CODE = [ln('const MAN_ON'), ln('const MANCFG'), 'manGuardOn', 'cleanGuard', 'guardCfg', 'manageManB', 'manageSon', 'manageGf', 'manageOrb', 'manageMan', 'manageOrbN', 'x9Manage', 'fpManage', 'cskManage', 'cskClose', 'cdrManage', 'cdrClose', 'manualCloseBook'].map(x => x.startsWith('const ') ? x : fn(x)).join('\n');
-const NAMES = ['P', 'rh', 'cskQuotes', 'exitReason', 'marketOpen', 'nowET', 'iso', 'saveRec', 'x9Bars', 'Engine', 'X9', 'CDR', 'CSK', 'AI_OVERLAY_ON', 'fiveMin', 'ensureBars', 'cskRealOnClose'];
+const CODE = [ln('const MAN_ON'), ln('const MANCFG'), 'manGuardOn', 'cleanGuard', 'guardCfg', 'manageManB', 'manageSon', 'manageGf', 'manageOrb', 'manageMan', 'manageOrbN', 'x9Manage', 'fpManage', 'cskManage', 'cskClose', 'cdrManage', 'cdrClose', 'cdrTimeExit', 'manualCloseBook'].map(x => x.startsWith('const ') ? x : fn(x)).join('\n');
+const NAMES = ['P', 'rh', 'cskQuotes', 'exitReason', 'marketOpen', 'nowET', 'iso', 'saveRec', 'x9Bars', 'Engine', 'X9', 'CDR', 'CSK', 'AI_OVERLAY_ON', 'fiveMin', 'ensureBars', 'cskRealOnClose', 'CDRP', 'cdrRealOnClose', 'AUTO_CLOSE'];
 function build() {
   const old = new Date(Date.now() - 600000).toISOString(), fresh = () => new Date().toISOString(), realCalls = [];
   const P = { busy: false, info: { SPY: { bar: { c: 710 } } }, bars: { SPY: [] }, rec: { orbk: { open: [], trades: [], pnl: 0 }, orbnk: { open: [], trades: [], pnl: 0 }, x9k: { open: [], trades: [], pnl: 0 }, fpk: { open: [], trades: [], pnl: 0, st: {} }, csk: { open: [], trades: [], pnl: 0, done: {} }, cdrk: { open: [], trades: [], pnl: 0 } } };
   const q = { opt: { instrument_id: 'opt', bid_price: '1.50', ask_price: '1.60', updated_at: fresh() }, S: { instrument_id: 'S', bid_price: '0.70', ask_price: '0.80', updated_at: fresh() }, L: { instrument_id: 'L', bid_price: '0.20', ask_price: '0.30', updated_at: fresh() } };
   const env = { open: true, noQuote: false, stale: false };
   const get = ids => { const by = {}; ids.forEach(i => { if (!env.noQuote && q[i]) by[i] = Object.assign({}, q[i], env.stale ? { updated_at: old } : {}); }); return by; };
-  const stubs = [P, async (name, a) => ({ results: Object.values(get(a.instrument_ids)).map(x => ({ quote: x })) }), async ids => get(ids), () => '', () => env.open, () => ({ min: 600, day: '2026-11-24' }), d => new Date(d).toISOString(), () => {}, () => [], { x9Exit: () => false, x9At: () => null }, { tpSyms: [], tpPct: 70, trailArm: 25, trailGive: 0.5, stopPct: 30 }, { dailyStop: 1e9, timeExit: 9999, tradeStop: 1e9, fee: 0 }, { stop: 3 }, false, () => [], async () => {}, (p, c, r, e) => { realCalls.push({ c, r, e }); }];
+  const stubs = [P, async (name, a) => ({ results: Object.values(get(a.instrument_ids)).map(x => ({ quote: x })) }), async ids => get(ids), () => '', () => env.open, () => ({ min: 600, day: '2026-11-24' }), d => new Date(d).toISOString(), () => {}, () => [], { x9Exit: () => false, x9At: () => null }, { tpSyms: [], tpPct: 70, trailArm: 25, trailGive: 0.5, stopPct: 30 }, { dailyStop: 1e9, timeExit: 9999, tradeStop: 1e9, fee: 0 }, { stop: 3 }, false, () => [], async () => {}, (p, c, r, e) => { realCalls.push({ c, r, e }); }, require('../src/cdr_pricing.js'), () => {}, {}];
   const f = new Function(...NAMES, MB + '\n' + CODE + '\nreturn { manualCloseBook, manageOrb, cskManage, cdrManage };'); const api = f(...stubs);
   return Object.assign({ P, q, env, realCalls, old }, api);
 }
@@ -43,7 +43,7 @@ t('CSK: manual close buys the spread back at the natural price (short ask - long
   assert.deepStrictEqual(w.realCalls.map(x => [x.c, x.r, x.e]), [[0.6, 'manual close', false]]);
 });
 t('CDR: manual close pays the current debit; with no quote it uses the last known debit, and with neither it waits rather than booking the full wing width', async () => {
-  const w = build(), p = cdr(); w.P.rec.cdrk.open.push(p); const r = await w.manualCloseBook('cdr', 'SPY', 1000); assert.strictEqual(r.closed, true); assert.strictEqual(r.reason, 'manual close'); assert.strictEqual(w.P.rec.cdrk.trades[0].closeDebit, 0.01, 'mock quotes make the condor nearly free to close: floor of one cent');
+  const w = build(), p = cdr(); w.P.rec.cdrk.open.push(p); const r = await w.manualCloseBook('cdr', 'SPY', 1000); assert.strictEqual(r.closed, true); assert.strictEqual(r.reason, 'manual close'); assert.strictEqual(w.P.rec.cdrk.trades[0].closeDebit, 1.2, '2026-12-05 fix: shorts bought at the ask, longs sold at the bid: 0.80 + 0.80 - 0.20 - 0.20 (the old test expected the one-cent floor, which was the bug)');
   const w2 = build(), p2 = cdr(); p2.live = { closeDebit: 0.4 }; w2.P.rec.cdrk.open.push(p2); w2.env.noQuote = true; const r2 = await w2.manualCloseBook('cdr', 'SPY', 1000); assert.strictEqual(r2.closed, true); assert.strictEqual(w2.P.rec.cdrk.trades[0].closeDebit, 0.4);
   const w3 = build(), p3 = cdr(); w3.P.rec.cdrk.open.push(p3); w3.env.noQuote = true; const r3 = await w3.manualCloseBook('cdr', 'SPY', 1000); assert.deepStrictEqual([r3.closed, r3.pending], [false, true]); assert.strictEqual(w3.P.rec.cdrk.trades.length, 0);
 });
