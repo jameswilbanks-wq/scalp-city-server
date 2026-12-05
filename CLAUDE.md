@@ -23,7 +23,7 @@ Node paper-trading server (`server.js`) on Render, journal in Supabase `scalp.kv
 3. Commit with a clear message, push to `main`.
 4. Confirm the Render deploy reached `status: live` (service `srv-dbov0erl550s73avgqp0`, workspace `tea-d9s84elbedkc73d2q9ig`). If the push touched only paths Render ignores (see the build-filter note below), no deploy is expected: say that instead of waiting for one.
 5. Add an item to the Supabase `notes` key after any strategy or code change, and update the relevant `docs/` files in the same commit.
-- A docs-only push to `main` also redeploys and restarts the server. Batch doc updates with code changes or push them outside market hours, unless Render's ignored-paths setting excludes `docs/`.
+- Render build filters ignore `docs/**` and `mockups/**` (James set them 2026-12-05; read back from the service). A push that touches only those paths does not redeploy or restart, and no deploy is expected. Anything else (including `CLAUDE.md`, `.claude/`, `test/`) does deploy. Manual deploys and env-var changes also restart. Studies read their spec from `docs/` at runtime on Render (for example `studies/study_spy_value_area.js` stamps `docs/spy-value-area-study-spec.md`), so push a spec BEFORE or WITH the code that reads it, never after.
 - Render env-var changes (`update_environment_variables`) need `workspaceId` and also restart the server. There is no tool to read current values, so set values explicitly rather than trusting code defaults.
 
 ## Approvals
