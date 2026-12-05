@@ -478,3 +478,6 @@ James, verbatim: "apply everything. i have updated render number 5" (after Claud
 
 ## 2026-12-05 - Render build filters set to ignore docs and mockups (James)
 James, verbatim: "i fixed render. check it and finish". First save had `docs/**` under Included Paths (which would have stopped code pushes deploying); corrected to Ignored Paths. Read back from the Render service: ignoredPaths `mockups/**`, `docs/**`; included paths empty. Pushes touching only those paths no longer redeploy or restart the server; manual deploys and env-var changes still do. Specs must be pushed before or with the code that reads them (studies read `docs/<spec>.md` at runtime).
+
+## 2026-12-05 - Light deck approved for James's page (James)
+James, verbatim: "new deck is good". He looked at the live light look on his own deck (pushed in 322d060). Approved for his page only. `/son` and `/gf` keep the previous look until he asks for them to change; the `&old=1` address still shows the previous look on his page.
