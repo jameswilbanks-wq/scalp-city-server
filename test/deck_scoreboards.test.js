@@ -105,5 +105,14 @@ t('iron condor and SPY scalper cards (James 2026-12-03): server numbers are read
   const z = run({ day: '2026-12-04', cdr: { on: true, state: 'off', window: [640, 750], open: [], closed: [] }, ssc: { on: false, state: 'off', open: [], closed: [] } }, { cdr: { days: [] }, ssc: { days: [] } }, false); assert.strictEqual(z.t3DAv.textContent, '--'); assert.strictEqual(z.t3PH.textContent, 'Open positions (1)');
   ['t3D', 't3S', 't3DP', 't3SP', 't3DSt', 't3SSt'].forEach(id => assert.ok(HTML.includes('id="' + id + '"'), id)); assert.ok(!/innerHTML/.test(cut(HTML, 'top5')), 'text only');
   assert.strictEqual((HTML.match(/try\{top5\(\)\}catch\(e\)\{\}/g) || []).length, 2, 'drawn on every poll and when the history arrives');
+  // 2026-12-05 (James: "display all our live trades on the scoreboard"): Sweep, ORB, ORBN, X9, FP open trades are listed with P&L times contracts; csk and cdr are not listed twice
+  const S2 = Object.assign({}, S, { others: [
+    { book: 'orb', label: 'ORB', desc: 'SPY 600C x5', qty: 5, entry: 1.00, bid: 1.20 },
+    { book: 'main', label: 'Sweep', desc: 'QQQ 500P x1', qty: 1, entry: 2.00, bid: 1.90 },
+    { book: 'x9', label: 'X9', desc: 'SPY 601C', entry: 1.00 },
+    { book: 'csk', label: 'CSK', desc: 'SPY call spread', pl: 5 }, { book: 'cdr', label: 'CDR', desc: 'SPY condor' }] });
+  const e2 = run(S2, H, false), rows = e2.t3Pos.children.map(r => r.children.map(c => c.textContent));
+  assert.strictEqual(rows.length, 4, 'condor + orb + sweep + x9; csk and cdr from others skipped'); assert.deepStrictEqual(rows[1], ['ORB', 'SPY 600C x5 (before fees)', '+$100'], '(1.20 - 1.00) x 100 x 5 contracts'); assert.deepStrictEqual(rows[2], ['SWEEP', 'QQQ 500P x1 (before fees)', '-$10']); assert.strictEqual(rows[3][2], 'waiting for a price', 'no bid yet'); assert.strictEqual(e2.t3PH.textContent, 'Open positions (5)', 'the 1 already listed + 4');
+  assert.ok(/\*100\*\(x\.qty\|\|1\)/.test(HTML), 'the Other books panel P&L is also times contracts');
 });
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.log('FAIL ' + n + '\n' + (e && e.stack || e)); } } console.log(pass + '/' + tests.length + ' passed'); process.exit(pass === tests.length ? 0 : 1); })();

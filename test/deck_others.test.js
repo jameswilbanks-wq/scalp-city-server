@@ -15,6 +15,9 @@ assert.strictEqual(out[0].pl, -2, 'a loss: sold for 0.19, 0.21 to buy back');
 assert.strictEqual(out[1].pl, 19, 'a gain');
 assert.strictEqual(out[2].pl, null, 'no quote yet means blank, not zero');
 assert.strictEqual(out[0].plAt, 5);
+// 2026-12-05: contracts are passed through (ORB is 5 contracts) so the deck can show P&L times qty
+const q5 = deckOthers({ orbk: { open: [{ sym: 'SPY', type: 'call', strike: 600, t0: 1, entryAsk: 1, qty: 5, live: { bid: 1.2 } }] }, x9k: { open: [{ sym: 'QQQ', type: 'put', strike: 500, t0: 2, entryAsk: 1, live: { bid: 1 } }] }, pos: { sym: 'IWM', type: 'call', strike: 200, t0: 3, entryAsk: 1, qty: 2, live: { bid: 1 } } });
+assert.strictEqual(q5.find(x => x.book === 'orb').qty, 5); assert.ok(/x5$/.test(q5.find(x => x.book === 'orb').desc)); assert.strictEqual(q5.find(x => x.book === 'x9').qty, 1); assert.ok(!/ x\d/.test(q5.find(x => x.book === 'x9').desc), 'single contract: no suffix'); assert.strictEqual(q5.find(x => x.book === 'main').qty, 2);
 // same formula as the journal row written on close
 assert.ok(src.includes('const k = P.rec.csk, pnl = Math.round((p.creditNat - costNat) * 10000) / 100'), 'cskClose formula changed; check deckOthers matches');
 console.log('deck_others: all checks passed');
