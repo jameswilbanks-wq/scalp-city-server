@@ -25,8 +25,8 @@ t('a failing store cannot throw into the book', async () => {
   L.cskPathSave({ width: 2, path: [[1, 1, 1, 1, 0]] }, { sym: 'SPY' }); await L.q();
 });
 t('wiring: both calls sit in try blocks; the stop, entry and close decision lines are unchanged; no path in the deck or order code; nothing reads p.path', () => {
-  assert.ok(/p\.live = \{ closeNat: nat, closeMid: mid, t: Date\.now\(\), u \};\n\s+try \{ cskPathPoint\(p, nat, mid, u\); \} catch \(err\) \{ \/\* logging only \*\/ \}\n\s+if \(p\.manual\)/.test(SRV));
-  assert.ok(/k\.open = k\.open\.filter\(x => x !== p\);\n\s+try \{ cskPathSave\(p, k\.trades\[k\.trades\.length - 1\]\); \} catch \(err\) \{ \/\* logging only \*\/ \}\n\s+try \{ cskRealOnClose\(/.test(SRV));
+  assert.ok(/p\.live = \{ closeNat: nat, closeMid: mid, t: Date\.now\(\), u \};\r?\n\s+try \{ cskPathPoint\(p, nat, mid, u\); \} catch \(err\) \{ \/\* logging only \*\/ \}\r?\n\s+if \(p\.manual\)/.test(SRV));
+  assert.ok(/k\.open = k\.open\.filter\(x => x !== p\);\r?\n\s+try \{ cskPathSave\(p, k\.trades\[k\.trades\.length - 1\]\); \} catch \(err\) \{ \/\* logging only \*\/ \}\r?\n\s+try \{ cskRealOnClose\(/.test(SRV));
   assert.ok(SRV.includes("if (CSK.stop && fresh && mid >= CSK.stop * Math.max(p.creditMid, 0.01)) { p.stopHits = (p.stopHits || 0) + 1; } else p.stopHits = 0;") && SRV.includes("if (CSK.stop && p.stopHits >= 2) { cskClose(p, nat, mid, u, 'stop ' + CSK.stop + 'x credit'); continue; } }"), '3x stop lines identical');
   const uses = SRV.match(/\.path\b/g) || []; const nonLog = SRV.split('\n').filter(l => /\bp\.path\b|\.path\s*=/.test(l) && !/cskPath|const now = Date\.now\(\), pa = p\.path|const pa = p\.path|path: pa/.test(l)); assert.deepStrictEqual(nonLog, [], 'no other line reads or writes p.path');
   assert.ok(!/orderPost|apTrade|place|\/orders/.test(cut(SRV, 'cskPathPoint') + cut(SRV, 'cskPathSave')));

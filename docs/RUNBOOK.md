@@ -122,7 +122,7 @@ Secrets (values not recorded here): `ALPACA_KEY_ID`, `ALPACA_SECRET`, `WHEEL_ALP
 
 ## Deployment / change procedure
 
-1. Edit code, `node --check server.js` and run the relevant `node test/<name>.test.js` files before committing. `npm test` runs every test file (added 2026-12-05); expect 71/72 until `csk_path_log.test.js` is fixed (known source-text check, failing since before 2026-12-04).
+1. Edit code, `node --check server.js` and run the relevant `node test/<name>.test.js` files before committing. `npm test` runs every test file (added 2026-12-05); expect 73/73. `csk_path_log.test.js` was failing on Windows only because server.js has CRLF line endings and its regex expected a bare `\n`; fixed 2026-12-05 by matching `\r?\n` (the test, not server.js, was changed).
 2. Check for open positions across every book before pushing during market hours: main `pos`, `orbk.open`, `csk.open`, `x9k.open`, `fpk.open`, `cdrk.open` in the current day's `rec:YYYY-MM-DD` row. Soft preference, not absolute — but check first.
 3. Commit, push to `main`. Auto-deploys via GitHub webhook (~1 min restart). Open trades are saved/picked back up, but go unmanaged during the restart window. A docs-only push also restarts the server.
 4. For a config-only change, use `mcp__Render__update_environment_variables` with the explicit workspace id — this also restarts the server.
