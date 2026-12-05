@@ -11,7 +11,21 @@ t('snapshot is copied as numbers and trimmed; junk becomes null, long text is cu
 });
 t('wheelOut is display only: no fetch, order, kset or network words', () => { const b = cut(SRV, 'wheelOut'); assert.ok(!/fetch|order|kset|ap\(|place|POST/i.test(b), b); assert.ok(/kget\('wheelk'\)/.test(SRV)); assert.ok(!/kset\('wheelk'/.test(SRV), 'the server never writes wheelk'); });
 t('deck page has the wheel card ids and the page code writes every one of them', () => {
-  ['t3W', 't3WSt', 't3WP', 't3WAc', 't3WCo', 't3WCy', 't3WPr', 't3WUp'].forEach(id => { assert.ok(HTML.includes('id="' + id + '"'), id); if (id !== 't3W') assert.ok(HTML.includes("$('" + id + "')"), 'unused ' + id); });
+  ['t3W', 't3WSt', 't3WP', 't3WAc', 't3WCo', 't3WEn', 't3WCy', 't3WPr', 't3WUp'].forEach(id => { assert.ok(HTML.includes('id="' + id + '"'), id); if (id !== 't3W') assert.ok(HTML.includes("$('" + id + "')"), 'unused ' + id); });
   assert.ok(/out\.wheel = wheelOut\(\)/.test(SRV)); assert.ok(/if \(!cfg\.guest\) \{[^\n]*out\.wheel/.test(SRV), 'James-only block');
+});
+const money = (n, sign) => (n < 0 ? '-' : sign && n > 0 ? '+' : '') + '$' + Math.abs(Math.round(n)).toLocaleString('en-US');
+const card = S => { const el = {}, $ = id => el[id] || (el[id] = { id, textContent: '', className: '' }); new Function('S', '$', 'money', cut(HTML, 'wheelCard') + '\nwheelCard();')(S, $, money); return el; };
+const SNAP = { on: true, state: 'drill', updated: '2026-12-05T07:46:39Z', acct: 999826.38, start: 1000000, premium: 1193, closed: [], open: [{ pl: -492, desc: 'SPY 100 shares' }, { pl: 15, desc: 'SPY 12-31 713 put' }] };
+t('wheel headline is the account change versus start (James 2026-12-05): his snapshot shows -$174, not the open-only -$477, and the gap is its own line', () => {
+  const e = card({ wheel: SNAP }); assert.strictEqual(e.t3WP.textContent, '-$174'); assert.strictEqual(e.t3WP.className, 'pn num dn'); assert.strictEqual(e.t3WCo.textContent, '$0 / -$477'); assert.strictEqual(e.t3WEn.textContent, '+$303');
+  assert.strictEqual(e.t3WAc.textContent, '$999,826 (start $1,000,000)'); assert.strictEqual(e.t3WPr.textContent, '+$1,193'); assert.strictEqual(e.t3WUp.textContent, '2026-12-05 07:46'); assert.strictEqual(e.t3WCy.textContent, '2 · 0');
+});
+t('wheel card falls back to the old open + closed number when the snapshot has no account figure; off shows dashes; a gain is green', () => {
+  const a = card({ wheel: Object.assign({}, SNAP, { acct: null }) }); assert.strictEqual(a.t3WP.textContent, '-$477'); assert.strictEqual(a.t3WEn.textContent, '--'); assert.strictEqual(a.t3WAc.textContent, '--');
+  assert.strictEqual(card({ wheel: Object.assign({}, SNAP, { on: false }) }).t3WP.textContent, '--'); const g = card({ wheel: Object.assign({}, SNAP, { acct: 1000250 }) }); assert.strictEqual(g.t3WP.textContent, '+$250'); assert.strictEqual(g.t3WP.className, 'pn num up'); assert.doesNotThrow(() => card({}));
+});
+t('wheel card assumes no fees (Moomoo charges none on options): no fee arithmetic in the code, and display only', () => {
+  const b = cut(HTML, 'wheelCard'); assert.ok(!/fee/i.test(b.replace(/\/\*[\s\S]*?\*\//g, '')), 'no fee arithmetic'); assert.ok(!/fetch|call\(|POST|innerHTML|localStorage/.test(b)); assert.ok(/wheelCard\(\); \/\* WHEEL card/.test(HTML));
 });
 (async () => { let f = 0; for (const [n, fn] of tests) { try { await fn(); console.log('ok -', n); } catch (e) { f++; console.log('FAIL -', n, '\n   ', e && e.stack ? e.stack.split('\n').slice(0, 4).join('\n    ') : e); } } console.log(f ? 'FAILED ' + f : 'all passed (' + tests.length + ')'); process.exit(f ? 1 : 0); })();

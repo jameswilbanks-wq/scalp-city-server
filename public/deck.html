@@ -359,7 +359,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
       <div class="t3c" id="t3S"><div class="hd"><b>SPY SCALPER</b><span class="pl" id="t3SSt"></span></div><div class="pn num" id="t3SP">$0</div>
         <div class="rw"><span>Signal window (ET)</span><b id="t3SW"></b></div><div class="rw"><span>Closed / open now</span><b id="t3SCo"></b></div><div class="rw"><span>Trades · win rate</span><b id="t3STr"></b></div><div class="rw"><span>Signals · fills</span><b id="t3SSg"></b></div><div class="rw"><span id="t3SAL">Avg per day</span><b id="t3SAv"></b></div></div>
       <div class="t3c" id="t3W"><div class="hd"><b>WHEEL (Moomoo paper)</b><span class="pl" id="t3WSt"></span></div><div class="pn num" id="t3WP">$0</div>
-        <div class="rw"><span>Account (virtual)</span><b id="t3WAc"></b></div><div class="rw"><span>Closed / open now</span><b id="t3WCo"></b></div><div class="rw"><span>Cycles open · closed</span><b id="t3WCy"></b></div><div class="rw"><span>Premium collected</span><b id="t3WPr"></b></div><div class="rw"><span>Snapshot taken</span><b id="t3WUp"></b></div></div>
+        <div class="rw"><span>Account balance (virtual)</span><b id="t3WAc"></b></div><div class="rw"><span>Closed / open positions only</span><b id="t3WCo"></b></div><div class="rw"><span>Kept from puts already ended, net of mark gaps</span><b id="t3WEn"></b></div><div class="rw"><span>Cycles open · closed</span><b id="t3WCy"></b></div><div class="rw"><span>Premium collected</span><b id="t3WPr"></b></div><div class="rw"><span>Snapshot taken</span><b id="t3WUp"></b></div></div>
       </div>
       <div class="t3p"><h4 id="t3PH">Open positions</h4><div id="t3Pos"></div></div>
     </div>
@@ -970,9 +970,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
       if(extra)extra()}
     card('D',S.cdr,H&&H.cdr,hm(S.cdr.window[0])+' to '+hm(S.cdr.window[1]));
     card('S',S.ssc,H&&H.ssc,'09:45 to 11:30',function(){$('t3SSg').textContent=(S.ssc.signals||0)+' · '+(S.ssc.entries||0)});
-    /* WHEEL card (James 2026-12-04: "we need a scoreboard for this one also"): display only, numbers copied from kv wheelk (a snapshot written by hand from the Moomoo PAPER account; it can be hours old, the time is shown). Not part of the headline total. */
-    if(S.wheel){var W=S.wheel,wc=(W.closed||[]).reduce(function(a,c){return a+(+c.pnl||0)},0),wo=(W.open||[]).reduce(function(a,p){return a+(+p.pl||0)},0),wt=wc+wo;
-      var we=$('t3WP');if(we){we.textContent=W.on?money(wt,true):'--';we.className='pn num '+(wt>0?'up':wt<0?'dn':'');$('t3WSt').textContent=W.state||'';$('t3WAc').textContent=W.acct==null?'--':money(W.acct-(W.start==null?1000000:W.start),true)+' vs start';$('t3WCo').textContent=money(wc,true)+' / '+money(wo,true);$('t3WCy').textContent=(W.open||[]).length+' · '+(W.closed||[]).length;$('t3WPr').textContent=W.premium==null?'--':money(W.premium,true);$('t3WUp').textContent=W.updated?W.updated.replace('T',' ').slice(0,16):'--'}}
+    wheelCard(); /* WHEEL card: see wheelCard() */
     var pos=$('t3Pos'),n=0;
     function row(book,what,val,cl){n++;var r=document.createElement('div');r.className='r';var a=document.createElement('b');a.textContent=book;var b=document.createElement('span');b.textContent=what;var c=document.createElement('span');c.className='n '+cl;c.textContent=val;r.appendChild(a);r.appendChild(b);r.appendChild(c);pos.appendChild(r)}
     (S.cdr.open||[]).forEach(function(p){row('CONDOR',p.sym+' iron condor',p.pl==null?'waiting for a price':money(+p.pl,true),p.pl==null?'dim':(+p.pl>0?'up':+p.pl<0?'dn':''))});
@@ -1021,6 +1019,20 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     var ho=H&&H.orb;$('oState').textContent=(c.on===false?'Off':c.state)+' · '+c.qty+' contract'+(c.qty===1?'':'s')+', '+(c.mode==='5'?'5-minute':'15-minute')+' range · simulated, before fees'+(ho&&ho.nDays?' · closed, all ORB days: '+money(ho.total,true)+' ('+ho.nDays+' day'+(ho.nDays===1?'':'s')+' it traded, '+money(ho.avgPerDay,true)+' a day)':'');
     $('oSyms').textContent=(c.syms||[]).map(function(s){return s.sym+': '+s.state+(s.why?' ('+s.why+')':'')}).join('  ·  ');
     $('oList').textContent=op.map(function(p){return p.desc+': in at $'+(+p.entry).toFixed(2)+', bid '+(p.bid==null?'waiting':'$'+(+p.bid).toFixed(2))+', '+(p.pl==null?'--':money(p.pl,true))+' · stock stop '+(+p.stopU).toFixed(2)+(p.be?' (moved to entry)':'')+', target '+(+p.tgtU).toFixed(2)+', out by 15:30'}).join('  ||  ')}
+  /* WHEEL CARD (James 2026-12-04: "we need a scoreboard for this one also"; headline changed 2026-12-05: "yes build it"). Display only, numbers copied from kv wheelk (a snapshot written by hand from the Moomoo PAPER account; it can be hours old, the time is shown). Not part of the headline total. HEADLINE = account change versus start: what the account really gained or lost, with every put credit already in it. "Closed / open positions only" is the old number (marked open positions), which leaves out the credit of a put that was assigned or expired. The difference is shown as its own line so nothing is hidden; no option fees are assumed (Moomoo charges none), so any leftover there is a mark difference or unexplained, not fees. With no account figure in the snapshot it falls back to the old number. */
+  function wheelCard(){
+    if(!S.wheel)return;
+    var W=S.wheel,wc=(W.closed||[]).reduce(function(a,c){return a+(+c.pnl||0)},0),wo=(W.open||[]).reduce(function(a,p){return a+(+p.pl||0)},0),wt=wc+wo,
+      has=W.acct!=null&&isFinite(+W.acct),st=W.start==null?1000000:+W.start,real=has?+W.acct-st:wt,we=$('t3WP');
+    if(!we)return;
+    we.textContent=W.on?money(real,true):'--';we.className='pn num '+(real>0?'up':real<0?'dn':'');
+    $('t3WSt').textContent=W.state||'';
+    $('t3WAc').textContent=has?money(+W.acct)+' (start '+money(st)+')':'--';
+    $('t3WCo').textContent=money(wc,true)+' / '+money(wo,true);
+    $('t3WEn').textContent=has?money(real-wt,true):'--';
+    $('t3WCy').textContent=(W.open||[]).length+' · '+(W.closed||[]).length;
+    $('t3WPr').textContent=W.premium==null?'--':money(W.premium,true);
+    $('t3WUp').textContent=W.updated?W.updated.replace('T',' ').slice(0,16):'--'}
   function runTotals(){
     var box=$('runTot');if(!S||!S.auto||!S.csk||!S.day){box.style.display='none';return}box.style.display='';
     var day=S.day;
