@@ -23,3 +23,12 @@ Constraint from our own work: bt47 found no stock edge at 1 to 10 minute horizon
 4. After-hours earnings reactions on single names: needs an earnings calendar and overnight quotes; later.
 5. Not recommended: overnight scalping (limit-only, thin, wide spreads, indicative quotes).
 Proposed order: (a) record overnight quotes and bars for SPY and QQQ so spreads and volume are measured, not assumed; (b) baseline close-to-open study with a frozen spec; (c) only then a pre-registered shadow book. No backtest can cover the new regime because it has no history.
+## Overnight recorder (built 2026-12-05, James: "yes, item 1")
+`src/overnight_rec.js`, wired in `server.js` (const `OVR`, 5 s tick, boot flag `overnightRec`). RECORD ONLY: GETs on Alpaca's data host, no order path, nothing reads it. Kill switch `OVERNIGHT_REC=0` (restarts the server).
+- Window: 20:00 ET Sun..Thu through 04:00 ET Mon..Fri. One kv row per TRADE date, key `ovn:YYYY-MM-DD` (Sunday 21:00 belongs to Monday's row).
+- Every 15 s: free `overnight` latest quote for SPY and QQQ, folded into a per-minute row `m[SYM]['HH:MM']` = polls, last bid/ask/sizes, quote age in seconds, min and max spread, bad (crossed, zero or missing) count.
+- Every 5 min: probe whether our key gets `sip`, `iex` and `boats` quotes overnight (`probe[]`: ok, error text, bid/ask, age). This answers whether the NMS exchange quotes that join on 12-06 are visible to us at all.
+- After 04:20 ET: the whole session as 1-minute `boats` bars (`bars[SYM]` = [t,o,h,l,c,v,n]), 15 min delayed on the free plan; up to 3 tries, 5 min apart, then it gives up and records the error.
+- `sum[SYM]`: polls, minutes, valid minutes, median and p90 spread, share of minutes with spread <= 2c and <= 5c.
+- First real look: Sunday 2026-12-06 21:00 ET onward; read `ovn:2026-12-07` Monday morning. Nothing about it is validated until real rows exist.
+- Caveat seen before building: one free `overnight` quote read (the last stamp of the 2026-12-04 session, 04:00 ET) was extremely wide, SPY 728.14 bid / 735.69 ask and QQQ 621.44 / 673.75, so this feed is indicative and may not show the true spread. The boats bars and the sip/boats probes are there to check that. Do not take a spread from this feed alone.
