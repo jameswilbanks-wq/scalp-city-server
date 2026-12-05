@@ -99,9 +99,13 @@ async function connect() {
 const AK = process.env.ALPACA_KEY_ID, AS = process.env.ALPACA_SECRET, USE_ALPACA = !!(AK && AS);
 /* Time limits on every Alpaca request (James 2026-11-28). tick() waits on these calls and will not start again until they return, so a hung request must not hold the exit checks. The limit covers the response AND the body download. The helper never sends anything twice. */
 const ALPACA_READ_MS = 15000, ALPACA_TRADE_MS = 15000;
+/* ALPACA REQUEST COUNTER (James 2026-12-05, "let's do what you recommend"): counts only, never changes a request. Every call through alpacaFetch is noted (time, host, status) for 10 minutes; the heartbeat reports the last 60 s, the busiest minute of the last 10, and 429s. It does NOT see requests made by other modules with their own fetch (the SPY scalper, the overnight recorder, python tools), so real use is at least this. */
+const RQ = { rows: [] };
+function rqNote(url, status) { try { const now = Date.now(); RQ.rows.push([now, /paper-api/.test(String(url)) ? 'trade' : 'data', status]); const cut = now - 600000; while (RQ.rows.length && RQ.rows[0][0] < cut) RQ.rows.shift(); } catch (e) {} }
+function rqStats(now) { now = now || Date.now(); const cut = now - 600000, rows = RQ.rows.filter(r => r[0] >= cut), per = {}; rows.forEach(r => { const m = Math.floor(r[0] / 60000); per[m] = (per[m] || 0) + 1; }); return { last60s: rows.filter(r => r[0] >= now - 60000).length, peakMin10: Math.max.apply(null, [0].concat(Object.keys(per).map(k => per[k]))), n429: rows.filter(r => r[2] === 429).length, nTimeout: rows.filter(r => r[2] === 'timeout').length, data: rows.filter(r => r[1] === 'data').length, trade: rows.filter(r => r[1] === 'trade').length }; }
 async function alpacaFetch(url, opts, ms) {
-  try { const r = await fetch(url, Object.assign({}, opts, { signal: AbortSignal.timeout(ms) })); return { ok: r.ok, status: r.status, text: await r.text() }; }
-  catch (e) { if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw Object.assign(new Error('alpaca timed out after ' + ms / 1000 + ' s: ' + new URL(url).pathname), { code: 'timeout' }); throw e; }
+  try { const r = await fetch(url, Object.assign({}, opts, { signal: AbortSignal.timeout(ms) })); rqNote(url, r.status); return { ok: r.ok, status: r.status, text: await r.text() }; }
+  catch (e) { if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) { rqNote(url, 'timeout'); throw Object.assign(new Error('alpaca timed out after ' + ms / 1000 + ' s: ' + new URL(url).pathname), { code: 'timeout' }); } throw e; }
 }
 async function ap(path, qs) {
   const u = new URL('https://data.alpaca.markets' + path); Object.keys(qs || {}).forEach(k => { if (qs[k] !== undefined && qs[k] !== '') u.searchParams.set(k, qs[k]); });
@@ -465,6 +469,7 @@ function heartbeat() {
       busyS: P.busySince ? Math.round((Date.now() - P.busySince) / 1000) : 0, lastTickAgoS: P.lastTick ? Math.round((Date.now() - P.lastTick) / 1000) : null,
       msg: P.msg, tickErr: P.tickErr, saveErr: P.saveErr,
       manFast: typeof MF === 'undefined' ? null : { n: MF.n, last: MF.last, paused: Date.now() < MF.pausedUntil },
+      alpacaReq: typeof rqStats === 'undefined' ? null : rqStats(),
       orbFast: typeof ORBF === 'undefined' ? null : { ms: ORB_FAST_MS, n: ORBF.n, bars: ORBF.bars, last: ORBF.last, paused: Date.now() < ORBF.pausedUntil },
       autoFast: typeof AF === 'undefined' ? null : { n: AF.n, last: AF.last, paused: Date.now() < AF.pausedUntil },
       bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '', gfb: (typeof GFBS !== 'undefined' && GFBS) ? GFBS.err() : '', ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.err() : '', ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.err() : '', ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.err() : '', ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.err() : '', autosh: (typeof AUTOSH !== 'undefined' && AUTOSH) ? AUTOSH.err() : '' },
