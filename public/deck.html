@@ -394,6 +394,15 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
       <div class="af"><div class="k">CSK closed today</div><div class="v num" id="cReal">$0</div><div class="s" id="cRealS">0 trades</div></div>
       <div class="af"><div class="k">CSK win rate</div><div class="v num" id="cWin">--</div><div class="s" id="cWinS">of closed trades</div></div>
     </div>
+    <div class="ascore" id="orbScore" role="group" aria-label="ORB15 scoreboard" style="display:none">
+      <div class="ah"><span class="pill paper">ORB15</span><span class="s" id="oState">Off today</span></div>
+      <div class="af"><div class="k">ORB15 today</div><div class="v num" id="oTotal">$0</div><div class="s">realized + open</div></div>
+      <div class="af"><div class="k">ORB15 open now</div><div class="v num" id="oOpen">$0</div><div class="s" id="oOpenS">0 positions</div></div>
+      <div class="af"><div class="k">ORB15 closed today</div><div class="v num" id="oReal">$0</div><div class="s" id="oRealS">0 trades</div></div>
+      <div class="af"><div class="k">ORB15 win rate</div><div class="v num" id="oWin">--</div><div class="s" id="oWinS">of closed trades</div></div>
+      <div class="s" id="oSyms" style="grid-column:1/-1"></div>
+      <div class="s" id="oList" style="grid-column:1/-1"></div>
+    </div>
     </div></details>
   </section>
   <div class="histline" id="hist"></div><div class="histline" id="allDay"></div><div class="histline" id="autoLine" style="display:none"></div>
@@ -998,6 +1007,20 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     $('cWin').textContent=cl.length?Math.round(w/cl.length*100)+'%':'--';
     $('cWinS').textContent=cl.length?w+' won, '+(cl.length-w)+' lost':'of closed trades';
     var hc=H&&H.csk;$('cState').textContent=(c.master===false?'Disabled':(c.on?'On today':'Off today'))+' · simulated, before fees'+(hc&&hc.nDays?' · closed, all CSK days: '+money(hc.total,true)+' ('+hc.nDays+' day'+(hc.nDays===1?'':'s')+')':'')}
+  /* ORB15 SCOREBOARD (James 2026-12-05: "make me a scoreboard card for that one so it can be tracked by me in real time"): display only, James's page only. Same shape as the CSK card, plus one line per symbol (waiting, watching, in a trade, skipped and why) and one line per open trade (entry, bid, P&L, underlying stop and target). Numbers are the book's own: (bid - entry ask) x 100 x contracts, before fees. */
+  function orbScore(){
+    var box=$('orbScore'),c=S.orb;if(!c){box.style.display='none';return}box.style.display='';
+    var op=c.open||[],cl=c.closed||[],unp=op.filter(function(p){return p.pl==null}).length;
+    var o=op.reduce(function(s,p){return s+(+p.pl||0)},0),r=cl.reduce(function(s,t){return s+(+t.pnl||0)},0),w=cl.filter(function(t){return t.pnl>0}).length;
+    function set(id,n){var e=$(id);e.textContent=money(n,true);e.className='v num '+cls(n)}
+    set('oTotal',r+o);set('oOpen',o);set('oReal',r);
+    $('oOpenS').textContent=op.length+' position'+(op.length===1?'':'s')+(unp?', '+unp+' waiting for a price':'');
+    $('oRealS').textContent=cl.length+' trade'+(cl.length===1?'':'s');
+    $('oWin').textContent=cl.length?Math.round(w/cl.length*100)+'%':'--';
+    $('oWinS').textContent=cl.length?w+' won, '+(cl.length-w)+' lost':'of closed trades';
+    var ho=H&&H.orb;$('oState').textContent=(c.on===false?'Off':c.state)+' · '+c.qty+' contract'+(c.qty===1?'':'s')+', '+(c.mode==='5'?'5-minute':'15-minute')+' range · simulated, before fees'+(ho&&ho.nDays?' · closed, all ORB days: '+money(ho.total,true)+' ('+ho.nDays+' day'+(ho.nDays===1?'':'s')+' it traded, '+money(ho.avgPerDay,true)+' a day)':'');
+    $('oSyms').textContent=(c.syms||[]).map(function(s){return s.sym+': '+s.state+(s.why?' ('+s.why+')':'')}).join('  ·  ');
+    $('oList').textContent=op.map(function(p){return p.desc+': in at $'+(+p.entry).toFixed(2)+', bid '+(p.bid==null?'waiting':'$'+(+p.bid).toFixed(2))+', '+(p.pl==null?'--':money(p.pl,true))+' · stock stop '+(+p.stopU).toFixed(2)+(p.be?' (moved to entry)':'')+', target '+(+p.tgtU).toFixed(2)+', out by 15:30'}).join('  ||  ')}
   function runTotals(){
     var box=$('runTot');if(!S||!S.auto||!S.csk||!S.day){box.style.display='none';return}box.style.display='';
     var day=S.day;
@@ -1023,7 +1046,7 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
     $('mkt').textContent=S.market?L('Market open','Mercado abierto'):L('Market closed','Mercado cerrado');
     var lp=$('livePill'),fresh=S.tickAt&&Date.now()-S.tickAt<180000;lp.textContent=S.market?(fresh?L('Server scanning','Servidor activo'):L('Server quiet','Servidor sin respuesta')):L('Market closed','Mercado cerrado');lp.style.opacity=S.market&&fresh?1:.6;
     if(!GUEST)autoPaint();
-    if(!GUEST){autoScore();cskScore();runTotals()}try{top3()}catch(e){}try{top5()}catch(e){}
+    if(!GUEST){autoScore();cskScore();orbScore();runTotals()}try{top3()}catch(e){}try{top5()}catch(e){}
     if(!GUEST){$('classic').style.display='flex';$('classic').href='/city?key='+encodeURIComponent(KEY);var c=$('cskOn'),cd=S.cd||{};c.style.display='';c.setAttribute('aria-checked',cd.on?'true':'false');$('cskState').textContent=cd.master===false?'CSK disabled':(cd.on?'CSK on':'CSK off');c.disabled=cd.master===false}
     $('whoPill').textContent=SON?'Paper account, his own stats':L('Paper account','Cuenta de práctica, tus propios resultados');
     if(!GUEST){var KL={tTotal:'Manual book today',tOpen:'Manual open now',tReal:'Manual closed today'};Object.keys(KL).forEach(function(i){$(i).parentNode.querySelector('.k').textContent=KL[i]});document.querySelector('.goals .gl').textContent='Manual goal';$('allDay').textContent='All books today, realized: '+money(S.dayAll||0,true)+' (Sweep, ORB, ORBN, X9, FP, CSK, CDR, auto and manual). The tiles above are the manual book only.'}
