@@ -20,6 +20,7 @@ const manAlertsSafe = mk => { try { return MA.alerts(mk, nowET().min, Engine.et)
 const OG = require('./src/open_gap.js'); // open-gap LOG (James 2026-12-05 "yes, do 1 and 2", Nasdaq 23-hour session): prior regular close -> 09:30 open per symbol, logging only
 const HO = require('./src/hold_overnight.js'); // James's manual book: hold a trade overnight (James 2026-12-01 "yes build and push"); pure rules, see docs/overnight-hold-spec.md
 const OL = require('./src/openlog.js');
+const OFL = process.env.ORB_FASTLOG !== '0' ? require('./src/orb_fastlog.js') : null; // ORB15 fast price log, logging only (James 2026-12-05); ORB_FASTLOG=0 turns it off
 
 const PORT = +process.env.PORT || 3000;
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
@@ -46,7 +47,7 @@ async function kset(k, v) {
   if (!pool) { mem.set(k, JSON.stringify(v)); return; }
   await pool.query('insert into scalp.kv(key,value,updated) values($1,$2,now()) on conflict(key) do update set value=excluded.value, updated=now()', [k, JSON.stringify(v)]);
 }
-OL.init(kget, kset);
+OL.init(kget, kset); if (OFL) OFL.init(kget, kset);
 async function kscan(prefix, limit) {
   if (!pool) return [...mem.keys()].filter(k => k.startsWith(prefix)).sort().reverse().slice(0, limit).map(k => ({ key: k, value: JSON.parse(mem.get(k)) }));
   const r = await pool.query('select key, value from scalp.kv where key like $1 order by key desc limit $2', [prefix + '%', limit]); return r.rows;
@@ -464,6 +465,7 @@ function heartbeat() {
       busyS: P.busySince ? Math.round((Date.now() - P.busySince) / 1000) : 0, lastTickAgoS: P.lastTick ? Math.round((Date.now() - P.lastTick) / 1000) : null,
       msg: P.msg, tickErr: P.tickErr, saveErr: P.saveErr,
       manFast: typeof MF === 'undefined' ? null : { n: MF.n, last: MF.last, paused: Date.now() < MF.pausedUntil },
+      orbFast: typeof ORBF === 'undefined' ? null : { ms: ORB_FAST_MS, n: ORBF.n, bars: ORBF.bars, last: ORBF.last, paused: Date.now() < ORBF.pausedUntil },
       autoFast: typeof AF === 'undefined' ? null : { n: AF.n, last: AF.last, paused: Date.now() < AF.pausedUntil },
       bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '', gfb: (typeof GFBS !== 'undefined' && GFBS) ? GFBS.err() : '', ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.err() : '', ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.err() : '', ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.err() : '', ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.err() : '', autosh: (typeof AUTOSH !== 'undefined' && AUTOSH) ? AUTOSH.err() : '' },
       books: (typeof bookDiag === 'function') ? bookDiag() : null,
@@ -764,8 +766,9 @@ async function orbLook() {
   }
   saveRec();
 }
-async function manageOrb() {
+async function manageOrb(fast) { // fast === true only from fastOrb (James 2026-12-05): same rules, same code; it just saves the journal only when something changed
   const ob = P.rec && P.rec.orbk; if (!ob || !ob.open.length) return;
+  let changed = false;
   try {
     const qd = await rh('get_option_quotes', { instrument_ids: ob.open.map(x => x.inst) }), by = {};
     (qd.results || []).forEach(z => { if (z.quote) by[z.quote.instrument_id] = z.quote; });
@@ -773,17 +776,19 @@ async function manageOrb() {
       const q = by[p.inst]; if (!q) continue; const bid = +q.bid_price; if (!(bid >= 0)) continue;
       if (!p.manual && q.updated_at && Date.now() - Date.parse(q.updated_at) > 180000) continue;
       p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {} // open-position price log, logging only (openlog.js)
-      if (p.be && !p.beT) { for (const x of (P.bars[p.sym] || [])) { if (x.t <= p.sigT) continue; if (p.dir > 0 ? x.l <= p.stopU : x.h >= p.stopU) break; if (p.dir * ((p.dir > 0 ? x.h : x.l) - p.entryU) >= p.be * p.riskU) { p.stopU = p.entryU; p.beT = x.t; break; } } } // break-even: from the bar AFTER the one that reached +0.5R
+      try { if (OFL) OFL.note(P.rec && P.rec.day, p, bid, +q.ask_price, q.updated_at); } catch (e) {} // ORB15 fast price log (every check, with the quote's own timestamp), logging only (orb_fastlog.js)
+      if (p.be && !p.beT) { for (const x of (P.bars[p.sym] || [])) { if (x.t <= p.sigT) continue; if (p.dir > 0 ? x.l <= p.stopU : x.h >= p.stopU) break; if (p.dir * ((p.dir > 0 ? x.h : x.l) - p.entryU) >= p.be * p.riskU) { p.stopU = p.entryU; p.beT = x.t; changed = true; break; } } } // break-even: from the bar AFTER the one that reached +0.5R
       const reason = p.manual ? 'manual' : exitReason(p, {}, bid, P.info[p.sym], P.bars[p.sym]);
       if (reason) {
         const qty = p.qty || 1, pnl = Math.round((bid - p.entryAsk) * 10000 * qty) / 100;
         let exU = null, mfeU = null, maeU = null; try { const bb = (P.bars[p.sym] || []).filter(x => x.t > p.sigT); if (bb.length) { exU = bb[bb.length - 1].c; const hi = Math.max.apply(null, bb.map(x => x.h)), lo = Math.min.apply(null, bb.map(x => x.l)); mfeU = Math.round((p.dir > 0 ? hi - p.entryU : p.entryU - lo) * 100) / 100; maeU = Math.round((p.dir > 0 ? lo - p.entryU : p.entryU - hi) * 100) / 100; } } catch (e) {} // data for later exit work: underlying at exit, best and worst move since entry in the trade's favour (logging only)
-        ob.trades.push({ exitU: exU, mfeU, maeU, rngPct: p.rngPct, bidSz: q.bid_size === undefined ? null : +q.bid_size, sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, spreadIn: Math.round((p.entryAsk - p.entryBid) * 100) / 100, spreadOut: Math.round((p.live.ask - bid) * 100) / 100, delta: p.delta, iv: p.iv, pnl, peakBid: p.peak, reason: reason === 'stop' && p.beT ? 'breakeven' : reason, trig: 'orb5', inst: p.inst, orbV: p.orbV, qty, entryU: p.entryU, stopU: p.stopU, tgtU: p.tgtU, riskU: p.riskU, entryQAge: p.qAge, exitQAge: p.live.age });
-        ob.pnl = Math.round((ob.pnl + pnl) * 100) / 100; ob.open = ob.open.filter(x => x !== p);
+        ob.trades.push({ exitU: exU, mfeU, maeU, rngPct: p.rngPct, bidSz: q.bid_size === undefined ? null : +q.bid_size, sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, spreadIn: Math.round((p.entryAsk - p.entryBid) * 100) / 100, spreadOut: Math.round((p.live.ask - bid) * 100) / 100, delta: p.delta, iv: p.iv, pnl, peakBid: p.peak, reason: reason === 'stop' && p.beT ? 'breakeven' : reason, trig: 'orb5', inst: p.inst, orbV: p.orbV, qty, entryU: p.entryU, stopU: p.stopU, tgtU: p.tgtU, riskU: p.riskU, entryQAge: p.qAge, exitQAge: p.live.age, via: fast === true ? 'fast' : 'tick' });
+        ob.pnl = Math.round((ob.pnl + pnl) * 100) / 100; ob.open = ob.open.filter(x => x !== p); changed = true;
+        try { if (OFL) OFL.exit(P.rec && P.rec.day, p, bid, reason, fast === true ? 'fast' : 'tick'); } catch (e) {} // exit marker in the fast price log, logging only
       }
     }
-    saveRec();
-  } catch (e) { /* never disturb the main paper trade */ }
+    if (fast !== true || changed) saveRec(); // the 20 s tick saves every time, as before; the fast loop only when a trade closed or break-even moved (live prices are kept in memory and saved by the next tick)
+  } catch (e) { try { ORBF.lastErr = String((e && e.message) || e).slice(0, 160); ORBF.errAt = Date.now(); } catch (e2) {} /* never disturb the main paper trade; the message is kept only so the fast loop can rest after a 429 */ }
 }
 /* ORBN-BEGIN ---------- ORBN: simulated paper book, bt28 variant C (James 2026-11-19: "deploy bt28"; read the caveat). The SAME ORB15 signal, entry, stop, 1.25R target, +0.5R break-even and 15:30 ET flat as the ORB book, but the option is the NEXT listed expiry (about 1DTE) instead of same-day. bt28 verdict: C FAILED the pre-registered criteria (QQQ lock +$2.97 n=211, 95% interval -$26.27 to +$34.54; SPY +$6.13 n=214, -$12.66 to +$27.14, at $0.03 per leg per fill; fails PF >= 1.10 on QQQ lock). It runs only to collect forward paper data at real quotes. SIMULATED fills (sell at bid, buy at ask), 1 contract, premium cap $150 (the bt28 'cap' rule). Own journal list r.orbnk. NOT counted in and NOT blocked by the cross-book correlation cap, never touches ORB, Sweep or any other book, fails open. ORBN_ON=0 turns it off. ---------- */
 const ORBN_ON = process.env.ORBN_ON !== '0', ORBN_MAXPREM = +process.env.ORBN_MAXPREM || 150;
@@ -1705,6 +1710,26 @@ async function fastAuto() {
   P.busy = true; P.busySince = now; P.stage = 'fastAuto';
   try { await AUTO.manage(); AF.n++; AF.last = new Date().toISOString(); } catch (err) { if (/\b429\b/.test(String(err && err.message))) AF.pausedUntil = Date.now() + 60000; /* the 20 s tick retries */ } finally { P.busy = false; P.busySince = 0; P.stage = ''; }
 }
+/* FAST CHECK OF ORB15 TRADES (James 2026-12-05: "yes, build 1 and 4 for ORB15", after he asked whether the 20 s tick costs ORB profit). TIMING ONLY: no ORB rule, entry, exit, size or limit changes. While an ORB15 trade (r.orbk) is open this runs every ORB_FAST_MS (default 4 s, floor 2 s, ORB_FAST_MS=0 turns it off) and does exactly what the tick does for that book: (1) when a new completed 1-minute bar should exist, reloads the underlying's bars through the SAME pBars loader and Engine.latest call the tick uses (pBars drops the still-forming minute, so the stock stop, 1.25R target and break-even still see completed bars only, now seen seconds after the minute closes instead of up to 20 s); (2) re-prices the option and runs manageOrb(true), the same exit code as the tick (premium stop at -50%, stock stop, target, break-even, flat at 15:30). Only ORB15 (orbk), not ORBN or any other book. Same P.busy lock and 'not within 1.5 s of the next tick' rule as fastMan/fastAuto; rests 60 s after a 429. Each closed trade carries via: 'fast' or 'tick'. */
+const ORB_FAST_MS = process.env.ORB_FAST_MS === undefined ? 4000 : +process.env.ORB_FAST_MS || 0, ORBF = { n: 0, bars: 0, last: null, pausedUntil: 0, lastErr: '', errAt: 0, barTry: {} };
+async function fastOrb() {
+  const ob = P.rec && P.rec.orbk, now = Date.now();
+  if (P.busy || !P.ctl.running || !S.connected || !ob || !ob.open.length || !marketOpen(now) || P.rec.day !== nowET().day) return;
+  if (!P.lastTick || now - P.lastTick > TICK_MS - 1500 || now < ORBF.pausedUntil) return;
+  P.busy = true; P.busySince = now; P.stage = 'fastOrb';
+  try {
+    const want = Math.floor(now / 60000) * 60000 - 60000; // begin time of the newest minute that should be complete by now
+    for (const s of Array.from(new Set(ob.open.map(x => x.sym)))) {
+      const have = P.bars[s] && P.bars[s].length ? P.bars[s][P.bars[s].length - 1].t : 0;
+      if (have >= want || now - (ORBF.barTry[s] || 0) < 4000) continue; // already current, or tried within the last 4 s (a quiet minute may have no bar yet)
+      ORBF.barTry[s] = now;
+      const bars = await pBars(s, false);
+      if (bars.length >= 60) { P.bars[s] = bars; P.info[s] = Engine.latest(bars, Object.assign({ emaFilter: EMA_FILTER }, TRIG_CFG, {})); ORBF.bars++; } // same assignment as the tick, regular hours
+    }
+    ORBF.lastErr = ''; await manageOrb(true); ORBF.n++; ORBF.last = new Date().toISOString();
+    if (/\b429\b/.test(ORBF.lastErr)) ORBF.pausedUntil = Date.now() + 60000;
+  } catch (err) { if (/\b429\b/.test(String(err && err.message))) ORBF.pausedUntil = Date.now() + 60000; /* the 20 s tick retries */ } finally { P.busy = false; P.busySince = 0; P.stage = ''; }
+}
 async function manageSon() { return manageManB(SONCFG); }
 async function manageGf() { return manageManB(GFCFG); }
 const MANUAL_BOOKS = { auto: ['autok', () => AUTO.manage()], man: ['mank', manageMan], son: ['sonk', manageSon], gf: ['gfk', manageGf], orb: ['orbk', manageOrb], orbn: ['orbnk', manageOrbN], x9: ['x9k', x9Manage], fp: ['fpk', fpManage], csk: ['csk', cskManage], cdr: ['cdrk', cdrManage] };
@@ -2483,10 +2508,11 @@ const SSCP3Q = SSC3_ON ? require('./src/spy_scalp_paper.js').create(Object.assig
   if (SSCP2) { setInterval(() => { SSCP2.tick(); }, 1000); } // variant ssc2: price cap 300 instead of 150; everything else the same
   if (SSCP) { setInterval(() => { SSCP.tick(); }, 1000); } // SPY scalper paper book: simulated fills, no orders; it only calls the data API while a bar is due or a signal/position is open
   setInterval(heartbeat, 60000); setTimeout(heartbeat, 5000); setInterval(() => { quoteSample(); }, 60000);
-  slog('boot', { gfbShadow: !!GFBS, spyScalpPaper: !!SSCP, spyScalpPaper2: !!SSCP2, spyScalpPaper3: !!SSCP3, spyScalpPaper3q: !!SSCP3Q, overnightRec: !!OVR, alpacaData: USE_ALPACA, db: !!pool, tickMs: TICK_MS, running: !!P.ctl.running, node: process.version });
+  slog('boot', { gfbShadow: !!GFBS, spyScalpPaper: !!SSCP, spyScalpPaper2: !!SSCP2, spyScalpPaper3: !!SSCP3, spyScalpPaper3q: !!SSCP3Q, overnightRec: !!OVR, orbFastMs: ORB_FAST_MS, orbFastLog: !!OFL, alpacaData: USE_ALPACA, db: !!pool, tickMs: TICK_MS, running: !!P.ctl.running, node: process.version });
   setInterval(() => { fastPos(); }, FAST_MS);
   if (MAN_FAST_MS > 0) setInterval(() => { fastMan(); }, Math.max(2000, MAN_FAST_MS));
   if (AUTO_FAST_MS > 0) setInterval(() => { fastAuto(); }, Math.max(2000, AUTO_FAST_MS));
+  if (ORB_FAST_MS > 0) setInterval(() => { fastOrb(); }, Math.max(2000, ORB_FAST_MS));
   setInterval(() => { if (!S.connected && !S.connecting && !S.needsLogin) connect(); }, 60000);
   server.listen(PORT, () => console.log('listening on ' + PORT + ' paper mode, running=' + P.ctl.running));
 setTimeout(async () => { try { if (await kget('bt5')) return; await kset('bt5', await backtest5(+process.env.BT2_DAYS || 365)); } catch (e) { try { await kset('bt5', { error: String(e && e.message || e) }); } catch (e2) {} } }, 100000); // ORB re-check once, saved to kv 'bt5'

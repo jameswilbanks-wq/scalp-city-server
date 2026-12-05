@@ -297,3 +297,5 @@ Hours gating pinned by test (no book trades 21:00 to 04:00 ET or on weekends). N
 `ovn:YYYY-MM-DD` rows start with Sunday 2026-12-06 21:00 ET (trade date Monday 12-07). Read them Monday: `sum` spreads, `probe` (is sip/boats visible to our key?), `bars` volume, `counts.errs`/`lastErr`. Then decide with James: baseline close-to-open study, shadow book, or neither.
 ## 2026-12-05 - ORB15 scoreboard card
 New display-only ORB15 card on James's trade deck (`S.orb`, `H.orb`). First live view Monday 2026-12-07 (first 5-lot ORB trade watch). If the card looks wrong on Monday, the book itself is unaffected; check `orbOut` in server.js and `orbScore` in public/deck.html.
+## 2026-12-05 - ORB15 fast loop and price log built (timing only)
+Built and tested locally (`test/orb_fast.test.js` 14/14): `fastOrb` (4 s check of open ORB15 trades, bars reloaded through the tick's own loader) and the `orbq:` price log. See DECISIONS and RISK_POLICY of the same date. Push timing is James's call (Saturday push is safe; otherwise after Monday's close). Watch on the first ORB trade: heartbeat `orbFast.n` rises, the trade row has `via`, `orbq:DAY` has a row.
