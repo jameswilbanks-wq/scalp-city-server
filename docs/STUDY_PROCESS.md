@@ -43,9 +43,16 @@ Every stage has the same shape: Inputs, Process, Outputs, Gate. Do not start a s
 ## Stage 6: Record
 In the same commit: a dated entry in `EXPERIMENT_LOG.md` (failures included); `STRATEGY_REGISTRY.md` if a book's status changes; a `DECISIONS.md` entry with James's words; a row in the `docs/README.md` spec table; an item `{t, change, judge}` in kv `notes`; the `PROJECT_STATE.md` status line.
 
-## Stage 7: Live change (only if a study supports it)
-- Inputs: a SUPPORTED verdict, or a result James wants to act on anyway.
-- Process: a separate proposal and, if approved, a separate spec for the live rule, usually shadow-only first (`IMPROVEMENT_PROCESS.md` step 7). Forward-paper results are reported on their own.
+## Stage 7: Forward test (shadow or paper) — added 2026-12-06
+James, verbatim, 2026-12-06: "doing backtesting doesn't really tell you the true story of trading until you run it live. we need to rely less on the backtesting and more on live testing." then "yes add that stage". A backtest is the cheap filter; the forward test is the main evidence.
+- Inputs: a rule worth more time: a SUPPORTED backtest, or an option idea where no historical bid/ask exists (there the spec says the backtest is only a quick sanity check and the forward test is the real one).
+- Process: write a forward spec BEFORE the run: the frozen rule, the minimum number of trades, the minimum number of weeks, the pass rule (mean net result over ALL trading days, using the bid/ask actually logged at entry and exit, with an interval), and any early-stop rule. A shadow book logs each signal and the real bid/ask at signal and exit with no order (as `openlog` does for open positions); a paper book places paper orders only if James approves that. The rule does not change during the run; a change restarts the count.
+- Outputs: a kv log of the forward run, reported separately from historical and out-of-sample results, with the real fills compared against the costs the backtest assumed.
+- Gate: the pre-set count is reached, the pass rule is met, and James reviews it. Paper and shadow results are not live-money results: paper fills can be better than real ones, so say so.
+
+## Stage 8: Live change (only if the forward test supports it)
+- Inputs: a passed forward test.
+- Process: a separate proposal for the live rule: size, limits, broker and account, what could go wrong, how it is stopped. Real-money broker connections follow the hard rules in `CLAUDE.md`.
 - Gate: James's explicit yes to that specific change. Nothing reaches `server.js` before it.
 
 ## Related
