@@ -1,6 +1,6 @@
-# Liquidation hunter — forward shadow-test spec — DRAFT for James's review, 2026-12-06 (NOT frozen)
+# Liquidation hunter — forward shadow-test spec — FROZEN 2026-12-06 (approved by James), before any signal was logged
 
-**Status: DRAFT. Nothing is built, connected or approved.** STUDY_PROCESS Stage 7. Follows from section 9 of `liquidation-hunter-study-spec-DRAFT.md` (a faithful backtest is not possible; a forward shadow log is). **SHADOW ONLY: no order is ever placed, no wallet, key, account or login is used.** Only public, unauthenticated read endpoints. Paper orders, if ever wanted, are a separate proposal needing James's yes; real money is a Stage 8 decision and a change to `CLAUDE.md` by James.
+**Status: FROZEN 2026-12-06. James approved all five items of section 10 ("yes approve all five and freeze it"). Every value marked PROPOSED below is now the approved, fixed value for this run; none changes during the run, and a change restarts the count (STUDY_PROCESS Stage 7). Nothing is built yet; the build is a separate step (section 6, each push after the close).** The earlier text "Nothing is built, connected or approved" described the draft. STUDY_PROCESS Stage 7. Follows from section 9 of `liquidation-hunter-study-spec-DRAFT.md` (a faithful backtest is not possible; a forward shadow log is). **SHADOW ONLY: no order is ever placed, no wallet, key, account or login is used.** Only public, unauthenticated read endpoints. Paper orders, if ever wanted, are a separate proposal needing James's yes; real money is a Stage 8 decision and a change to `CLAUDE.md` by James.
 
 James, verbatim, 2026-12-06: "let's build a liquidation hunter trading book based on the math provided in the images"; "Draft the spec now"; "yes run the widened data check"; "yes draft the forward-test spec". Every number marked PROPOSED is Claude's, chosen before any data was logged, for James to approve or change. The formulas marked SOURCE come from the reel's X post (unverified promotional claims; its results are not used).
 
@@ -79,3 +79,6 @@ Decision recorded: infer liquidations from position drops of tracked wallets on 
 4. Section 9: the tracked-set rule, the inferred-liquidation test (25% drop, within 1.0% of liquidation price), the validation sampling and the 14-day pilot gate.
 5. That the build is shadow-only: no orders, no keys, no wallet, no paid provider.
 Freezing means: after "yes", the spec is stamped with the date and its SHA-256, the values above do not change during the run, and the build starts (each push after the close, with tests and a test asserting no order code). A change after that restarts the count.
+
+## 11. Freeze record
+Frozen 2026-12-06 on James's words: "yes approve all five and freeze it". The SHA-256 of this file (line endings normalised to LF) is recorded in `DECISIONS.md` beside the freeze entry, not inside this file. The run starts when the shadow poller first logs; its first row records this hash. Shadow only: no orders, keys, wallet, account or paid provider.
