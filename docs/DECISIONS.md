@@ -512,3 +512,6 @@ James, verbatim: "yes draft the forward-test spec". `docs/liquidation-hunter-for
 
 ## 2026-12-06 - Liquidation hunter: Phase 0 result (James)
 James, verbatim: "start phase 0". Result in section 8 of `docs/liquidation-hunter-forward-spec-DRAFT.md`: endpoints reachable and fast from this computer, free wallet list exists, base taker fee 0.045% confirmed; the top 300 wallets cover only about 28-35% of open interest on BTC/ETH/HYPE/SOL, and a free live liquidation feed for the burn formula was not found. Read-only, no account or key, Render reachability untested. Spec not frozen; James to choose how to handle partial coverage and the liquidation feed.
+
+## 2026-12-06 - Liquidation hunter: approach chosen, spec finished for approval (James)
+James, verbatim: "yes go with your recommendation", then "yes finish the spec". Chosen: infer liquidations from position drops on a bigger tracked wallet set (top 2,000 by account value, wallets with positions tracked), shadow log only, free validation against each wallet's own liquidation fills, 14-day pilot gate. Coverage measured at 50-65% of open interest for the top 2,000 wallets. `docs/liquidation-hunter-forward-spec-DRAFT.md` sections 9-10. NOT frozen: the proposed values await James's explicit approval (list in section 10). Nothing built, no account, key or paid provider.

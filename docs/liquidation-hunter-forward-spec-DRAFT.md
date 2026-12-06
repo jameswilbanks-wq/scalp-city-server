@@ -45,3 +45,37 @@ Measured from James's computer, NOT from Render (Render reachability is untested
 - **Meaning:** a cluster map built from the biggest wallets is a LOWER BOUND covering roughly a third of open interest, and misses smaller wallets that liquidate first at high leverage. Pull and burn computed from it would be biased low and are not the source's numbers. Larger wallet sets cost more calls (1,000 wallets at weight 2 is 2,000 weight, about 1.7 minutes of the whole budget per refresh); gain in coverage not measured.
 - **Unresolved, blocking:** `liquidated $` for the burn formula. The info API gives liquidations per wallet only (the `liquidation` field on fills); a free global real-time liquidation feed was not found in what was read. Options: infer liquidations from position drops of tracked wallets; use a paid provider (needs James's yes); use S3 fills with hours of lag (cannot trade a live gate, fine for scoring afterwards). Not decided.
 - **Verdict on Phase 0:** reachability, latency, fee and a free wallet list are confirmed; honest clusters and live burn are NOT yet possible at the source's fidelity. The spec cannot be frozen until James chooses how to handle partial coverage and the liquidation feed.
+
+## 9. Chosen approach and final design (James, 2026-12-06: "yes go with your recommendation", then "yes finish the spec")
+Decision recorded: infer liquidations from position drops of tracked wallets on a bigger wallet set; run as a shadow log first; report coverage honestly; no cost, no paid feed, no account. This section SUPERSEDES the burn definition in section 1 ("liquidation fills inside the band"). Everything else in sections 1-7 stands. Values marked PROPOSED are still Claude's and need James's approval before the spec is frozen.
+
+**Coverage measured (one moment, 2026-12-06, public endpoints):** wallets with any position, and share of open interest held by the top N leaderboard wallets by account value:
+| Top N wallets | with a position | BTC | ETH | HYPE | SOL | ZEC | XRP |
+|---|---|---|---|---|---|---|---|
+| 300 | 83 | 27.5% | 28.4% | 31.8% | 35.4% | 28.0% | 36.8% |
+| 500 | 120 | 32.3% | 37.3% | 38.6% | 38.4% | 29.1% | 39.3% |
+| 1,000 | 258 | 44.8% | 54.1% | 48.6% | 48.8% | 41.1% | 46.5% |
+| 2,000 | 566 | 55.0% | 65.1% | 58.8% | 56.1% | 49.7% | 50.9% |
+(2,000 calls took 715 s, 0 errors. The last wallet scanned held $1.16M.) Coverage is a lower bound; whale or vault wallets are included and unidentified.
+
+**Tracked set (PROPOSED):** once a day at 00:05 UTC, fetch the leaderboard, take the top 2,000 by account value, read each one's positions (4,000 weight, about 12 minutes spaced), and keep the wallets holding a position in any of the 8 coins as the tracked set (about 570 on the day measured). Tracked wallets are re-read every 60 seconds, ordered by total notional; the poll budget is capped at 800 weight a minute in total (positions, 8 books at weight 2 each, asset contexts), leaving 400 for safety. If the tracked set needs more than the cap, the largest wallets are read every minute and the rest every 5 minutes, and that is logged.
+
+**Inferred liquidation (PROPOSED):** between two reads, a tracked wallet's position in a coin drops by at least 25% of its size, AND the mark price at the second read is within 1.0% of the wallet's last-known `liquidationPx` on the adverse side. Liquidated $ = size drop x mark. Positions with no `liquidationPx` are excluded from clusters (counted and logged by coin). Voluntary closes far from the liquidation price are not counted.
+
+**Validation, free (PROPOSED):** for every inferred event, read that wallet's recent fills (userFills, weight 20); the fill carries a `liquidation` marker. Precision = events confirmed as liquidations / events inferred. Recall is checked on a daily random sample of 20 tracked wallets with no inferred event (any liquidation fill in the day that was not inferred counts as a miss). Both are logged per day.
+
+**Pilot gate (PROPOSED):** the first 14 days of the run are a pilot inside the same run. If by day 14 there are fewer than 20 inferred events, precision is below 80%, or recall on the daily samples is below 50%, the study stops and the result is "burn cannot be tracked credibly from public data"; nothing is called a pass. If it passes, the run continues to the full length with no rule changes.
+
+**Added pass-rule items (PROPOSED):** (6) precision at least 80% over the whole run; (7) average tracked coverage of open interest reported per coin, and signals on a coin whose coverage that day was under 25% are excluded and counted.
+
+**Cluster size note:** the $5M minimum applies to tracked notional only (a lower bound of the real cluster); real clusters are larger. Logged per signal: tracked cluster $, and coverage of that coin's open interest that day.
+
+**Request budget check:** 570 wallets x 2 weight = 1,140 a minute is over the 800 cap, so the tiering above will operate on a day like the one measured. Worst-case daily weight about 800 x 1,440 = 1.15M, inside the 1,200-a-minute limit by design. Render IP reachability is untested; the first build step is a one-hour reachability and rate probe from Render with no signal logic.
+
+## 10. Items James must approve to freeze (nothing is frozen until he says yes)
+1. The PROPOSED rule values in section 1: cluster band 0.5% and $5M minimum, fade direction, entry at the best ask/bid, stop 1.0 x ATR(20, 5-minute), target 2R, 60-minute exit, taker fee 0.045% (base tier confirmed), the 8-coin list chosen on the freeze date.
+2. Section 3: at least 8 weeks and 100 fade signals, 16-week cap.
+3. Section 4 pass rule plus the added items 6 and 7 above.
+4. Section 9: the tracked-set rule, the inferred-liquidation test (25% drop, within 1.0% of liquidation price), the validation sampling and the 14-day pilot gate.
+5. That the build is shadow-only: no orders, no keys, no wallet, no paid provider.
+Freezing means: after "yes", the spec is stamped with the date and its SHA-256, the values above do not change during the run, and the build starts (each push after the close, with tests and a test asserting no order code). A change after that restarts the count.
