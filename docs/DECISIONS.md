@@ -487,3 +487,6 @@ James, verbatim: "apply everything" (after the audit report). Root `CLAUDE.md` r
 
 ## 2026-12-06 - Study process doc added (James)
 James, verbatim: "write the study process doc" (after the repo-style review of the ICM paper, arXiv 2603.16021, which concluded the repo should not be restructured). `docs/STUDY_PROCESS.md` describes the existing flow (idea, frozen spec, harness, run, review, record, live change) with an Inputs / Process / Outputs / Gate shape per stage. No new rule, no code or trading change.
+
+## 2026-12-06 - Bollinger squeeze-breakout study approved and built (James)
+James, verbatim: "approved, build it" (spec drafted after "this is a bollinger band strategy. can you review and build"; parameters "Claude proposes, you approve", scope "SPY, 5-minute bars"). Read-only study bt51, spec frozen before any data. No book, rule, sizing or limit change. Any live or shadow version needs its own spec and James's explicit yes.
