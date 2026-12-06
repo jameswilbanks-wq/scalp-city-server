@@ -26,7 +26,7 @@ Study ids (`btNN`) are the saved result keys in Supabase `scalp.kv`.
 | X9 | `x9-exit-study-spec.md` (bt31), `x9-level-exit-study-spec.md` (bt32) |
 | GFB gamma fly | `gfb-gamma-fly-spec.md`, `gfb-hold-expiry-proposal.md` |
 | Signals and scalper | `dir-signal-study-spec.md` (bt34), `bb-squeeze-study-spec.md` (bt51), `signal-confluence-spec.md` + `signal-confluence-results.md` (bt38), `scalper-signal-count-spec.md` (bt45), `scalper-cost-study-spec.md` (bt49), `spy-value-area-study-spec.md` (bt50), `overnight-baseline-study-spec.md` (draft), `intraday-signal-scan-spec.md` (bt47), `mtz-demand-zone-spec.md` |
-| Wheel / Moomoo | `wheel-strategy-draft-2026-12-04.md` (draft), `wheel-study-spec.md` (bt44), `moomoo-migration-spec.md` |
+| Wheel / Moomoo | `wheel-strategy-draft-2026-12-04.md` (draft), `wheel-study-spec.md` (bt44), `moomoo-migration-spec.md`, `moomoo-cloud-plan-draft-2026-12-06.md` (draft) |
 | Manual trades | `overnight-hold-spec.md` |
 | Triple RSI | `TRIPLE_RSI_README.md` |
 
