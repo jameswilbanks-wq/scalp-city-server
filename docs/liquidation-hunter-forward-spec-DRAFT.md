@@ -1,0 +1,36 @@
+# Liquidation hunter — forward shadow-test spec — DRAFT for James's review, 2026-12-06 (NOT frozen)
+
+**Status: DRAFT. Nothing is built, connected or approved.** STUDY_PROCESS Stage 7. Follows from section 9 of `liquidation-hunter-study-spec-DRAFT.md` (a faithful backtest is not possible; a forward shadow log is). **SHADOW ONLY: no order is ever placed, no wallet, key, account or login is used.** Only public, unauthenticated read endpoints. Paper orders, if ever wanted, are a separate proposal needing James's yes; real money is a Stage 8 decision and a change to `CLAUDE.md` by James.
+
+James, verbatim, 2026-12-06: "let's build a liquidation hunter trading book based on the math provided in the images"; "Draft the spec now"; "yes run the widened data check"; "yes draft the forward-test spec". Every number marked PROPOSED is Claude's, chosen before any data was logged, for James to approve or change. The formulas marked SOURCE come from the reel's X post (unverified promotional claims; its results are not used).
+
+## 1. Rules, frozen at approval (SOURCE formulas, PROPOSED where marked)
+- Liquidation price (isolated, mmr 0.50%): long = entry x (1 - 1/lev + mmr); short = entry x (1 + 1/lev - mmr). For a wallet position the API's own `liquidationPx` is used when present and the formula is logged beside it as a cross-check (a mismatch is counted).
+- Cluster (PROPOSED, the source does not define it): the summed notional $ of open positions, in one direction, whose liquidation price falls inside a 0.5% price band; clusters are formed from the positions of the largest wallets the endpoints expose (see section 5). A cluster counts only if >= $5M (PROPOSED).
+- Distance % = |mark - cluster price| / mark x 100.
+- Pull = cluster $M / (distance % x book depth $M), book depth = resting $ within the distance on the side the price must travel through (PROPOSED; the source gives only the ratio).
+- Burn = liquidated $ / cluster $, where liquidated $ = liquidation fills inside the cluster's band since the cascade began. Rate = liquidation $ per minute over the last 1 minute; peak = the highest such value since the cascade began.
+- Gate (SOURCE numbers): signal only when burn >= 0.80 AND rate <= 25% of peak. Skip otherwise; "pulled" = a would-be signal withdrawn because the gate failed again before the logged entry time. Never a signal while rate is above 25% of peak ("not one order into a running cascade").
+- Fade direction (PROPOSED): against the cascade: after long liquidations flush price down, logged side = LONG; after short liquidations, SHORT.
+- Hypothetical entry: next 1-minute boundary at the best ask (long) or best bid (short) read from the live book, never the mid. Hypothetical stop 1.0 x ATR(20, 5-minute) (PROPOSED), target 2R, time exit 60 minutes; the exit is logged from the book bid/ask path at the logged exit time. Taker fee 0.045% each side (PROPOSED; the actual Hyperliquid tier is looked up in Phase 0 and the used value written in the result), funding included for any hold across a funding time.
+- Scenario sizing (descriptive only): equity $250 (the source's label, PROPOSED) x 2% x tier; tier 0.5 under burn 0.85, 1.0 at or above, 1.5 at or above on clusters of $20M or more. The verdict uses per-trade R and per fixed $100 notional, not this sizing.
+- Coins (PROPOSED): BTC, ETH, SOL, HYPE and four more perps chosen by 24h volume on the freeze date, listed in the first log row; the list does not change during the run.
+
+## 2. What is logged (kv key `liqhunt:YYYY-MM-DD`, one row per signal or skip, no orders)
+Time (UTC), coin, mark, cluster price/side/$/band, distance %, book depth $, pull, burn, rate, peak, gate result (fade / skip with reason / pulled), tier and scenario size, entry book bid/ask, then at exit the book bid/ask, exit reason, R gross and net, fee and funding used. Also logged every minute for the 8 coins (separate key, cheap): the cluster board (pull ranking), so skips and quiet days are real data. Data reachability: each poll's latency and failures are logged; a gap over 2 minutes marks the affected signals "data gap" and excludes them from the verdict (counted, shown).
+Control (same period, PROPOSED): for every logged 5-minute bar of the same coins, a hypothetical entry on both sides with the same stop, target, time exit and cost, computed from the same minute-book log; mean over both sides.
+
+## 3. Run length and early stop
+Minimum 8 weeks (56 calendar days) AND at least 100 fade signals (PROPOSED). There is no per-coin minimum; per-coin results are descriptive only. If 100 signals is not reached in 16 weeks the verdict is INCONCLUSIVE. Early stop (PROPOSED): if data gaps exceed 10% of poll minutes in any 2 weeks, stop and report; a rule stopped early is never called a pass. The rule does not change during the run; any change restarts the count.
+
+## 4. Pass rule (frozen with the spec)
+PASSED only if ALL hold, on non-gap signals: (1) mean net R per signal minus the control mean has a 95% day-clustered bootstrap CI above 0 (2,000 resamples, seed fixed at freeze); (2) mean net result per calendar day over ALL days in the run (no-signal days count as zero) above 0 in dollars per fixed $100 notional; (3) the share of net R from the single best coin is below 50% (PROPOSED, to stop one coin carrying the result); (4) data-gap rate below 10%; (5) liquidation-price cross-check mismatches below 5% of positions. NOT PASSED if the run is complete (length and count) and any of 1-5 fails. INCONCLUSIVE otherwise. A PASSED result still only means the shadow rule would have been positive after the stated costs; a book read at one instant can be better than real fills, and size is untested.
+
+## 5. Phase 0 (needs James's yes; no orders, no account)
+Confirm that Render (or this computer) can reach `api.hyperliquid.xyz/info` and the chosen history source; measure latency and the documented rate limit; confirm which endpoint exposes enough wallets to build clusters (the info API is per-wallet, so the source of the wallet list, such as a position snapshot feed, is chosen and priced here; any paid provider needs James's yes and goes in Render env vars, never in code, docs or chat); look up the current taker fee and funding rule; write what is found into this spec before freezing. If cluster building cannot be done honestly (too few wallets visible), the result is reported and the study stops.
+
+## 6. Build and deploy (after freeze; each needs James's yes)
+Module `src/liqhunt_shadow.js` (name proposed) and test; a lazily started poller like the other shadow logs; one kv key per day; a card on the deck only with James's approval. A code push restarts the server: check open positions first in market hours. The shadow code cannot place orders: it has no broker import, and a test asserts that.
+
+## 7. Not claimed
+Hyperliquid positions seen through public endpoints are not the whole market. Crypto perps carry funding, slippage, exchange and liquidation risks that a shadow log hides. A positive result is not a profit. The source's claims (134 fades, +$136,221) are unverified and not evidence. Earlier work here found no short-horizon stock edge; "not passed" is a plausible outcome and would be reported as plainly as a pass.

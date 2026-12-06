@@ -506,3 +506,6 @@ James, verbatim: "let's build a liquidation hunter trading book based on the mat
 
 ## 2026-12-06 - Liquidation hunter: data check result (James)
 James, verbatim: "yes run the widened data check" (after "moomoo also has crypto trading. check there"). Result in section 9 of `docs/liquidation-hunter-study-spec-DRAFT.md`: Hyperliquid positions are public; usable history is months, not years (liquidations from 2025-07-28, daily position snapshots, book diffs from 2026-01-22); other perp venues are lossy and have no position data; Moomoo crypto has no paper endpoints found and no leverage data; Alpaca crypto is spot and paper only. A faithful backtest is not possible; a forward shadow log is. Read-only, nothing built, no account or key. Next step needs James's yes.
+
+## 2026-12-06 - Liquidation hunter: forward shadow-test spec drafted (James)
+James, verbatim: "yes draft the forward-test spec". `docs/liquidation-hunter-forward-spec-DRAFT.md`: shadow only (no orders, no wallet, key or account), public read endpoints, source formulas plus PROPOSED cluster/entry/exit values, minimum 8 weeks and 100 signals, pass rule with control and all-days average, Phase 0 reachability check first. Not frozen, nothing built. Needs James's review; Phase 0 and every later step need his yes.
