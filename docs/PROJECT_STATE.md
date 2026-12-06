@@ -25,7 +25,7 @@ Income of about $4,000/month from options, reached step by step. 0DTE options on
 Contribution amount not yet set by James. Yields are historical/estimated, not promised.
 
 ## 2026-12-06 - bt51 Bollinger squeeze-breakout study built (James)
-James: "approved, build it". Research only, no book or rule change. Spec frozen `docs/bb-squeeze-study-spec.md`; harness and test added; `server.js` launches it once, 7 minutes after boot, saving kv `bt51` (error key `bt51e`). Pushed outside market hours. Result not yet read: see EXPERIMENT_LOG when it lands. See `docs/STUDY_PROCESS.md`.
+James: "approved, build it". Research only, no book or rule change. Spec frozen `docs/bb-squeeze-study-spec.md`; harness and test added; `server.js` launches it once, 7 minutes after boot, saving kv `bt51` (error key `bt51e`). Pushed outside market hours. RESULT: NOT SUPPORTED (dev 140 trades, signal minus control -0.0385 R, 95% CI -0.165 to +0.096; holdout 72 trades, -0.028 R). Details in EXPERIMENT_LOG. Closed; no book proposed. See `docs/STUDY_PROCESS.md`.
 
 ## 2026-12-05 - Trade Deck light look pushed (James)
 Light-only restyle of James's deck (`public/deck.html`), display only. Switch: class `v3` on the body, added for James's page only; `/?key=...&old=1` shows the previous look; `/son` and `/gf` unchanged. Tests: `deck_light` (5) plus all 87 files pass. James looked at it on 2026-12-05 and approved ("new deck is good"). Guest pages still wait for his yes. Open: guest pages wait for his yes; mockups kept in `mockups/`.
