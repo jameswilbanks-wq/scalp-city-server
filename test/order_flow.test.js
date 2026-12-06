@@ -50,6 +50,30 @@ t('a failed first load says unavailable, an empty window says empty', async () =
   const none = rig(() => ({ trades: {} })); assert.strictEqual((await none.f.view('SPY')).state, 'empty');
 });
 
+t('Hull band: a flat series gives a flat band, a rising line gives a rising band, too few bars give nothing', () => {
+  const from = Math.floor(T0 / 60000) * 60000 - 29 * 60000, mk = f => Array.from({ length: 100 }, (_, i) => ({ ms: from - 70 * 60000 + i * 60000, c: f(i) }));
+  const flat = OF.hullBand(mk(() => 700), from); assert.ok(flat && flat.length === 30 && flat.every(r => r[1] === 700 && r[2] === 700), 'flat in, flat out');
+  const up = OF.hullBand(mk(i => 700 + i * 0.1), from); assert.ok(up.every(r => r[1] > r[2]), 'rising price: HULL above HULL two bars back');
+  const dn = OF.hullBand(mk(i => 700 - i * 0.1), from); assert.ok(dn.every(r => r[1] < r[2]));
+  assert.strictEqual(OF.hullBand(mk(() => 700).slice(0, 60), from), null); assert.deepStrictEqual(up.map(r => r[0]), [...Array(30).keys()], 'one value per chart column');
+});
+t('Hull bars: only when asked (James page), one request a minute per symbol, inside the shared budget, guests never trigger it', async () => {
+  const bars = Array.from({ length: 100 }, (_, i) => ({ t: new Date(T0 - (99 - i) * 60000).toISOString(), c: 700 + i * 0.05 }));
+  const r = rig((n, qs) => qs && qs.timeframe ? { bars: { SPY: bars } } : { trades: { SPY: [trade(T0 - 5000, 701, 10, 1)] } });
+  const g = await r.f.view('SPY'); assert.strictEqual(g.hull, undefined); assert.ok(!r.calls.some(c => c.p === '/v2/stocks/bars'), 'no bars request without the flag');
+  const a = await r.f.view('SPY', true); const bc = () => r.calls.filter(c => c.p === '/v2/stocks/bars'); assert.strictEqual(bc().length, 1); assert.strictEqual(bc()[0].qs.feed, 'iex'); assert.ok(a.hull && a.hull.length > 0);
+  r.tick(OF.TTL); await r.f.view('SPY', true); assert.strictEqual(bc().length, 1, 'trades refresh every 15 s, bars only every minute');
+  r.tick(60000); await r.f.view('SPY', true); assert.strictEqual(bc().length, 2);
+  assert.ok(SRC.includes('FLOW.view(sym, !cfg.guest)'), 'the server asks for the band for James only');
+  const hot = rig(() => ({ trades: {}, bars: {}, next_page_token: 'more' })); for (let i = 0; i < 200; i++) { await hot.f.view('S' + (i % 12), true); hot.tick(200); } assert.ok(hot.calls.length <= OF.BUDGET, 'requests ' + hot.calls.length);
+});
+t('Hull band on the page: drawn before the bubbles, not tappable, clipped, legend in both languages, hidden unless the server sent it', () => {
+  const i = HTML.indexOf('d.hull&&d.hull.length>1'), j = HTML.indexOf('var vmax=d.bubbles'); assert.ok(i > 0 && j > i, 'band is drawn before the bubbles');
+  const code = HTML.slice(i, j); assert.ok(code.includes('pointer-events="none"') && code.includes('Math.min(bot,Math.max(top'));
+  for (const w of ['Hull band: green rising, red falling (context, not a signal)', 'Banda Hull: verde sube, roja baja (contexto, no es una señal)']) assert.ok(HTML.includes(w), w);
+  assert.ok(HTML.includes("hk.hidden=!(f.d&&f.d.hull)"));
+});
+
 function fn(name) { const i = SRC.indexOf('async function ' + name + '('); assert.ok(i >= 0, 'missing ' + name); let d = 0; for (let k = SRC.indexOf('{', SRC.indexOf(')', i)); k < SRC.length; k++) { if (SRC[k] === '{') d++; else if (SRC[k] === '}') { d--; if (d === 0) return SRC.slice(i, k + 1); } } throw new Error('unbalanced'); }
 function route(guests, open, o) {
   o = o || {}; const asked = [];

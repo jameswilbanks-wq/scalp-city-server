@@ -26,6 +26,20 @@ function aggregate(trades, now) {
   return { from, to: now, n: list.length, step, line: [...line].sort((a, b) => a[0] - b[0]).map(([, x]) => [Math.round((x.ms - from) / 6000) / 10, r2(x.p)]), bubbles, profile, poc, lo: r2(lo), hi: r2(hi), last: { ms: last.ms, p: r2(last.p) } };
 }
 
+/* HULL BAND (James 2026-12-06, James's page only): Hull MA 55 on 1-minute closes; the band lies between HULL and HULL two bars back (green rising, red falling). Display only.
+   bars: [{ms,c}] oldest first. Returns [[column, hull, hull2BarsBack]] for the 30 chart columns that have a value, or null when there are too few bars.
+   shortcut: IEX bars skip a minute with no trade and those gaps are ignored, fine for liquid ETFs, a thin stock may look slightly shifted. */
+const HULL_LEN = 55;
+function wma(a, len, at) { let sum = 0; for (let k = 0; k < len; k++) sum += a[at - k] * (len - k); return sum / (len * (len + 1) / 2); }
+function hullBand(bars, from) {
+  const L = HULL_LEN, sq = Math.round(Math.sqrt(L)), half = Math.floor(L / 2), c = bars.map(b => b.c), raw = [], hull = [];
+  for (let i = L - 1; i < c.length; i++) raw[i] = 2 * wma(c, half, i) - wma(c, L, i);
+  for (let i = L - 1 + sq - 1; i < c.length; i++) hull[i] = wma(raw, sq, i);
+  const out = [];
+  for (let i = L - 1 + sq + 1; i < c.length; i++) { const m = Math.floor((bars[i].ms - from) / 60000); if (m >= 0 && m <= 29) out.push([m, r2(hull[i]), r2(hull[i - 2])]); }
+  return out.length ? out : null;
+}
+
 /* get(path, query) is the server's Alpaca data reader. clock() is injectable for the tests. */
 function create(get, clock) {
   const now = clock || Date.now, cache = {}, used = []; let pausedUntil = 0;
@@ -53,21 +67,34 @@ function create(get, clock) {
     c.behind = !!token; // more trades are waiting; the next refresh continues from the last one kept
   }
 
+  async function hullRefresh(sym, c) { // one bars request a minute per symbol, counted in the same budget, never while paused
+    if (now() < pausedUntil || !room()) return; used.push(now());
+    const d = await timed(get('/v2/stocks/bars', { symbols: sym, timeframe: '1Min', start: new Date(now() - 100 * 60000).toISOString(), feed: 'iex', limit: 200, sort: 'asc' }));
+    c.hullBars = (((d.bars || {})[sym]) || []).map(b => ({ ms: Date.parse(b.t), c: +b.c })).filter(b => b.ms > 0 && b.c > 0);
+  }
+
   function drop(c) { const floor = now() - WINDOW; let i = 0; while (i < c.trades.length && c.trades[i].ms < floor) i++; if (c.trades.length - i > MAX_TRADES) i = c.trades.length - MAX_TRADES; if (i) c.trades.splice(0, i); }
 
-  async function view(sym) {
+  async function view(sym, withHull) {
     const c = cache[sym] = cache[sym] || { trades: [], cursor: null, at: 0, goodAt: 0, busy: null, behind: false, err: '' };
     if (!c.busy && now() - c.at >= TTL && now() >= pausedUntil && room()) {
       c.at = now();
       c.busy = refresh(sym, c).then(() => { c.err = ''; c.goodAt = now(); }, e => { const msg = String((e && e.message) || e); c.err = msg.slice(0, 120); if (/\b429\b/.test(msg)) pausedUntil = now() + PAUSE; }).finally(() => { c.busy = null; });
     }
     if (c.busy) await c.busy;
+    if (withHull && !c.hbusy && now() - (c.hAt || 0) >= 60000 && now() >= pausedUntil && room()) {
+      c.hAt = now();
+      c.hbusy = hullRefresh(sym, c).catch(e => { if (/429/.test(String((e && e.message) || e))) pausedUntil = now() + PAUSE; }).finally(() => { c.hbusy = null; });
+    }
+    if (withHull && c.hbusy) await c.hbusy;
     drop(c);
     if (c.behind) return { state: 'loading' }; // never show a part of the window as the whole 30 minutes
     if (!c.goodAt) return { state: 'unavailable', err: c.err };
     const stale = now() - c.goodAt > 90000, a = aggregate(c.trades, c.goodAt);
-    return Object.assign({ state: a.n ? 'ok' : 'empty', stale }, a);
+    const out = Object.assign({ state: a.n ? 'ok' : 'empty', stale }, a);
+    if (withHull && c.hullBars) out.hull = hullBand(c.hullBars, a.from);
+    return out;
   }
   return { view, stats: () => ({ requestsLastMinute: (room(), used.length), pausedUntil }), cache };
 }
-module.exports = { aggregate, create, WINDOW, TTL, MAX_PAGES, BUDGET, PAUSE, MAX_BUBBLES };
+module.exports = { aggregate, create, hullBand, WINDOW, TTL, MAX_PAGES, BUDGET, PAUSE, MAX_BUBBLES };
