@@ -34,3 +34,14 @@ Module `src/liqhunt_shadow.js` (name proposed) and test; a lazily started poller
 
 ## 7. Not claimed
 Hyperliquid positions seen through public endpoints are not the whole market. Crypto perps carry funding, slippage, exchange and liquidation risks that a shadow log hides. A positive result is not a profit. The source's claims (134 fades, +$136,221) are unverified and not evidence. Earlier work here found no short-horizon stock edge; "not passed" is a plausible outcome and would be reported as plainly as a pass.
+
+## 8. Phase 0 result (2026-12-06; James: "start phase 0"; read-only, public endpoints, this computer, no account or key)
+Measured from James's computer, NOT from Render (Render reachability is untested).
+- **Reachable and fast:** `api.hyperliquid.xyz/info` answered `metaAndAssetCtxs` (235 perps) in 331 ms, `l2Book` (20 levels a side) in 238 ms, `clearinghouseState` in about 210 ms.
+- **Wallet list source (free):** `stats-data.hyperliquid.xyz/Mainnet/leaderboard` returned 47,617 wallets with account value (39 MB a fetch, 0.9 s). No key. Fetch about once a day.
+- **Rate limit (docs):** 1,200 weight a minute per IP; `clearinghouseState` and `l2Book` weigh 2, so at most about 600 such calls a minute shared across everything.
+- **Fee (docs):** base perp tier taker 0.045%, maker 0.015%, matching the PROPOSED 0.045% (a real account's tier would depend on its own volume).
+- **Coverage test:** the top 300 wallets by account value (300 calls in 142 s, 0 errors) held 28% of BTC open interest ($654M of $2,370M), 29% of ETH, 32% of HYPE and 35% of SOL. Wallet #1 holds $12.9B (probably a vault or system account; not identified), #300 holds $9M. Some positions had no `liquidationPx` (17 of 55 for BTC), reason not checked.
+- **Meaning:** a cluster map built from the biggest wallets is a LOWER BOUND covering roughly a third of open interest, and misses smaller wallets that liquidate first at high leverage. Pull and burn computed from it would be biased low and are not the source's numbers. Larger wallet sets cost more calls (1,000 wallets at weight 2 is 2,000 weight, about 1.7 minutes of the whole budget per refresh); gain in coverage not measured.
+- **Unresolved, blocking:** `liquidated $` for the burn formula. The info API gives liquidations per wallet only (the `liquidation` field on fills); a free global real-time liquidation feed was not found in what was read. Options: infer liquidations from position drops of tracked wallets; use a paid provider (needs James's yes); use S3 fills with hours of lag (cannot trade a live gate, fine for scoring afterwards). Not decided.
+- **Verdict on Phase 0:** reachability, latency, fee and a free wallet list are confirmed; honest clusters and live burn are NOT yet possible at the source's fidelity. The spec cannot be frozen until James chooses how to handle partial coverage and the liquidation feed.
