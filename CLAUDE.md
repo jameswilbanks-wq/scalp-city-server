@@ -37,7 +37,7 @@ Node paper-trading server (`server.js`) on Render; journal in Supabase `scalp.kv
 
 ## Layout and tests
 - `server.js` is the only `.js` at the repo root. New files: `src/` (live modules), `studies/` (`study_*.js`), `tools/` (`run_*_local.js`), `test/` (`*.test.js`), `mockups/` (static mocks, not served). `test/require_paths.test.js` guards this.
-- Studies are saved as kv `bt*` keys and launched lazily from `server.js`.
+- Studies are saved as kv `bt*` keys and launched lazily from `server.js`. Process from idea to decision: `docs/STUDY_PROCESS.md`.
 - `server.js` and `public/deck.html` are CRLF on Windows checkouts, so source-text tests must match `\r?\n`, not `\n`. When writing that text from a Python heredoc, backslashes turn into real CR/LF: write it from a script file.
 - Windows: use `python`, not `python3`. The GateGuard hook denies the first creation of a new file until a Grep or Glob ran in an earlier call.
 - Signal and exit improvement: `docs/IMPROVEMENT_PROCESS.md` (proposes only; nothing goes live without James's yes). Open-position bid/ask path is in kv `path:YYYY-MM-DD`.

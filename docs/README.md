@@ -12,6 +12,7 @@ Start with the core records, in order. Everything else is opened as the task nee
 | `EXPERIMENT_LOG.md` | Every study and forward-shadow result, including failures |
 | `RUNBOOK.md` | How to operate, deploy, and read each book |
 | `IMPROVEMENT_PROCESS.md` | Friday weekly-review process. Proposes changes only |
+| `STUDY_PROCESS.md` | Idea to decision: spec frozen before data, harness, run, review, record, live change (needs James's yes) |
 | `REAL_TRADING_PLAN.md` | Real-money plan (paper only until James decides otherwise) |
 
 ## 2. Study and build specs (frozen before any result was seen; do not edit after the run)

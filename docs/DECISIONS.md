@@ -484,3 +484,6 @@ James, verbatim: "new deck is good". He looked at the live light look on his own
 
 ## 2026-12-05 - Instruction files tightened (James)
 James, verbatim: "apply everything" (after the audit report). Root `CLAUDE.md` rewritten (deploy check now includes the SPY scalp books ssc, ssc2, ssc3, ssc3q; env-var note corrected; layout gotchas added); deck rules moved to `public/CLAUDE.md`; deploy checklist added as project skill `/deploy`; `.claude/settings.local.json` no longer allows `curl *` or `node *` (now `node --check`, `node test/*`, `npm test`); three stale or duplicate memory entries deleted. Not changed: RUNBOOK sections that still describe the old chat-based setup.
+
+## 2026-12-06 - Study process doc added (James)
+James, verbatim: "write the study process doc" (after the repo-style review of the ICM paper, arXiv 2603.16021, which concluded the repo should not be restructured). `docs/STUDY_PROCESS.md` describes the existing flow (idea, frozen spec, harness, run, review, record, live change) with an Inputs / Process / Outputs / Gate shape per stage. No new rule, no code or trading change.
