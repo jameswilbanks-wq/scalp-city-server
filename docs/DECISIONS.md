@@ -481,3 +481,6 @@ James, verbatim: "i fixed render. check it and finish". First save had `docs/**`
 
 ## 2026-12-05 - Light deck approved for James's page (James)
 James, verbatim: "new deck is good". He looked at the live light look on his own deck (pushed in 322d060). Approved for his page only. `/son` and `/gf` keep the previous look until he asks for them to change; the `&old=1` address still shows the previous look on his page.
+
+## 2026-12-05 - Instruction files tightened (James)
+James, verbatim: "apply everything" (after the audit report). Root `CLAUDE.md` rewritten (deploy check now includes the SPY scalp books ssc, ssc2, ssc3, ssc3q; env-var note corrected; layout gotchas added); deck rules moved to `public/CLAUDE.md`; deploy checklist added as project skill `/deploy`; `.claude/settings.local.json` no longer allows `curl *` or `node *` (now `node --check`, `node test/*`, `npm test`); three stale or duplicate memory entries deleted. Not changed: RUNBOOK sections that still describe the old chat-based setup.

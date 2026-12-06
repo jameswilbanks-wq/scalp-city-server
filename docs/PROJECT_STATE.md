@@ -1,6 +1,6 @@
 # PROJECT_STATE.md — Scalp City
 
-Last updated: 2026-11-19, after `bt28` (ORB15 options expression) and `bt29` (ORPB Stage 0) finished and both failed their pre-registered criteria, and `bt30` (Sweep variants) was approved and deployed; previously 2026-11-18, ORB15 detection fix and the move to Claude Code.
+Last updated: 2026-12-05 (see the dated entries further down; the rest of this line is the 2026-11-19 state): after `bt28` (ORB15 options expression) and `bt29` (ORPB Stage 0) finished and both failed their pre-registered criteria, and `bt30` (Sweep variants) was approved and deployed; previously 2026-11-18, ORB15 detection fix and the move to Claude Code.
 
 This file is the "where are we right now" snapshot. For strategy specs see STRATEGY_REGISTRY.md, for why decisions were made see DECISIONS.md, for limits see RISK_POLICY.md, for backtest results see EXPERIMENT_LOG.md, for how to run/deploy/pick this up see RUNBOOK.md.
 
