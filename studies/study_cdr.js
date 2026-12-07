@@ -44,6 +44,30 @@ function summarize(rows, n) {
   const allSess = {}; Object.keys(n || {}).forEach(s => { const t = rows.filter(r => r.sym === s).reduce((a, r) => a + r.pnl, 0); allSess[s] = { sessions: n[s].sessions, perSession: n[s].sessions ? r2(t / n[s].sessions) : null }; });
   return { cells: res, cellVerdicts: parts, verdict: parts.every(v => v === 'SUPPORTED') ? 'SUPPORTED' : parts.includes('INCONCLUSIVE') ? 'INCONCLUSIVE' : 'NOT SUPPORTED', perAllSessions: allSess };
 }
+/* bt53 (docs/cdr-filter-pricing-study-spec.md, FROZEN 2026-12-07): realistic-pricing haircut h per leg per side (credit - 4h in, debit + 4h out), four trend-day filters, per-all-sessions maths and the frozen verdicts. */
+const pctl = (a, q) => { const s = a.slice().sort((x, y) => x - y); if (!s.length) return null; const i = (s.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
+function calibrate(trades, minQuotes) {
+  const need = minQuotes || 200, by = {};
+  (trades || []).forEach(t => { if (!t || !t.sym) return; const a = by[t.sym] = by[t.sym] || [];
+    [[t.lAsk, t.lBid], [t.sAsk, t.sBid]].forEach(([ak, bd]) => { if (typeof ak === 'number' && typeof bd === 'number' && ak >= bd) a.push((ak - bd) / 2); }); });
+  const out = {}; ['SPY', 'QQQ'].forEach(s => { const a = by[s] || [], med = pctl(a, 0.5), fb = a.length < need; out[s] = { h: fb ? 0.02 : med, n: a.length, median: med, p25: pctl(a, 0.25), p75: pctl(a, 0.75), fallback: fb }; });
+  return out;
+}
+function summarize53(rows, n) {
+  const r2 = x => Math.round(x * 100) / 100, flag = { F1: 'f1', F2: 'f2', F3: 'f3', F4: 'f4' }, res = {};
+  const cell = (sym, split, pr, f) => {
+    const rs = rows.filter(r => r.sym === sym && r.split === split && r.p[pr] && !(f && r[flag[f]])), sess = n && n[sym] ? n[sym][split === 'train' ? 'sessTrain' : 'sessLock'] : null;
+    let net = 0, gw = 0, gl = 0, rb = 0; rs.forEach(r => { const q = r.p[pr]; net += q.pnl; if (q.pnl > 0) gw += q.pnl; else gl -= q.pnl; if (q.why === 'range-break') rb++; });
+    return { n: rs.length, avg: rs.length ? r2(net / rs.length) : null, pf: gl > 0.01 ? r2(gw / gl) : null, rbPct: rs.length ? r2(100 * rb / rs.length) : null, perSession: sess ? r2(net / sess) : null, sessions: sess };
+  };
+  ['P0', 'P1', 'P1h', 'P1d'].forEach(pr => { res[pr] = {}; ['SPY', 'QQQ'].forEach(s => ['train', 'lock'].forEach(p => ['base', 'F1', 'F2', 'F3', 'F4'].forEach(f => { res[pr][s + '|' + p + '|' + f] = cell(s, p, pr, f === 'base' ? null : f); }))); });
+  const baseViable = ['SPY', 'QQQ'].every(s => { const c = res.P1[s + '|lock|base']; return c.perSession !== null && c.perSession > 0; });
+  const filt = {}; ['F1', 'F2', 'F3', 'F4'].forEach(f => {
+    const cv = []; ['SPY', 'QQQ'].forEach(s => ['train', 'lock'].forEach(p => { const b = res.P1[s + '|' + p + '|base'], c = res.P1[s + '|' + p + '|' + f]; cv.push(c.n < 15 ? 'INCONCLUSIVE' : (c.perSession !== null && b.perSession !== null && c.perSession > b.perSession) ? 'SUPPORTED' : 'NOT SUPPORTED'); }));
+    filt[f] = { cellVerdicts: cv, verdict: cv.includes('NOT SUPPORTED') ? 'NOT SUPPORTED' : cv.includes('INCONCLUSIVE') ? 'INCONCLUSIVE' : 'SUPPORTED' };
+  });
+  return { cells: res, baseline: baseViable ? 'VIABLE' : 'NOT VIABLE', filters: filt, order: 'cellVerdicts: SPY train, SPY lock, QQQ train, QQQ lock' };
+}
 module.exports = async function studyCdr(ap, kset, opts) {
   opts = opts || {};
   const sleep = ms => new Promise(r => setTimeout(r, ms)), gap = opts.gap === undefined ? 400 : opts.gap, iso = t => new Date(t).toISOString();
@@ -57,8 +81,8 @@ module.exports = async function studyCdr(ap, kset, opts) {
   const gateCount = (sym, k) => { out.gate[sym] = out.gate[sym] || {}; out.gate[sym][k] = (out.gate[sym][k] || 0) + 1; };
   const acc = (key, pnl) => { const c = M[key] = M[key] || { n: 0, w: 0, gw: 0, gl: 0, net: 0, worst: 0, best: 0 }; c.n++; c.net += pnl; if (pnl > 0) { c.w++; c.gw += pnl; } else c.gl += -pnl; if (pnl < c.worst) c.worst = pnl; if (pnl > c.best) c.best = pnl; };
   const fin = () => { const r2 = x => Math.round(x * 100) / 100; out.res = {}; Object.keys(M).sort().forEach(k => { const c = M[k]; out.res[k] = { n: c.n, win: Math.round(100 * c.w / c.n), avg: r2(c.net / c.n), pf: c.gl > 0.01 ? r2(c.gw / c.gl) : null, worst: Math.round(c.worst), best: Math.round(c.best) }; }); };
-  const rows = [];
-  const save = async () => { fin(); if (opts.rows) out.pos = summarize(rows, out.n); try { await kset(KEY, out); } catch (e) {} };
+  const rows = [], rows53 = [];
+  const save = async () => { fin(); if (opts.rows) out.pos = summarize(rows, out.n); if (opts.bt53) out.pos53 = summarize53(rows53, out.n); try { await kset(KEY, out); } catch (e) {} };
 
   const FEE = opts.fee || 20, TRADE_MAX = opts.tradeMax || 200, TRADE_STOP = opts.tradeStop || 140, ENTRY_FROM = 640, ENTRY_TO = 750, TIME_EXIT = 890;
 
@@ -121,10 +145,10 @@ module.exports = async function studyCdr(ap, kset, opts) {
     out.progress = SYM + ' loading stock bars'; await save();
     const days = await fetchStockBars(SYM, opts.from || '2024-03-01', opts.to || iso(Date.now() - 20 * 60000));
     const all = Object.keys(days).sort(), dayList = all.filter(d => days[d].length >= 300 && days[d][0].min === 570 && days[d][1].min === 571);
-    out.n[SYM] = { sessions: dayList.length, first: dayList[0], last: dayList[dayList.length - 1] };
+    out.n[SYM] = { sessions: dayList.length, sessTrain: dayList.filter(d => d < SPLIT).length, sessLock: dayList.filter(d => d >= SPLIT).length, first: dayList[0], last: dayList[dayList.length - 1] };
     let done = 0;
     for (const D of dayList) {
-      const split = D < SPLIT ? 'train' : 'lock', ymd = D.slice(2, 4) + D.slice(5, 7) + D.slice(8, 10), B = days[D];
+      const di = dayList.indexOf(D), split = D < SPLIT ? 'train' : 'lock', ymd = D.slice(2, 4) + D.slice(5, 7) + D.slice(8, 10), B = days[D];
       try {
         const gateR = rangeSig(B);
         if (gateR.why) { gateCount(SYM, 'gate-blocked: ' + gateR.why); done++; continue; }
@@ -143,40 +167,55 @@ module.exports = async function studyCdr(ap, kset, opts) {
         const dayStart = Date.parse(D + 'T13:30:00Z'), dayEnd = Date.parse(D + 'T21:05:00Z');
         const ob = await optCloseSeries([...symsNeeded], dayStart, dayEnd);
         const priceAt = (sym, t) => atOrBefore(ob[sym], t);
-        let best = null;
-        for (const sp of pCands) for (const sc of cCands) for (const w of [1, 2, 3]) {
-          const spSym = occ(SYM, ymd, 'P', sp), lpSym = occ(SYM, ymd, 'P', sp - w), scSym = occ(SYM, ymd, 'C', sc), lcSym = occ(SYM, ymd, 'C', sc + w);
-          const spP = priceAt(spSym, sigTime), lpP = priceAt(lpSym, sigTime), scP = priceAt(scSym, sigTime), lcP = priceAt(lcSym, sigTime);
-          if (spP === null || lpP === null || scP === null || lcP === null) continue;
-          const credit = Math.round((spP + scP - lpP - lcP) * 100) / 100;
-          const risk = (w - credit) * 100 + FEE;
-          if (!(credit >= 0.20 && credit < w && credit / w >= 0.20 && risk <= TRADE_MAX)) continue;
-          const ratio = credit / w;
-          if (!best || ratio > best.ratio) best = { sp, lp: sp - w, sc, lc: sc + w, w, credit, risk, ratio, spSym, lpSym, scSym, lcSym };
-        }
-        if (!best) { gateCount(SYM, 'signal fired but no condor met credit/risk thresholds'); done++; continue; }
-        gateCount(SYM, 'condor opened');
-        // simulate exit on 5-min marks from the signal bar forward
-        const post5 = fiveMin(B, sigBar.min, 960);
-        let exitDebit = null, exitWhy = 'settle-at-close', breaches = 0;
-        for (let i = 0; i < post5.length; i++) {
-          const b = post5[i], t = (B.find(x => x.min === b.min + 4) || B[B.length - 1]).t;
-          if (b.min >= TIME_EXIT) { const d2 = debitAt(best, priceAt, t); if (d2 !== null) { exitDebit = d2; exitWhy = 'time'; break; } }
-          if (b.c < low || b.c > high) breaches++; else breaches = 0;
-          if (breaches >= 2) { const d2 = debitAt(best, priceAt, t); if (d2 !== null) { exitDebit = d2; exitWhy = 'range-break'; break; } }
-          const d2 = debitAt(best, priceAt, t);
-          if (d2 !== null) {
-            if (d2 <= best.credit * 0.5) { exitDebit = d2; exitWhy = 'target'; break; }
-            if ((d2 - best.credit) * 100 >= TRADE_STOP) { exitDebit = d2; exitWhy = 'stop'; break; }
+        // runCondor(h): bt16 selection and exit with every leg filled h worse than its bar close (h = 0 is bt16 exactly)
+        const runCondor = hh => {
+          const rd = hh ? (x => Math.round(x * 10000) / 10000) : (x => Math.round(x * 100) / 100);
+          let best = null;
+          for (const sp of pCands) for (const sc of cCands) for (const w of [1, 2, 3]) {
+            const spSym = occ(SYM, ymd, 'P', sp), lpSym = occ(SYM, ymd, 'P', sp - w), scSym = occ(SYM, ymd, 'C', sc), lcSym = occ(SYM, ymd, 'C', sc + w);
+            const spP = priceAt(spSym, sigTime), lpP = priceAt(lpSym, sigTime), scP = priceAt(scSym, sigTime), lcP = priceAt(lcSym, sigTime);
+            if (spP === null || lpP === null || scP === null || lcP === null) continue;
+            const credit = rd(spP + scP - lpP - lcP - 4 * hh);
+            const risk = (w - credit) * 100 + FEE;
+            if (!(credit >= 0.20 && credit < w && credit / w >= 0.20 && risk <= TRADE_MAX)) continue;
+            const ratio = credit / w;
+            if (!best || ratio > best.ratio) best = { sp, lp: sp - w, sc, lc: sc + w, w, credit, risk, ratio, spSym, lpSym, scSym, lcSym };
           }
-        }
-        if (exitDebit === null) {
-          const S = B[B.length - 1].c;
-          exitDebit = Math.max(0, S - best.sc) + Math.max(0, best.sp - S) - Math.max(0, S - best.lc) - Math.max(0, best.lp - S);
-          exitDebit = Math.max(0, exitDebit); exitWhy = 'settle-at-close';
-        }
-        const pnl = Math.round((best.credit - exitDebit) * 10000) / 100;
+          if (!best) return null;
+          const dAt = t => { const d0 = debitAt(best, priceAt, t); return d0 === null ? null : rd(d0 + 4 * hh); };
+          // simulate exit on 5-min marks from the signal bar forward
+          const post5 = fiveMin(B, sigBar.min, 960);
+          let exitDebit = null, exitWhy = 'settle-at-close', breaches = 0;
+          for (let i = 0; i < post5.length; i++) {
+            const b = post5[i], t = (B.find(x => x.min === b.min + 4) || B[B.length - 1]).t;
+            if (b.min >= TIME_EXIT) { const d2 = dAt(t); if (d2 !== null) { exitDebit = d2; exitWhy = 'time'; break; } }
+            if (b.c < low || b.c > high) breaches++; else breaches = 0;
+            if (breaches >= 2) { const d2 = dAt(t); if (d2 !== null) { exitDebit = d2; exitWhy = 'range-break'; break; } }
+            const d2 = dAt(t);
+            if (d2 !== null) {
+              if (d2 <= best.credit * 0.5) { exitDebit = d2; exitWhy = 'target'; break; }
+              if ((d2 - best.credit) * 100 >= TRADE_STOP) { exitDebit = d2; exitWhy = 'stop'; break; }
+            }
+          }
+          if (exitDebit === null) {
+            const S = B[B.length - 1].c;
+            exitDebit = Math.max(0, S - best.sc) + Math.max(0, best.sp - S) - Math.max(0, S - best.lc) - Math.max(0, best.lp - S);
+            exitDebit = Math.max(0, exitDebit); exitWhy = 'settle-at-close';
+          }
+          return { best, why: exitWhy, pnl: Math.round((best.credit - exitDebit) * 10000) / 100 };
+        };
+        const base = runCondor(0);
+        if (!base) { gateCount(SYM, 'signal fired but no condor met credit/risk thresholds'); done++; continue; }
+        gateCount(SYM, 'condor opened');
+        const best = base.best, exitWhy = base.why, pnl = base.pnl;
         if (opts.rows) { const pos = (sigBar.c - low) / width; rows.push({ sym: SYM, day: D, split, pos: Math.round(pos * 1000) / 1000, off: Math.round(Math.abs(pos - 0.5) * 1000) / 1000, drift: Math.round((sigBar.c - gateR.last) / width * 1000) / 1000, w: best.w, credit: best.credit, why: exitWhy, pnl, held: sigBar.min }); }
+        if (opts.bt53) {
+          const h = (opts.cal && opts.cal[SYM] && opts.cal[SYM].h) || 0.02, prevC = di > 0 ? days[dayList[di - 1]][days[dayList[di - 1]].length - 1].c : null;
+          const f1 = Math.abs(sigBar.c - gateR.last) > 0.5 * width, f2 = prevC !== null && Math.abs(B[0].o - prevC) > 1.0 * width;
+          const f3 = sigR.post.slice(0, sigR.idx).some(b => b.h > high || b.l < low);
+          const q = x => x ? { pnl: x.pnl, why: x.why, credit: x.best.credit, w: x.best.w } : null;
+          rows53.push({ sym: SYM, day: D, split, f1, f2, f3, f4: f1 || f2 || f3, p: { P0: q(base), P1: q(runCondor(h)), P1h: q(runCondor(h / 2)), P1d: q(runCondor(h * 2)) } });
+        }
         acc(SYM + '|' + split, pnl); acc(SYM + '|' + split + '|w' + best.w, pnl); acc(SYM + '|' + split + '|why-' + exitWhy, pnl); acc(SYM + '|both|' + split, pnl);
       } catch (e) { out.errs++; out.lastErr = SYM + ' ' + D + ' ' + String(e && e.message || e).slice(0, 160); }
       done++; if (done % 60 === 0) { out.progress = SYM + ' ' + done + ' of ' + dayList.length; await save(); }
@@ -189,7 +228,10 @@ module.exports = async function studyCdr(ap, kset, opts) {
   }
   out.progress = 'done'; out.done = iso(Date.now()); fin();
   if (opts.rows) out.rows = rows;
+  if (opts.bt53) { out.rows53 = rows53; out.cal = opts.cal || null; }
   await save();
   return out;
 };
 module.exports.summarize = summarize;
+module.exports.summarize53 = summarize53;
+module.exports.calibrate = calibrate;
