@@ -20,7 +20,7 @@ Study ids (`btNN`) are the saved result keys in Supabase `scalp.kv`.
 
 | Topic | Files |
 |---|---|
-| AUTO book | `auto-trade-spec.md`, `auto-stop-floor-spec.md` (bt46), `auto-direction-filter-spec.md` (bt48) |
+| AUTO book | `auto-trade-spec.md`, `auto-stop-floor-spec.md`, `auto-exit-entry-shadow-spec.md` (autosh3) (bt46), `auto-direction-filter-spec.md` (bt48) |
 | CSK call spreads | `csk-order-path-spec.md`, `csk-multiday-study-spec.md` (bt33), `csk-downside-study-spec.md` (bt35), `csk-slot2-study-spec.md` (bt36), `csk-variable-entry-study-spec.md` (bt43) |
 | ORB / opening range | `orb-exit-study-spec.md` (bt27), `rb15-expression-study-spec.md` (bt28), `orpb-signal-study-spec.md` (bt29), `sweep-variants-study-spec.md` (bt30) |
 | X9 | `x9-exit-study-spec.md` (bt31), `x9-level-exit-study-spec.md` (bt32) |
