@@ -35,6 +35,15 @@
    Reports, per symbol and train(<2026-01-01)/lock(2026 onward) split: how many days the chop-gate fired vs. was
    blocked and why (this answers the "is 8-day silence normal" question), then win/loss/PF/avgR for whatever
    condors it found. kv 'bt16'. */
+/* bt52 (docs/cdr-entry-position-study-spec.md, James 2026-12-07 "approve as written"): buckets of |pos-0.5| (centred <0.10, middle 0.10-0.20, edge >=0.20) per symbol and period, range-break share, avg pnl, PF, and the frozen verdict. */
+function summarize(rows, n) {
+  const bk = o => o < 0.10 ? 'centred' : o < 0.20 ? 'middle' : 'edge', r2 = x => Math.round(x * 100) / 100, cells = {};
+  rows.forEach(r => { const k = r.sym + '|' + r.split + '|' + bk(r.off), c = cells[k] = cells[k] || { n: 0, rb: 0, net: 0, gw: 0, gl: 0 }; c.n++; c.net += r.pnl; if (r.why === 'range-break') c.rb++; if (r.pnl > 0) c.gw += r.pnl; else c.gl -= r.pnl; });
+  const res = {}; Object.keys(cells).sort().forEach(k => { const c = cells[k]; res[k] = { n: c.n, rbPct: r2(100 * c.rb / c.n), avg: r2(c.net / c.n), pf: c.gl > 0.01 ? r2(c.gw / c.gl) : null }; });
+  const parts = []; ['SPY', 'QQQ'].forEach(s => ['train', 'lock'].forEach(p => { const a = res[s + '|' + p + '|centred'], b = res[s + '|' + p + '|edge']; parts.push(!a || !b || a.n < 10 || b.n < 10 ? 'INCONCLUSIVE' : (b.rbPct - a.rbPct >= 15 && b.avg < a.avg) ? 'SUPPORTED' : 'NOT SUPPORTED'); }));
+  const allSess = {}; Object.keys(n || {}).forEach(s => { const t = rows.filter(r => r.sym === s).reduce((a, r) => a + r.pnl, 0); allSess[s] = { sessions: n[s].sessions, perSession: n[s].sessions ? r2(t / n[s].sessions) : null }; });
+  return { cells: res, cellVerdicts: parts, verdict: parts.every(v => v === 'SUPPORTED') ? 'SUPPORTED' : parts.includes('INCONCLUSIVE') ? 'INCONCLUSIVE' : 'NOT SUPPORTED', perAllSessions: allSess };
+}
 module.exports = async function studyCdr(ap, kset, opts) {
   opts = opts || {};
   const sleep = ms => new Promise(r => setTimeout(r, ms)), gap = opts.gap === undefined ? 400 : opts.gap, iso = t => new Date(t).toISOString();
@@ -48,7 +57,8 @@ module.exports = async function studyCdr(ap, kset, opts) {
   const gateCount = (sym, k) => { out.gate[sym] = out.gate[sym] || {}; out.gate[sym][k] = (out.gate[sym][k] || 0) + 1; };
   const acc = (key, pnl) => { const c = M[key] = M[key] || { n: 0, w: 0, gw: 0, gl: 0, net: 0, worst: 0, best: 0 }; c.n++; c.net += pnl; if (pnl > 0) { c.w++; c.gw += pnl; } else c.gl += -pnl; if (pnl < c.worst) c.worst = pnl; if (pnl > c.best) c.best = pnl; };
   const fin = () => { const r2 = x => Math.round(x * 100) / 100; out.res = {}; Object.keys(M).sort().forEach(k => { const c = M[k]; out.res[k] = { n: c.n, win: Math.round(100 * c.w / c.n), avg: r2(c.net / c.n), pf: c.gl > 0.01 ? r2(c.gw / c.gl) : null, worst: Math.round(c.worst), best: Math.round(c.best) }; }); };
-  const save = async () => { fin(); try { await kset(KEY, out); } catch (e) {} };
+  const rows = [];
+  const save = async () => { fin(); if (opts.rows) out.pos = summarize(rows, out.n); try { await kset(KEY, out); } catch (e) {} };
 
   const FEE = opts.fee || 20, TRADE_MAX = opts.tradeMax || 200, TRADE_STOP = opts.tradeStop || 140, ENTRY_FROM = 640, ENTRY_TO = 750, TIME_EXIT = 890;
 
@@ -79,7 +89,7 @@ module.exports = async function studyCdr(ap, kset, opts) {
     const rejHigh = five.some(b => b.h >= high - width * 0.15 && b.c < high - width * 0.25);
     const rejLow = five.some(b => b.l <= low + width * 0.15 && b.c > low + width * 0.25);
     if (!rejHigh || !rejLow) return { why: 'no rejection wick near both edges' };
-    return { low, high, mid, width };
+    return { low, high, mid, width, last: closes[11] };
   }
   function findSignal(dayBars, bounds) {
     const { low, high, width } = bounds;
@@ -166,6 +176,7 @@ module.exports = async function studyCdr(ap, kset, opts) {
           exitDebit = Math.max(0, exitDebit); exitWhy = 'settle-at-close';
         }
         const pnl = Math.round((best.credit - exitDebit) * 10000) / 100;
+        if (opts.rows) { const pos = (sigBar.c - low) / width; rows.push({ sym: SYM, day: D, split, pos: Math.round(pos * 1000) / 1000, off: Math.round(Math.abs(pos - 0.5) * 1000) / 1000, drift: Math.round((sigBar.c - gateR.last) / width * 1000) / 1000, w: best.w, credit: best.credit, why: exitWhy, pnl, held: sigBar.min }); }
         acc(SYM + '|' + split, pnl); acc(SYM + '|' + split + '|w' + best.w, pnl); acc(SYM + '|' + split + '|why-' + exitWhy, pnl); acc(SYM + '|both|' + split, pnl);
       } catch (e) { out.errs++; out.lastErr = SYM + ' ' + D + ' ' + String(e && e.message || e).slice(0, 160); }
       done++; if (done % 60 === 0) { out.progress = SYM + ' ' + done + ' of ' + dayList.length; await save(); }
@@ -177,6 +188,8 @@ module.exports = async function studyCdr(ap, kset, opts) {
     return Math.round((spP + scP - lpP - lcP) * 100) / 100;
   }
   out.progress = 'done'; out.done = iso(Date.now()); fin();
+  if (opts.rows) out.rows = rows;
   await save();
   return out;
 };
+module.exports.summarize = summarize;
