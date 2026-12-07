@@ -8,8 +8,10 @@ const R = require('./auto_rules.js');
 /* James 2026-11-30: "auto buys will be same day only and spy qqq only". New entries: these two, and only an option that expires today (checked after the pick, in enter()). */
 const SYMS = ['SPY', 'QQQ'];
 /* James 2026-12-01 (VERSION 3, after the 12-01 review of 18 trades): "a yes, b. yes c. yes". (a) first entry 9:45 ET (was 9:30: the 5 entries before 9:38 ET went 1 won, -$160). (b) BE_ARM: once the bid has been up 15% on the price paid, sell if it falls back to the price paid. (c) exits are also checked every 5 s (server.js fastAuto). Untested, picked from the same 18 trades; forward paper only. */
-const L = Object.freeze({ FIRST_MIN: 585, BE_ARM: 0.15, LAST_BEFORE_CLOSE: 5, FLAT_BEFORE_CLOSE: 1, TARGET: 1.0, SIG_FRESH_MS: 150000, PRICE_FRESH_MS: 120000, QUOTE_STALE_MS: 180000 });
-const hours = close => ({ first: L.FIRST_MIN, last: close - L.LAST_BEFORE_CLOSE, flat: close - L.FLAT_BEFORE_CLOSE });
+/* James 2026-12-07 (Alpaca opened extended-hours options on SPY and QQQ): "manage orders until 16:15 and let's open trades during the early session also if rules are met and auto is turned on". (1) On a regular 16:00 close the open auto trades keep every exit and are sold at 16:14 (SPY/QQQ options trade to 16:15); entries still stop 5 minutes before the close. (2) New entries are also allowed 7:30-9:25 ET from a separate early board of the SAME seven signals on extended-hours bars (the opening range is blank before 10:00, so VWAP, EMA and MACD must all agree). 9:25-9:45 stays closed to entries (the 12-01 rule). Fails closed: stale bars, stale option quotes (120 s) or missing levels skip the entry. Untested forward paper only. */
+const L = Object.freeze({ EARLY_FIRST: 450, EARLY_LAST: 565, POST_FLAT: 974, REG_CLOSE: 960, FIRST_MIN: 585, BE_ARM: 0.15, LAST_BEFORE_CLOSE: 5, FLAT_BEFORE_CLOSE: 1, TARGET: 1.0, SIG_FRESH_MS: 150000, PRICE_FRESH_MS: 120000, QUOTE_STALE_MS: 180000 });
+const hours = close => ({ first: L.FIRST_MIN, last: close - L.LAST_BEFORE_CLOSE, flat: close === L.REG_CLOSE ? L.POST_FLAT : close - L.FLAT_BEFORE_CLOSE });
+const inWindow = (min, early, H) => early ? min >= L.EARLY_FIRST && min <= L.EARLY_LAST : min >= H.first && min <= H.last;
 const r2 = v => Math.round(v * 100) / 100;
 const book = r => { const k = r.autok = r.autok || { open: [], trades: [], pnl: 0 }; k.last = k.last || {}; k.notes = k.notes || []; return k; };
 
@@ -58,12 +60,12 @@ function create(d) {
   };
 
   /* read one completed pass of the signal board. Keeps each ticker's last direction in today's journal; the first reading of the day only sets the starting point. Returns entry candidates. */
-  function observe(r, rows) {
-    const k = book(r), now = d.now(), out = [];
+  function observe(r, rows, early) {
+    const k = book(r), now = d.now(), out = [], last = early ? (k.lastE = k.lastE || {}) : k.last; // the early board (extended-hours bars, VWAP from the first bar) keeps its own last direction so the 9:30 handoff to the regular board can never look like a new signal
     for (const sym of SYMS) {
       const x = rows[sym]; if (!x || x.stale || !x.grp || !(x.asOf > 0) || d.dayOf(x.asOf) !== r.day) continue;
-      const prev = k.last[sym]; if (prev && x.asOf <= prev.t) continue;
-      k.last[sym] = { t: x.asOf, dir: x.grp.dir };
+      const prev = last[sym]; if (prev && x.asOf <= prev.t) continue;
+      last[sym] = { t: x.asOf, dir: x.grp.dir };
       if (!prev) continue;
       for (const p of k.open) if (p.sym === sym && x.asOf >= Math.floor(p.t0 / 60000) * 60000 && R.flipped(p.dir, prev.dir, x.grp.dir)) p.flip = true;
       if (now - (x.asOf + 60000) > L.SIG_FRESH_MS) continue;
@@ -73,12 +75,12 @@ function create(d) {
     return out;
   }
 
-  const offWhy = r => !d.master ? 'switched off on the server (AUTO_ON=0)' : r.autoOn !== true ? 'off' : r.shut ? 'stopped for the day' : !d.marketOpen() ? 'market closed' : null;
+  const offWhy = (r, early) => !d.master ? 'switched off on the server (AUTO_ON=0)' : r.autoOn !== true ? 'off' : r.shut ? 'stopped for the day' : !(early ? d.earlyOpen && d.earlyOpen() : d.marketOpen()) ? 'market closed' : null;
 
-  async function enter(r, cands) {
-    const k = book(r); if (offWhy(r) || !cands.length) return;
+  async function enter(r, cands, early) {
+    const k = book(r); if (offWhy(r, early) || !cands.length) return;
     const close = await d.closeMin(r.day); if (!close) { note(k, 'no entries: today\'s closing time could not be read'); return; }
-    const H = hours(close), min = d.minOf(d.now()); if (min < H.first || min > H.last) return;
+    const H = hours(close), min = d.minOf(d.now()); if (!inWindow(min, early, H)) return;
     let px = {}; try { px = await d.latest(cands.map(c => c.sym)); } catch (e) { /* the signal price is used */ }
     const ready = [];
     for (const c of cands) {
@@ -91,20 +93,20 @@ function create(d) {
     ready.sort(rank);
     for (const c of ready) {
       const side = c.side === 1 ? 'call' : 'put', tag = c.sym + ' ' + side;
-      const why = offWhy(r) || blocked(dayState(k, d.minOf), c.sym, d.minOf(d.now())); if (why) { note(k, tag + ': skipped, ' + why); continue; }
+      const why = offWhy(r, early) || blocked(dayState(k, d.minOf), c.sym, d.minOf(d.now())); if (why) { note(k, tag + ': skipped, ' + why); continue; }
       let pk; try { pk = await d.pick(c.sym, c.side, c.price, R.K.MAX_PREM); } catch (e) { pk = { why: 'could not load option data' }; }
       if (pk.why) { note(k, tag + ': skipped, ' + pk.why); continue; }
       if (pk.exp !== r.day) { note(k, tag + ': skipped, no same-day option (nearest expires ' + pk.exp + ')'); continue; } // the shared picker returns the nearest listed expiry, which is not always today
       const cost = r2(pk.ask * 100);
       if (cost > R.K.MAX_PREM) { note(k, tag + ': skipped, costs $' + cost.toFixed(0) + ', over the $' + R.K.MAX_PREM + ' limit'); continue; }
-      const now = d.now(), m = d.minOf(now), late = d.rec() !== r ? 'the day changed' : offWhy(r) || blocked(dayState(k, d.minOf), c.sym, m) || (m > H.last ? 'too late in the day' : null); // everything is checked again after the wait for the option quote
+      const now = d.now(), m = d.minOf(now), late = d.rec() !== r ? 'the day changed' : offWhy(r, early) || blocked(dayState(k, d.minOf), c.sym, m) || (!inWindow(m, early, H) ? 'too late in the day' : null); // everything is checked again after the wait for the option quote
       if (late) { note(k, tag + ': skipped, ' + late); continue; }
       const corr = d.corrBlocks(r, c.sym, cost); if (corr) { note(k, tag + ': skipped, SPY/QQQ open risk would be $' + corr.next.toFixed(0) + ', over the combined cap'); continue; }
       /* James 2026-12-02 ("yes build A and B"): tag only, nothing is blocked. If the other ticker holds the opposite side right now, the new trade carries `opposed` and a shadow row records that a block rule would have skipped it. */
       const opp = k.open.find(x => x.sym !== c.sym && x.dir === -c.side && !x.manual);
       const opposed = opp ? { sym: opp.sym, type: opp.type, t0: opp.t0 } : null;
       if (opposed) { k.shadow = k.shadow || []; k.shadow.push({ t: now, sym: c.sym, side, why: 'would have been blocked: opposite side open in ' + opp.sym, px: c.price }); if (k.shadow.length > 100) k.shadow.shift(); }
-      k.open.push({ opposed, book: 'auto', sym: c.sym, dir: c.side, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, qty: 1, t0: now, entryAsk: pk.ask, entryBid: pk.bid, entryU: c.price, qAge: pk.qAge, iv: pk.iv, delta: pk.delta, peak: pk.bid, flatMin: H.flat, agree: c.agree, trendN: c.trendN, tr: R.openTrade(c.side, c.price, c.plan, m) });
+      k.open.push({ opposed, book: 'auto', sym: c.sym, dir: c.side, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, qty: 1, t0: now, entryAsk: pk.ask, entryBid: pk.bid, entryU: c.price, qAge: pk.qAge, iv: pk.iv, delta: pk.delta, peak: pk.bid, flatMin: H.flat, agree: c.agree, trendN: c.trendN, early: early || undefined, tr: R.openTrade(c.side, c.price, c.plan, m) });
       note(k, tag + ': bought, ' + c.agree + ' of 7 signals agreed');
       d.logSignal(c.sym, { dir: c.side, trig: 'auto' }, c.price, 'entered', 'auto 1x ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2) + ' (' + c.agree + ' of 7 signals)');
       d.save();
@@ -112,10 +114,10 @@ function create(d) {
   }
 
   /* called from tick() while the market is open. Acts once per finished pass of the signal board, so all tickers are ranked against each other. */
-  async function look(rows, passAt) {
+  async function look(rows, passAt, early) {
     const r = d.rec(); if (!r || busy || !passAt || passAt === seenPass) return;
     busy = true;
-    try { seenPass = passAt; await enter(r, observe(r, rows || {})); d.save(); } finally { busy = false; }
+    try { seenPass = passAt; await enter(r, observe(r, rows || {}, early), early); d.save(); } finally { busy = false; }
   }
 
   let managing = false; // the 5 s loop, the 20 s tick and a manual close all call manage(); only one pass at a time, so one position can never be closed twice
@@ -143,4 +145,4 @@ function create(d) {
   }
   return { look, manage, observe, enter };
 }
-module.exports = { levelList: R.levelList, SYMS, L, hours, book, dayState, blocked, rank, exitReason, create };
+module.exports = { inWindow, levelList: R.levelList, SYMS, L, hours, book, dayState, blocked, rank, exitReason, create };

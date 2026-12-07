@@ -12,16 +12,16 @@ const DAY = '2026-11-30', T0 = Date.parse(DAY + 'T05:00:00Z'); // 00:00 New York
 const at = (min, sec) => T0 + min * 60000 + (sec || 0) * 1000;
 function harness(o) {
   o = o || {};
-  const h = { now: at(600), saves: 0, logs: [], picks: [], quote: {}, px: {}, open: true, close: 960, levels: [], ask: 2, corr: null, onPick: null };
+  const h = { now: at(600), saves: 0, logs: [], picks: [], quote: {}, px: {}, open: true, early: false, close: 960, levels: [], ask: 2, corr: null, onPick: null };
   h.rec = Object.assign({ day: DAY, shut: '' }, o.rec || {});
-  h.d = { master: o.master !== false, now: () => h.now, rec: () => h.rec, save: () => { h.saves++; }, logSignal: (...a) => h.logs.push(a), marketOpen: () => h.open, minOf: ms => Math.floor((ms - T0) / 60000), dayOf: ms => new Date(ms - 5 * 3600000).toISOString().slice(0, 10),
+  h.d = { master: o.master !== false, now: () => h.now, rec: () => h.rec, save: () => { h.saves++; }, logSignal: (...a) => h.logs.push(a), marketOpen: () => h.open, earlyOpen: () => h.early, minOf: ms => Math.floor((ms - T0) / 60000), dayOf: ms => new Date(ms - 5 * 3600000).toISOString().slice(0, 10),
     closeMin: async () => h.close, levels: () => h.levels, latest: async syms => { const out = {}; syms.forEach(s => { if (h.px[s]) out[s] = { p: h.px[s], t: h.now }; }); return out; },
     quotes: async ids => { const by = {}; ids.forEach(i => { if (h.quote[i]) by[i] = h.quote[i]; }); return by; },
     pick: async (sym, dir, px, cap) => { h.picks.push([sym, dir, px, cap]); if (h.onPick) h.onPick(); return { inst: 'id-' + sym, strike: 100, exp: DAY, type: dir > 0 ? 'call' : 'put', ask: h.ask, bid: h.ask - 0.02, qAge: 1000 }; }, corrBlocks: () => h.corr };
   h.engine = A.create(h.d);
   h.setQuote = (sym, bid, ageMs) => { h.quote['id-' + sym] = { bid_price: String(bid), ask_price: String(bid + 0.02), updated_at: new Date(h.now - (ageMs || 0)).toISOString() }; };
   /* one pass of the board for bar `min` (finished one minute later) */
-  h.pass = async (min, rows) => { h.now = at(min + 1, 10); const out = {}; Object.keys(rows).forEach(s => { const r = rows[s]; out[s] = { asOf: at(min), stale: !!r.stale, px: 100, nBuy: r.nBuy || 0, nSell: r.nSell || 0, grp: { dir: r.dir, n: r.n || 3, ext: r.ext || 'none' } }; }); await h.engine.look(out, h.now); };
+  h.pass = async (min, rows, early) => { h.now = at(min + 1, 10); const out = {}; Object.keys(rows).forEach(s => { const r = rows[s]; out[s] = { asOf: at(min), stale: !!r.stale, px: 100, nBuy: r.nBuy || 0, nSell: r.nSell || 0, grp: { dir: r.dir, n: r.n || 3, ext: r.ext || 'none' } }; }); await h.engine.look(out, h.now, early); };
   return h;
 }
 const flatRow = { dir: 0 }, up = (n, extra) => Object.assign({ dir: 1, nBuy: n }, extra || {}), down = (n, extra) => Object.assign({ dir: -1, nSell: n }, extra || {});
@@ -30,7 +30,7 @@ async function openOne(h, sym, min) { min = min || 600; await h.pass(min, { [sym
 t('auto buys SPY and QQQ only (James 2026-11-30); the manual list keeps all ten; the session is 9:30 to close, flat one minute before it', () => {
   assert.deepStrictEqual(A.SYMS, ['SPY', 'QQQ']);
   const m = /\bMAN = \{ syms: (\[[^\]]*\])/.exec(SRC);assert.deepStrictEqual(JSON.parse(m[1].replace(/'/g, '"')), ['SPY', 'QQQ', 'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA', 'PLTR']);
-  assert.deepStrictEqual(A.hours(960), { first: 585, last: 955, flat: 959 }); assert.deepStrictEqual(A.hours(780), { first: 585, last: 775, flat: 779 }); // first entry 9:45 ET (James 2026-12-01, "a yes" and "9:45 ET")
+  assert.deepStrictEqual(A.hours(960), { first: 585, last: 955, flat: 974 }); /* 2026-12-07: regular day keeps managing to 16:14 */ assert.deepStrictEqual(A.hours(780), { first: 585, last: 775, flat: 779 }); // first entry 9:45 ET (James 2026-12-01, "a yes" and "9:45 ET")
 });
 t('version 3: no entry before 9:45 ET, entry allowed from 9:45', async () => {
   const early = harness({ rec: { autoOn: true } }); await openOne(early, 'SPY', 582); assert.strictEqual(early.rec.autok.open.length, 0, 'an entry attempted at 9:43-9:44 is skipped');
@@ -45,7 +45,7 @@ t('the first reading of the day never triggers; a NEW direction buys exactly one
   const h = harness({ rec: { autoOn: true } });
   await h.pass(600, { SPY: up(5) }); assert.strictEqual(h.rec.autok.open.length, 0, 'already pointing up at the first look');
   await h.pass(601, { SPY: flatRow }); await h.pass(602, { SPY: up(4) });
-  const p = h.rec.autok.open[0]; assert.ok(p); assert.strictEqual(p.qty, 1); assert.strictEqual(p.type, 'call'); assert.strictEqual(p.flatMin, 959); assert.strictEqual(h.picks[0][3], 400, 'premium cap'); assert.strictEqual(h.logs[0][1].trig, 'auto');
+  const p = h.rec.autok.open[0]; assert.ok(p); assert.strictEqual(p.qty, 1); assert.strictEqual(p.type, 'call'); assert.strictEqual(p.flatMin, 974); assert.strictEqual(h.picks[0][3], 400, 'premium cap'); assert.strictEqual(h.logs[0][1].trig, 'auto');
   await h.pass(603, { SPY: up(4) }); await h.pass(602, { SPY: up(4) }); assert.strictEqual(h.rec.autok.open.length, 1); assert.strictEqual(h.picks.length, 1);
 });
 t('a down trigger buys a put; stale, stretched or old rows are ignored', async () => {
@@ -121,7 +121,7 @@ t('exits: option stop, give-back, stock stop on a fresh price, trend flip, no pr
   assert.deepStrictEqual(await run(h => step(h, 1.9, 99.6)), ['stock stop']);
   assert.deepStrictEqual(await run(async h => { await h.pass(602, { SPY: up(4) }); await h.pass(603, { SPY: down(4) }); await step(h, 1.9, 100); }), ['trend flip']);
   assert.deepStrictEqual(await run(h => step(h, 1.9, 100, 31 * 60000)), ['no progress']);
-  assert.deepStrictEqual(await run(async h => { h.now = at(959, 5); h.setQuote('SPY', 1.9); h.px = { SPY: 100 }; await h.engine.manage(); }), ['time']);
+  assert.deepStrictEqual(await run(async h => { h.now = at(974, 5); h.setQuote('SPY', 1.9); h.px = { SPY: 100 }; await h.engine.manage(); }), ['time']); // 16:14 since 2026-12-07 (was 15:59)
 });
 t('version 3 break-even: once the bid has reached +15%, a fall back to the price paid sells; give-back, option stop and the +100% sell keep their place', async () => {
   const run = async setup => { const h = harness({ rec: { autoOn: true } }); const p = await openOne(h, 'SPY'); assert.strictEqual(p.entryAsk, 2); await setup(h); return { reasons: h.rec.autok.trades.map(x => x.reason), open: h.rec.autok.open.length, pnl: h.rec.autok.pnl }; };
@@ -138,7 +138,7 @@ t('version 3: the 5 s loop and the tick can never close one position twice; the 
   const h = harness({ rec: { autoOn: true } }); await openOne(h, 'SPY'); h.now += 20000; h.setQuote('SPY', 1.40); h.px = { SPY: 100 };
   await Promise.all([h.engine.manage(), h.engine.manage(), h.engine.manage()]); assert.strictEqual(h.rec.autok.trades.length, 1); assert.strictEqual(h.rec.autok.pnl, -60);
   const fa = SRC.slice(SRC.indexOf('async function fastAuto()'), SRC.indexOf('async function manageSon()'));
-  assert.ok(/if \(P\.busy \|\| !P\.ctl\.running \|\| !S\.connected \|\| !ak \|\| !ak\.open\.length \|\| !marketOpen\(now\)/.test(fa) && fa.includes('P.busy = true') && fa.includes('finally { P.busy = false') && fa.includes('AF.pausedUntil = Date.now() + 60000') && fa.includes('await AUTO.manage()'), 'same guards as fastMan');
+  assert.ok(/if \(P\.busy \|\| !P\.ctl\.running \|\| !S\.connected \|\| !ak \|\| !ak\.open\.length \|\| !\(marketOpen\(now\) \|\| autoOffSession\(now\)\)/.test(fa) && fa.includes('P.busy = true') && fa.includes('finally { P.busy = false') && fa.includes('AF.pausedUntil = Date.now() + 60000') && fa.includes('await AUTO.manage()'), 'same guards as fastMan');
   assert.ok(!/AUTO\.look|manageManB|mank/.test(fa), 'only the auto exits run in the 5 s loop');
   assert.ok(/AUTO_FAST_MS > 0\) setInterval\(\(\) => \{ fastAuto\(\); \}, Math\.max\(2000, AUTO_FAST_MS\)\)/.test(SRC));
 });
@@ -206,6 +206,31 @@ t('page: the switch is hidden until James mode, posts to /api/autoday, auto card
   assert.ok(/id="autoOn"[^>]*style="display:none"/.test(HTML)); assert.ok(HTML.includes('if(!GUEST)autoPaint();')); assert.ok(HTML.includes("call('/api/autoday?on='+(on?1:0),'POST')"));
   assert.ok(HTML.includes("p.auto?'/api/closebook?'+Q({book:'auto',sym:p.sym,t0:p.t0}):EP.close(")); assert.ok(HTML.includes('(!GUEST&&S.auto?S.auto.open:[])')); assert.ok(HTML.includes('filter(function(p){return !p.auto});if(!ps.length)'), 'Close all manual leaves auto trades alone');
   const guest = HTML.slice(HTML.indexOf('var EP=SON?{'), HTML.indexOf('var SRV=[')); assert.ok(!/autoday|book:'auto'/.test(guest));
+});
+
+t('2026-12-07 extended hours: open auto trades keep every exit to 16:14 on a regular day and are sold then; an early-close day is unchanged', async () => {
+  const h = harness({ rec: { autoOn: true } }); const p = await openOne(h, 'SPY', 949); assert.ok(p); assert.strictEqual(p.flatMin, 974);
+  h.now = at(960, 30); h.setQuote('SPY', 2.1); await h.engine.manage(); assert.strictEqual(h.rec.autok.open.length, 1, 'still open after 16:00 (the old flat time was 15:59)');
+  h.now = at(974, 10); h.setQuote('SPY', 2.1); await h.engine.manage(); assert.strictEqual(h.rec.autok.open.length, 0); assert.strictEqual(h.rec.autok.trades[0].reason, 'time');
+  const e = harness({ rec: { autoOn: true }, }); e.close = 780; const q = await openOne(e, 'SPY', 770); assert.strictEqual(q.flatMin, 779);
+  const g = harness({ rec: { autoOn: true } }); await openOne(g, 'SPY', 949); g.now = at(962); g.setQuote('SPY', 1.2); g.px = {}; await g.engine.manage(); assert.strictEqual(g.rec.autok.open.length, 0, 'the option stop still works after 16:00');
+});
+t('2026-12-07 early session: entries 7:30-9:25 only on the early board with the switch on; 9:25-9:45 stays closed; the early board never leaks into the regular one', async () => {
+  const on = harness({ rec: { autoOn: true } }); on.early = true; on.open = false;
+  await on.pass(500, { SPY: flatRow }, true); await on.pass(501, { SPY: up(4) }, true); const p = on.rec.autok.open[0]; assert.ok(p, 'early entry'); assert.strictEqual(p.early, true); assert.strictEqual(p.flatMin, 974);
+  assert.ok(on.rec.autok.lastE && on.rec.autok.lastE.SPY && Object.keys(on.rec.autok.last).length === 0, 'its own last-direction store');
+  const off = harness({ rec: {} }); off.early = true; off.open = false; await off.pass(500, { SPY: flatRow }, true); await off.pass(501, { SPY: up(4) }, true); assert.strictEqual((off.rec.autok.open || []).length, 0, 'switch off, no early entry');
+  const gap = harness({ rec: { autoOn: true } }); gap.early = false; gap.open = false; await gap.pass(566, { SPY: flatRow }, true); await gap.pass(567, { SPY: up(4) }, true); assert.strictEqual((gap.rec.autok.open || []).length, 0, '9:26-9:29: not open');
+  const mid = harness({ rec: { autoOn: true } }); mid.early = true; mid.open = false; await mid.pass(565, { SPY: flatRow }, true); await mid.pass(566, { SPY: up(4) }, true); assert.strictEqual((mid.rec.autok.open || []).length, 0, 'an entry at 9:26 is outside the early window');
+  const hand = harness({ rec: { autoOn: true } }); hand.early = true; hand.open = false; await hand.pass(500, { SPY: up(4) }, true); hand.early = false; hand.open = true; await hand.pass(590, { SPY: up(4) }); assert.strictEqual((hand.rec.autok.open || []).length, 0, 'the first regular reading only sets the start, whatever the early board said');
+  assert.strictEqual(A.inWindow(450, true, A.hours(960)), true); assert.strictEqual(A.inWindow(565, true, A.hours(960)), true); assert.strictEqual(A.inWindow(566, true, A.hours(960)), false); assert.strictEqual(A.inWindow(584, false, A.hours(960)), false); assert.strictEqual(A.inWindow(585, false, A.hours(960)), true);
+});
+t('2026-12-07 server wiring: the off-hours hook runs before the early return, early entries need the switch, exits run without it, only the auto book gets the manual close and 5 s loop outside 9:30-16:00', () => {
+  const tk = SRC.slice(SRC.indexOf('async function tick()'), SRC.indexOf('P.scan = open ? CFG.syms : EXT_SYMS;')); assert.ok(tk.indexOf('await autoOffHours()') > 0 && tk.indexOf('await autoOffHours()') < tk.indexOf("if (!open && !ext)"), 'hook before the early return'); assert.ok(tk.includes('if (!open) { try { await autoOffHours()'));
+  const ao = fn('autoOffHours'); assert.ok(/if \(r\.autok && r\.autok\.open\.length\) await AUTO\.manage\(\);/.test(ao), 'exits do not need AUTO_ON or the switch'); assert.ok(ao.includes('autoEarlyNow(now) && AUTO_ON && r.autoOn === true'), 'entries need the server switch and the page switch'); assert.ok(ao.includes('AUTO.look(P.sgE.rows, P.sgE.at, true)'));
+  const wins = line('const autoEarlyNow'), off = line('const autoOffSession'); assert.ok(wins.includes('m >= 450 && m <= 565')); assert.ok(off.includes('(m >= 450 && m < 570) || (m >= 960 && m < 975)'));
+  assert.ok(SRC.includes("!(book === 'auto' && autoOffSession(Date.now()))"), 'manual close of an auto trade after 16:00'); assert.ok(!/P\.sg\b[^E]*autoEarly/.test(fn('autoEarlySignals')), 'the early board does not touch P.sg');
+  assert.ok(fn('autoEarlySignals').includes('pBars(sym, true)'), 'extended-hours bars'); assert.ok(line('const AUTO = AutoLive.create').includes('earlyOpen: () => autoEarlyNow(Date.now())'));
 });
 
 (async () => { let ok = 0; for (const [n, f] of tests) { try { await f(); ok++; console.log('ok - ' + n); } catch (e) { console.log('FAIL - ' + n + '\n  ' + ((e && e.stack) || e)); process.exitCode = 1; } } console.log(ok + '/' + tests.length + ' passed'); })();

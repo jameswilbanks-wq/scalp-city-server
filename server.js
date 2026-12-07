@@ -1485,6 +1485,7 @@ async function tick() {
     // an extended-hours trade must never be left open past its window: close it at the last price we saw
     const sp = P.rec.pos;
     if (sp && !CFG.syms.includes(sp.sym) && !symActive(sp.sym, Date.now())) { const lb = sp.live && sp.live.bid >= 0 ? sp.live.bid : sp.entryBid; closePaper('eod', lb, P.info[sp.sym] || null); }
+    if (!open) { try { await autoOffHours(); P.autoErr = ''; } catch (e) { P.autoErr = String(e && e.message || e).slice(0, 120); slog('auto_error', { e: P.autoErr }); } } // auto book only: early session entries and the 9:25-9:30 / 16:00-16:15 exits
     if (!open && !ext) { P.msg = 'Market closed. Running and waiting for the open.'; return; }
     P.scan = open ? CFG.syms : EXT_SYMS;
     for (const s of P.scan) {
@@ -1710,7 +1711,7 @@ async function fastMan() {
 const AUTO_FAST_MS = process.env.AUTO_FAST_MS === undefined ? 5000 : +process.env.AUTO_FAST_MS || 0, AF = { n: 0, last: null, pausedUntil: 0 };
 async function fastAuto() {
   const ak = P.rec && P.rec.autok, now = Date.now();
-  if (P.busy || !P.ctl.running || !S.connected || !ak || !ak.open.length || !marketOpen(now) || P.rec.day !== nowET().day) return;
+  if (P.busy || !P.ctl.running || !S.connected || !ak || !ak.open.length || !(marketOpen(now) || autoOffSession(now)) || P.rec.day !== nowET().day) return;
   if (!P.lastTick || now - P.lastTick > TICK_MS - 1500 || now < AF.pausedUntil) return;
   P.busy = true; P.busySince = now; P.stage = 'fastAuto';
   try { await AUTO.manage(); AF.n++; AF.last = new Date().toISOString(); } catch (err) { if (/\b429\b/.test(String(err && err.message))) AF.pausedUntil = Date.now() + 60000; /* the 20 s tick retries */ } finally { P.busy = false; P.busySince = 0; P.stage = ''; }
@@ -1754,8 +1755,25 @@ async function autoLatest(syms) { // latest stock trade per symbol (IEX, free fe
   Object.keys(d.trades || {}).forEach(k => { const z = d.trades[k]; if (z && +z.p > 0) out[k] = { p: +z.p, t: Date.parse(z.t) }; });
   return out;
 }
-const AUTO = AutoLive.create({ master: AUTO_ON, now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), marketOpen: () => marketOpen(Date.now()), minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, closeMin: autoCloseMin, levels: autoLevels, latest: autoLatest, quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0), corrBlocks: (r, sym, cost) => corrCapBlocks(r, sym, cost, false, true) });
+const AUTO = AutoLive.create({ master: AUTO_ON, now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), marketOpen: () => marketOpen(Date.now()), earlyOpen: () => autoEarlyNow(Date.now()), minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, closeMin: autoCloseMin, levels: autoLevels, latest: autoLatest, quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0), corrBlocks: (r, sym, cost) => corrCapBlocks(r, sym, cost, false, true) });
 async function manageAuto() { return AUTO.manage(); }
+/* AUTO off-hours (James 2026-12-07, extended-hours options on SPY/QQQ): the early session 7:30-9:25 ET (entries, separate early board from extended-hours bars) and 9:25-9:30 / 16:00-16:15 (exits only). Weekdays only; a holiday has no calendar row, so autoCloseMin() is null and there is no entry. Nothing else in the tick is touched. */
+const wkdayET = ms => !['Sat', 'Sun'].includes(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(new Date(ms)));
+const autoEarlyNow = ms => { const m = Engine.et(ms).min; return wkdayET(ms) && m >= 450 && m <= 565; };
+const autoOffSession = ms => { const m = Engine.et(ms).min; return wkdayET(ms) && ((m >= 450 && m < 570) || (m >= 960 && m < 975)); };
+async function autoEarlySignals() { // same seven signals, extended-hours bars; kept apart from P.sg (the regular board, which also drives the deck page)
+  const E = P.sgE = P.sgE || { rows: {}, at: 0 };
+  for (const sym of AutoLive.SYMS) {
+    try { E.rows[sym] = SigEng.computeSignals(await pBars(sym, true), { index: MAN.idx.includes(sym) }); }
+    catch (err) { E.rows[sym] = Object.assign({}, E.rows[sym] || { sigs: {} }, { stale: true, state: 'none', grp: { dir: 0, n: 0, tb: 0, ts: 0, ext: 'none', status: 'none' } }); }
+  }
+  E.at = Date.now();
+}
+async function autoOffHours() {
+  const now = Date.now(), r = P.rec, e = nowET(); if (!r || r.day !== e.day || !autoOffSession(now)) return;
+  if (r.autok && r.autok.open.length) await AUTO.manage();
+  if (autoEarlyNow(now) && AUTO_ON && r.autoOn === true) { await autoEarlySignals(); await AUTO.look(P.sgE.rows, P.sgE.at, true); }
+}
 /* AUTO EXIT SHADOW (LOGGING ONLY; James 2026-12-03: "yes, build the shadow"). Records on live bids what 5 alternative premium-exit rule sets would have done on each real auto trade; writes kv autosh:YYYY-MM-DD only; never closes, opens or changes anything. AUTOSHADOW=0 turns it off. See auto_shadow.js. */
 const AUTOSH = process.env.AUTOSHADOW !== '0' ? require('./src/auto_shadow.js').create({ rec: () => P.rec, quotes: ids => cskQuotes(ids), kget, kset, now: () => Date.now(), minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, marketOpen: () => marketOpen(Date.now()) }) : null;
 if (AUTOSH) setInterval(() => { AUTOSH.tick(); }, 10000);
@@ -1766,7 +1784,7 @@ async function manualCloseBook(book, sym, t0, n) { // n (optional, manual books 
   const b = MANUAL_BOOKS[book]; if (!b) return { ok: false, error: 'unknown book' };
   const k = P.rec && P.rec[b[0]], p = k && k.open.find(x => x.sym === sym && String(x.t0) === String(t0));
   if (!p) return { ok: false, error: 'that position is not open (it may have just closed)' };
-  if (!marketOpen(Date.now())) return { ok: false, error: 'market is closed' };
+  if (!marketOpen(Date.now()) && !(book === 'auto' && autoOffSession(Date.now()))) return { ok: false, error: 'market is closed' };
   n = Math.floor(+n) || 0; const part = (book === 'man' || book === 'son' || book === 'gf') && n >= 1 && n < (p.qty || 1), q0 = p.qty;
   if (part) p.sellQty = n; else p.manual = true; saveRec();
   for (let i = 0; i < 10 && P.busy; i++) await new Promise(r => setTimeout(r, 500));
