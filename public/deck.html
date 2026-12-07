@@ -697,10 +697,11 @@ body.v3 .cg .d,body.v3 .cg .w{border-radius:5px}
     for(var q=Math.ceil(lo/g)*g;q<=hi;q+=g)s+='<line x1="0" x2="'+right+'" y1="'+y(q)+'" y2="'+y(q)+'" style="stroke:var(--line)"/><text x="'+(W-4)+'" y="'+(y(q)+3.5)+'" text-anchor="end" font-size="10" style="fill:var(--dim);font-family:var(--f-mono)">'+q.toFixed(2)+'</text>';
     if(p.t0>=d.from){var bx=x(Math.min(30,(p.t0-d.from)/60000));s+='<line x1="'+bx+'" x2="'+bx+'" y1="'+top+'" y2="'+bot+'" style="stroke:var(--ink);stroke-opacity:.45" stroke-dasharray="2 3"/><text x="'+(bx>X1-70?bx-4:bx+4)+'" y="'+(bot-5)+'" text-anchor="'+(bx>X1-70?'end':'start')+'" font-size="10" style="fill:var(--ink)">'+L('You bought','Compraste')+'</text>'}
     /* Hull band (James 2026-12-06): Hull MA 55 vs two bars back, drawn under the bubbles, clipped to the box, never tappable. Server sends it to James's page only. */
-    if(d.hull&&d.hull.length>1){var cy=function(v){return Math.min(bot,Math.max(top,y(v)))},seg=[],cu=null;
+    if(d.hull&&d.hull.length>1){var cy=function(v){return Math.min(bot,Math.max(top,y(v)))},seg=[],cu=null,MINB=8; /* the true gap (HULL vs two bars back) is often 1-3 px on a 1-minute chart, so a band thinner than MINB px is drawn MINB px thick around its middle so it reads as a band (James 2026-12-07) */
+      var bw=function(h){var a=cy(h[1]),c2=cy(h[2]),m=(a+c2)/2,hf=Math.max(Math.abs(a-c2)/2,MINB/2);return[m-hf,m+hf]};
       d.hull.forEach(function(h,n){var rise=h[1]>h[2];if(!cu||cu.r!==rise){cu={r:rise,a:[]};seg.push(cu);if(n>0)cu.a.push(d.hull[n-1])}cu.a.push(h)});
-      seg.forEach(function(g){var col=g.r?'var(--up)':'var(--down)',t1=g.a.map(function(h){return x(h[0]+.5).toFixed(1)+','+cy(h[1]).toFixed(1)}),t2=g.a.slice().reverse().map(function(h){return x(h[0]+.5).toFixed(1)+','+cy(h[2]).toFixed(1)});
-        s+='<polygon pointer-events="none" points="'+t1.concat(t2).join(' ')+'" style="fill:'+col+';fill-opacity:.26;stroke:'+col+';stroke-opacity:.7" stroke-width="1"/>'})}
+      seg.forEach(function(g){var col=g.r?'var(--up)':'var(--down)',t1=g.a.map(function(h){return x(h[0]+.5).toFixed(1)+','+bw(h)[0].toFixed(1)}),t2=g.a.slice().reverse().map(function(h){return x(h[0]+.5).toFixed(1)+','+bw(h)[1].toFixed(1)});
+        s+='<polygon pointer-events="none" points="'+t1.concat(t2).join(' ')+'" style="fill:'+col+';fill-opacity:.38;stroke:'+col+';stroke-opacity:.8" stroke-width="1"/>'})}
     var vmax=d.bubbles.reduce(function(a,b){return Math.max(a,b[2])},1),sel=null,pk=p.flPick;
     d.bubbles.forEach(function(b,n){var on=!!(pk&&pk.k==='b'&&pk.t===d.from+b[0]*60000&&pk.d===b[3]&&Math.abs(pk.p-b[1])<=d.step/2&&!sel);if(on)sel=b;var c=b[3]>0?'var(--up)':b[3]<0?'var(--down)':'var(--dim)';
       s+='<circle data-b="'+n+'" cx="'+x(b[0]+.5).toFixed(1)+'" cy="'+y(b[1]).toFixed(1)+'" r="'+(2+Math.sqrt(b[2]/vmax)*10).toFixed(1)+'" style="fill:'+c+';fill-opacity:.36;stroke:'+c+';stroke-width:'+(on?3:1)+';cursor:pointer"/>'});
