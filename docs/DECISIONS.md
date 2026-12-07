@@ -526,3 +526,6 @@ HULL BAND: Hull MA 55 on 1-minute closes (IEX bars, ~100 minutes fetched, one ba
 
 ## 2026-12-07 - Hull band minimum thickness (James: "i think you didn't add the correct band ... i also wanted the green/red band", then "push now")
 The true band (HULL vs HULL two bars back) is often 1-3 px on a 1-minute chart, so it read as a line. A band thinner than 8 px is now drawn 8 px thick around its middle (display only; the colour still follows rising/falling, the thickness no longer shows slope). Revert is one constant (`MINB` in `public/deck.html`). Not checked by eye. Pushed in market hours at James's word with all books at 0 open (rec row and heartbeat 14:55 UTC); restart also leaves a gap in the liquidation poller data.
+
+## 2026-12-07 - Hull band fix: bars now reach into the previous session (James: "push now even though there is an open order")
+Cause of no band at 10:00 ET: the server asked for the last 100 minutes of IEX 1-minute bars, only ~30 regular-session bars existed, the Hull (55) needs ~63 plus the 30 columns, so it sent none. Now asks for the newest 120 bars (sort desc, start 4 days back), one request a minute per symbol, same budget. Early in the day the band spans the overnight gap. Pushed in market hours with one open order at James's explicit word; the restart pauses the stops on it for ~1 minute. Not checked by eye.

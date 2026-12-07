@@ -58,10 +58,12 @@ t('Hull band: a flat series gives a flat band, a rising line gives a rising band
   assert.strictEqual(OF.hullBand(mk(() => 700).slice(0, 60), from), null); assert.deepStrictEqual(up.map(r => r[0]), [...Array(30).keys()], 'one value per chart column');
 });
 t('Hull bars: only when asked (James page), one request a minute per symbol, inside the shared budget, guests never trigger it', async () => {
-  const bars = Array.from({ length: 100 }, (_, i) => ({ t: new Date(T0 - (99 - i) * 60000).toISOString(), c: 700 + i * 0.05 }));
-  const r = rig((n, qs) => qs && qs.timeframe ? { bars: { SPY: bars } } : { trades: { SPY: [trade(T0 - 5000, 701, 10, 1)] } });
+  const bars = Array.from({ length: 100 }, (_, i) => ({ t: new Date(T0 - (99 - i) * 60000).toISOString(), c: 700 + i * 0.05 })), early = bars.slice(-35); // early in the session: only 35 bars today, the rest from yesterday (newest first, as asked)
+  const early2 = Array.from({ length: 120 }, (_, i) => i < 35 ? { t: new Date(T0 - i * 60000).toISOString(), c: 700 } : { t: new Date(T0 - 20 * 3600000 - i * 60000).toISOString(), c: 700 });
+  const r = rig((n, qs) => qs && qs.timeframe ? { bars: { SPY: bars.slice().reverse() } } : { trades: { SPY: [trade(T0 - 5000, 701, 10, 1)] } });
   const g = await r.f.view('SPY'); assert.strictEqual(g.hull, undefined); assert.ok(!r.calls.some(c => c.p === '/v2/stocks/bars'), 'no bars request without the flag');
-  const a = await r.f.view('SPY', true); const bc = () => r.calls.filter(c => c.p === '/v2/stocks/bars'); assert.strictEqual(bc().length, 1); assert.strictEqual(bc()[0].qs.feed, 'iex'); assert.ok(a.hull && a.hull.length > 0);
+  const a = await r.f.view('SPY', true); const bc = () => r.calls.filter(c => c.p === '/v2/stocks/bars'); assert.strictEqual(bc().length, 1); assert.strictEqual(bc()[0].qs.feed, 'iex'); assert.ok(a.hull && a.hull.length > 0); assert.strictEqual(bc()[0].qs.sort, 'desc'); assert.ok(bc()[0].qs.limit >= 95);
+  const e = rig((n, qs) => qs && qs.timeframe ? { bars: { SPY: early2.slice().sort((x, y) => Date.parse(y.t) - Date.parse(x.t)) } } : { trades: { SPY: [trade(T0 - 5000, 701, 10, 1)] } }); const ev = await e.f.view('SPY', true); assert.ok(ev.hull && ev.hull.length >= 25, 'a morning with few bars today still gets a band');
   r.tick(OF.TTL); await r.f.view('SPY', true); assert.strictEqual(bc().length, 1, 'trades refresh every 15 s, bars only every minute');
   r.tick(60000); await r.f.view('SPY', true); assert.strictEqual(bc().length, 2);
   assert.ok(SRC.includes('FLOW.view(sym, !cfg.guest)'), 'the server asks for the band for James only');

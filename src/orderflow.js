@@ -69,8 +69,8 @@ function create(get, clock) {
 
   async function hullRefresh(sym, c) { // one bars request a minute per symbol, counted in the same budget, never while paused
     if (now() < pausedUntil || !room()) return; used.push(now());
-    const d = await timed(get('/v2/stocks/bars', { symbols: sym, timeframe: '1Min', start: new Date(now() - 100 * 60000).toISOString(), feed: 'iex', limit: 200, sort: 'asc' }));
-    c.hullBars = (((d.bars || {})[sym]) || []).map(b => ({ ms: Date.parse(b.t), c: +b.c })).filter(b => b.ms > 0 && b.c > 0);
+    const d = await timed(get('/v2/stocks/bars', { symbols: sym, timeframe: '1Min', start: new Date(now() - 4 * 86400000).toISOString(), feed: 'iex', limit: 120, sort: 'desc' })); // newest 120 bars, reaching into the previous session when today has fewer than ~95 (the Hull needs ~63 bars before the first column)
+    c.hullBars = (((d.bars || {})[sym]) || []).slice().reverse().map(b => ({ ms: Date.parse(b.t), c: +b.c })).filter(b => b.ms > 0 && b.c > 0);
   }
 
   function drop(c) { const floor = now() - WINDOW; let i = 0; while (i < c.trades.length && c.trades[i].ms < floor) i++; if (c.trades.length - i > MAX_TRADES) i = c.trades.length - MAX_TRADES; if (i) c.trades.splice(0, i); }
