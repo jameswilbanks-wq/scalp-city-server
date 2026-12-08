@@ -589,3 +589,6 @@ See change 1 in `docs/auto-v2-v3-spec.md`. "when i see 3 support indicators all 
 
 ## 2026-12-08 - AUTO v2 and v3 paper books (James: "build both")
 After he asked how to improve v3 entry and exit prices and heard the limit-order design. Rules: `docs/auto-v2-v3-spec.md`. AUTO unchanged. Paper, simulated fills. No AUTO rule, order or limit change.
+
+## 2026-12-08 - ORB15 back to 1 contract (James)
+James, verbatim: "yes, let's go back to 1 contract on orb15." Render env `ORB_QTY=1` (was the code default 5) set after the close with no position open; code unchanged. The correlation cap stays off for ORB (`ORB_CAP` unset), as set on 2026-12-04.

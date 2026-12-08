@@ -90,6 +90,7 @@ Never had a real edge in any study (`bt`, `bt2`). Retired alongside EMA.
 **Underlyings:** SPY, QQQ. **Expiry:** 0DTE. One trade per symbol per day.
 **Entry:** range = 9:30-9:44 ET (15-minute version, adopted 2026-11-12 over the original 5-minute version). First 15-minute candle close beyond the range (candles starting 9:45, 10:00, ..., last one starting 15:00) buys a call (above) or put (below).
 **Exit:** stop at the opposite side of the range; target 1.25R; stop moves to entry once +0.5R (underlying-based, "breakeven" exit reason); flat before 3:30 PM ET; -50% premium stop.
+**Size (2026-12-08):** 1 contract, `ORB_QTY=1` on Render (5 from 2026-12-04 to 12-08).
 **Env:** `ORB_ON` (on/off), `ORB_MODE` (5 or 15, currently 15), `ORB_R` (1.25), `ORB_BE` (0.5).
 **Timing (2026-12-05, James: "yes, build 1 and 4 for ORB15"):** open ORB15 trades are now also checked every 4 s by `fastOrb` (`ORB_FAST_MS`, 0 = off) instead of only on the 20 s tick; every rule above is unchanged (timing only, see RISK_POLICY and DECISIONS of that date). Trade rows carry `via` (`fast` or `tick`); every price check is logged in kv `orbq:DAY` (`ORB_FASTLOG=0` off). ORB entries still wait for the tick.
 **Signal detection (changed 2026-11-18, commit `7d78f9b`):** `orb15.js` returns the first closed 15-minute candle beyond the range, so a slow tick or restart no longer loses the day; stale signals and incomplete opening ranges are logged as skips. Trade rows now also record `entryBid`, `exitAsk`, `spreadIn`, `spreadOut`, `delta`, `iv`. Entry/exit rules unchanged.
