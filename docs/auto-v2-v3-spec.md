@@ -27,6 +27,12 @@ Trades from here carry `v: 2` (v3); judge them apart from the three before.
 - v3: price within 10c of a stack is a new signal to trade the hold (buyers = call, sellers = put), at most once a minute per stock and side; control and all limits still apply. No v3 entry toward a stack on the other side.
 - v2: no wall-broke exit while a stack on its own side stands. (v2 already refuses to buy toward any wall.)
 
+## Change 2, 2026-12-08 about 12:20 ET (James; v3 only; trades carry `v: 3`)
+James: "if it reaches $5 it trails that... that way we always have a min gain of $5", then "yes" to the version below and "Yes, both" to the volume changes. His aim for v3: high volume, in and out quickly for small gains.
+- The fixed +6% sell is gone. Once the bid has been up $7 (7c): sell if it falls to +$5, or $3 under the best, whichever is higher. A locked trade has no 2-minute limit (anything still open is sold at 15:55). The $5 is not guaranteed: sold at the bid seen at a 2 s check.
+- Not locked: 6% stop and 2 minutes as before. Each trade saves `peakBid`.
+- Wall size 3,000 (was 5,000); 10 s between trades (was 60); 100 trades a day (was 30). The -$100 daily stop stays.
+
 ## Known limits
 A server restart forgets which walls broke, so B3 can miss one. Half days are not special-cased for v3. After a quote rate limit v2/v3 pause 5 minutes.
 

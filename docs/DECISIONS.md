@@ -581,6 +581,9 @@ James sent a reel (GexGods premarket levels) and asked "how can we incorporate s
 ## 2026-12-08 - Live book vs AUTO: watch-only recording (James)
 "can you use the live book to enhance your auto book strategy?" then "yes" (to recording). The panel saves a snapshot every 5 s on this PC. Rules and pass mark approved by James before any result ("yes, let's try it"): `docs/book-auto-shadow-spec.md`. He also asked: keep AUTO (v1) as it is, make the book-filtered version a separate "AUTO v2", and try a "v3" with quick small wins and many trades. v2/v3 books: design pending.
 
+## 2026-12-08 - v3 profit lock and more volume (James)
+Change 2 in `docs/auto-v2-v3-spec.md`.
+
 ## 2026-12-08 - v3 break confirmation and the three-walls rule (James)
 See change 1 in `docs/auto-v2-v3-spec.md`. "when i see 3 support indicators all lined up in pricing or the other side. it usually is a good sign that that price is going to hold" read as three stacked walls in the live book; James told of that reading.
 

@@ -21,15 +21,23 @@ async function main() {
   await x.tick(); assert.strictEqual(r.auto3k.open.length, 0, 'ask above the limit: not filled');
   q = { bid_price: '1.99', ask_price: '2.01' }; now += 2000; await x.tick(); assert.strictEqual(r.auto3k.open[0].entryAsk, 2.01);
   q = { bid_price: '2.14', ask_price: '2.16' }; now += 2000; await x.tick();
-  assert.deepStrictEqual([r.auto3k.trades[0].reason, r.auto3k.trades[0].exitBid, r.auto3k.trades[0].pnl, r.auto3k.trades[0].mktPnl], ['target', 2.14, 13, 12]);
+  assert.strictEqual(r.auto3k.open.length, 1, 'up 13: locked, still running');
+  q = { bid_price: '2.10', ask_price: '2.12' }; now += 130000; await x.tick(); // past 2 minutes does not matter once locked
+  assert.deepStrictEqual([r.auto3k.trades[0].reason, r.auto3k.trades[0].pnl, r.auto3k.trades[0].peakBid], ['locked', 9, 2.14]);
 
-  q = { bid_price: '2.00', ask_price: '2.02' }; await brk(49.7); assert.strictEqual(x.pending(), null, 'one minute between trades');
+  q = { bid_price: '2.00', ask_price: '2.02' }; await brk(49.7); assert.strictEqual(x.pending(), null, '10 seconds between trades');
   now += 61000; await brk(49.8); now += 11000; await x.tick(); assert.strictEqual(x.pending(), null); assert.strictEqual(r.auto3k.missed.length, 1, 'unfilled after 10 s');
   now += 121000; await x.tick(); assert.strictEqual(r.auto3k.missed[0].mktPnl, -2);
 
   for (const [bid, wait, why] of [['1.80', 2000, 'stop'], ['2.00', 121000, 'time']]) {
     now += 61000; q = { bid_price: '2.00', ask_price: '2.01' }; await brk(49 + wait / 1e6); await x.tick(); assert.strictEqual(r.auto3k.open.length, 1);
     q = { bid_price: bid, ask_price: '2.02' }; now += wait; await x.tick(); assert.strictEqual(r.auto3k.trades.slice(-1)[0].reason, why);
+  }
+  for (const [up, down, why] of [['2.08', '2.06', 'locked'], ['2.07', '2.05', 'time']]) { // up 7 locks at 5; up 6 does not
+    now += 61000; q = { bid_price: '2.00', ask_price: '2.01' }; await brk(49.5 + up / 100); await x.tick(); assert.strictEqual(r.auto3k.open.length, 1);
+    q = { bid_price: up, ask_price: '2.10' }; now += 2000; await x.tick(); q = { bid_price: down, ask_price: '2.10' }; now += 2000; await x.tick();
+    if (why === 'time') { assert.strictEqual(r.auto3k.open.length, 1); now += 121000; await x.tick(); }
+    assert.strictEqual(r.auto3k.trades.slice(-1)[0].reason, why);
   }
   now += 61000; r.auto3k.pnl = -100; await brk(49.9); assert.strictEqual(x.pending(), null, 'daily loss limit');
   r.auto3k.pnl = 0; min = 900; await brk(49.91); assert.strictEqual(x.pending(), null, 'no entries from 15:00'); min = 600; off = 'off'; await brk(49.92); assert.strictEqual(x.pending(), null, 'switch');
