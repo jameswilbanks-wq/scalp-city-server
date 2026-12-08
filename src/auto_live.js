@@ -47,6 +47,7 @@ function exitReason(p, o) {
 }
 
 function create(d) {
+  const KEY = d.key || 'autok', NAME = d.name || 'auto', bk = r => { r[KEY] = r[KEY] || { open: [], trades: [], pnl: 0 }; const k = r[KEY]; k.last = k.last || {}; k.notes = k.notes || []; return k; }; // AUTO v2 reuses this engine
   let seenPass = null, busy = false;
   /* James 2026-12-02 ("yes" to skip-count logging): the 12-note buffer below forgets skips within hours. Every skip is also counted by reason (k.skips) and logged with the stock price (k.skipLog, newest 300), so a later review can see what price did after each one. Logging only: no entry or exit rule reads these. */
   const ctxPx = {};
@@ -61,7 +62,7 @@ function create(d) {
 
   /* read one completed pass of the signal board. Keeps each ticker's last direction in today's journal; the first reading of the day only sets the starting point. Returns entry candidates. */
   function observe(r, rows, early) {
-    const k = book(r), now = d.now(), out = [], last = early ? (k.lastE = k.lastE || {}) : k.last; // the early board (extended-hours bars, VWAP from the first bar) keeps its own last direction so the 9:30 handoff to the regular board can never look like a new signal
+    const k = bk(r), now = d.now(), out = [], last = early ? (k.lastE = k.lastE || {}) : k.last; // the early board (extended-hours bars, VWAP from the first bar) keeps its own last direction so the 9:30 handoff to the regular board can never look like a new signal
     for (const sym of SYMS) {
       const x = rows[sym]; if (!x || x.stale || !x.grp || !(x.asOf > 0) || d.dayOf(x.asOf) !== r.day) continue;
       const prev = last[sym]; if (prev && x.asOf <= prev.t) continue;
@@ -78,7 +79,7 @@ function create(d) {
   const offWhy = (r, early) => !d.master ? 'switched off on the server (AUTO_ON=0)' : r.autoOn !== true ? 'off' : r.shut ? 'stopped for the day' : !(early ? d.earlyOpen && d.earlyOpen() : d.marketOpen()) ? 'market closed' : null;
 
   async function enter(r, cands, early) {
-    const k = book(r); if (offWhy(r, early) || !cands.length) return;
+    const k = bk(r); if (offWhy(r, early) || !cands.length) return;
     const close = await d.closeMin(r.day); if (!close) { note(k, 'no entries: today\'s closing time could not be read'); return; }
     const H = hours(close), min = d.minOf(d.now()); if (!inWindow(min, early, H)) return;
     let px = {}; try { px = await d.latest(cands.map(c => c.sym)); } catch (e) { /* the signal price is used */ }
@@ -94,6 +95,7 @@ function create(d) {
     for (const c of ready) {
       const side = c.side === 1 ? 'call' : 'put', tag = c.sym + ' ' + side;
       const why = offWhy(r, early) || blocked(dayState(k, d.minOf), c.sym, d.minOf(d.now())); if (why) { note(k, tag + ': skipped, ' + why); continue; }
+      const no = d.gate && d.gate(c.sym, c.side); if (no) { note(k, tag + ': skipped, ' + no); continue; }
       let pk; try { pk = await d.pick(c.sym, c.side, c.price, R.K.MAX_PREM); } catch (e) { pk = { why: 'could not load option data' }; }
       if (pk.why) { note(k, tag + ': skipped, ' + pk.why); continue; }
       if (pk.exp !== r.day) { note(k, tag + ': skipped, no same-day option (nearest expires ' + pk.exp + ')'); continue; } // the shared picker returns the nearest listed expiry, which is not always today
@@ -106,9 +108,9 @@ function create(d) {
       const opp = k.open.find(x => x.sym !== c.sym && x.dir === -c.side && !x.manual);
       const opposed = opp ? { sym: opp.sym, type: opp.type, t0: opp.t0 } : null;
       if (opposed) { k.shadow = k.shadow || []; k.shadow.push({ t: now, sym: c.sym, side, why: 'would have been blocked: opposite side open in ' + opp.sym, px: c.price }); if (k.shadow.length > 100) k.shadow.shift(); }
-      k.open.push({ opposed, book: 'auto', sym: c.sym, dir: c.side, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, qty: 1, t0: now, entryAsk: pk.ask, entryBid: pk.bid, entryU: c.price, qAge: pk.qAge, iv: pk.iv, delta: pk.delta, peak: pk.bid, flatMin: H.flat, agree: c.agree, trendN: c.trendN, early: early || undefined, tr: R.openTrade(c.side, c.price, c.plan, m) });
+      k.open.push({ opposed, book: NAME, sym: c.sym, dir: c.side, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, qty: 1, t0: now, entryAsk: pk.ask, entryBid: pk.bid, entryU: c.price, qAge: pk.qAge, iv: pk.iv, delta: pk.delta, peak: pk.bid, flatMin: d.regularOnly ? close - L.FLAT_BEFORE_CLOSE : H.flat, agree: c.agree, trendN: c.trendN, early: early || undefined, tr: R.openTrade(c.side, c.price, c.plan, m) });
       note(k, tag + ': bought, ' + c.agree + ' of 7 signals agreed');
-      d.logSignal(c.sym, { dir: c.side, trig: 'auto' }, c.price, 'entered', 'auto 1x ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2) + ' (' + c.agree + ' of 7 signals)');
+      d.logSignal(c.sym, { dir: c.side, trig: NAME }, c.price, 'entered', NAME + ' 1x ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2) + ' (' + c.agree + ' of 7 signals)');
       d.save();
     }
   }
@@ -126,7 +128,7 @@ function create(d) {
     try { await manageOnce(); } finally { managing = false; }
   }
   async function manageOnce() {
-    const r = d.rec(), k = r && r.autok; if (!k || !k.open.length) return;
+    const r = d.rec(), k = r && r[KEY]; if (!k || !k.open.length) return;
     const by = await d.quotes(k.open.map(p => p.inst));
     let px = {}; try { px = await d.latest(Array.from(new Set(k.open.map(p => p.sym)))); } catch (e) { /* option and time exits still run */ }
     for (const p of k.open.slice()) {
@@ -136,9 +138,9 @@ function create(d) {
       const s = px[p.sym], u = s && now - s.t <= L.PRICE_FRESH_MS ? s.p : null;
       if (fresh) p.peak = Math.max(p.peak || 0, bid);
       p.live = { bid, ask: +q.ask_price, t: now, age }; if (u) p.u = u;
-      const reason = exitReason(p, { bid, u, min, fresh }); if (!reason) continue;
+      const reason = exitReason(p, { bid, u, min, fresh }) || (fresh && d.extraExit && d.extraExit(p)); if (!reason) continue;
       const pnl = r2((bid - p.entryAsk) * 100);
-      k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, qty: 1, entryT: new Date(p.t0).toISOString(), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: new Date(now).toISOString(), exitBid: bid, exitAsk: +q.ask_price, pnl, peakBid: p.peak, reason, inst: p.inst, trig: 'auto', entryU: p.entryU, exitU: u, stopU: p.tr.stop, targetU: p.tr.target, agree: p.agree, trendN: p.trendN, entryQAge: p.qAge, exitQAge: age, opposed: p.opposed || null });
+      k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, qty: 1, entryT: new Date(p.t0).toISOString(), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: new Date(now).toISOString(), exitBid: bid, exitAsk: +q.ask_price, pnl, peakBid: p.peak, reason, inst: p.inst, trig: NAME, entryU: p.entryU, exitU: u, stopU: p.tr.stop, targetU: p.tr.target, agree: p.agree, trendN: p.trendN, entryQAge: p.qAge, exitQAge: age, opposed: p.opposed || null });
       k.pnl = r2(k.pnl + pnl); k.open = k.open.filter(x => x !== p);
     }
     d.save();

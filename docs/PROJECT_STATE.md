@@ -8,7 +8,7 @@ This file is the "where are we right now" snapshot. For strategy specs see STRAT
 Panel `python tools/book_panel.py` (this PC only). Deck box and flip strip push after the close. To check after deploy: James clicks Chrome's Allow once and the box loads (not verified); on 2026-12-09 about 08:05 ET a `gex_day` log line and kv `gex:2026-12-09` with `pre` (real option IV before the open is not verified). See `book-panel.md`. Exclude market holidays when the gamma record is studied.
 
 ## 2026-12-08 - Live book vs AUTO, watch-only (James "yes" to recording)
-Panel snapshots recording since 11:08 ET. `book-auto-shadow-spec.md` approved and frozen. AUTO v2 and v3 as separate paper books: design awaiting James. A day counts only if OpenD and the panel run through market hours.
+Panel snapshots recording since 11:08 ET. `book-auto-shadow-spec.md` approved and frozen. AUTO v2 and v3 built (`auto-v2-v3-spec.md`); they trade only after James sets `BOOK_FEED_KEY` in Render and on this PC and turns Auto on, with the panel running. A day counts only if OpenD and the panel run through market hours.
 
 ## 2026-12-08 - Moomoo cloud Phase 0 started (James: "start phase 0")
 

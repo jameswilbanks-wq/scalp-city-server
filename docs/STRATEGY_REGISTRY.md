@@ -303,3 +303,6 @@ Not checked: whether extended-hours IEX/Robinhood bars and option quotes are liv
 
 ## 2026-12-07 - ORB15 (`orbk`) RESUMED (James: "can you turn on orb15 and make sure we have all the updates we needed for that one")
 Render env `ORB_ON=1` set after the close (was off since the 2026-11-24 pause; ORBN and X9 stay paused, `ORBN_ON` and `X9_ON` untouched). No rule change: 5 contracts, no correlation cap, 15-minute range, 1.25R target, stop to entry at +0.5R, flat 15:30, -50% premium stop, fast 4 s loop and price log all as already deployed. First possible entry Tuesday 2026-12-08 9:45 ET.
+
+## 2026-12-08 - AUTO v2 (`auto2k`) and AUTO v3 (`auto3k`): forward paper, simulated fills, NOT VALIDATED
+Live-book rules, built on James's "build both"; AUTO unchanged. Rules: `auto-v2-v3-spec.md`. Need the panel on James's PC and `BOOK_FEED_KEY`. Switch: the AUTO switch; `BOOKAUTO=0` kills both.

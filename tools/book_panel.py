@@ -4,7 +4,7 @@ Run:  python tools/book_panel.py        then open http://127.0.0.1:8765
 Test: python tools/book_panel.py --selftest
 
 Moomoo OpenD on THIS computer, QUOTE connection only: no trade connection is ever opened and nothing here can place an order.
-Display and log only. Nothing is sent to Render or Supabase. The definitions below are our own choices and are NOT TESTED as a signal.
+Display and log only. With BOOK_FEED_KEY set it posts a small book summary to James's own server for the AUTO v2/v3 paper books; nothing else leaves this computer. The definitions below are our own choices and are NOT TESTED as a signal.
 """
 import datetime
 import json
@@ -14,6 +14,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from zoneinfo import ZoneInfo
 
@@ -239,6 +240,51 @@ WATCH = {s.split(".")[1]: Watcher(s.split(".")[1]) for s in STOCKS}
 CALLS = []
 SNAPPED = {}  # sym -> time of the last saved snapshot
 SNAP_S = 5    # seconds between saved snapshots (docs/book-auto-shadow-spec.md)
+FEED_URL = "https://scalp-city-server.onrender.com/api/bookfeed"  # James's own server (docs/auto-v2-v3-spec.md)
+
+
+def feed_key():
+    """BOOK_FEED_KEY from the environment, or from the user variables if this window is older than the setx."""
+    key = os.environ.get("BOOK_FEED_KEY")
+    if not key:
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as h:
+                key = winreg.QueryValueEx(h, "BOOK_FEED_KEY")[0]
+        except (ImportError, OSError):
+            key = None
+    return key
+
+
+def feed_message(now):
+    with LOCK:
+        syms = {s: {"price": round(w.mid / 100, 3), "control": w.control(),
+                    "walls": [{"side": side, "level": b / 100} for side, b in w.walls]}
+                for s, w in WATCH.items() if w.last is not None and now - w.last <= 5}
+        calls = [{k: c[k] for k in ("t", "sym", "kind", "side", "level", "peak")} for c in CALLS[-40:] if now - c["t"] <= 30]
+    return {"now": now, "syms": syms, "calls": calls}
+
+
+def feed_loop(key):
+    """Every 2 s in market hours. A call is also in the next messages for 30 s; the server ignores repeats."""
+    said = None
+    while True:
+        time.sleep(2)
+        now = time.time()
+        if not regular_hours(now):
+            continue
+        msg = feed_message(now)
+        if not msg["syms"]:
+            continue
+        try:
+            req = urllib.request.Request(FEED_URL, json.dumps(msg).encode(), {"Content-Type": "application/json", "x-feed-key": key})
+            urllib.request.urlopen(req, timeout=5).close()
+            state = "ok"
+        except OSError as e:
+            state = "failed: %s" % getattr(e, "code", type(e).__name__)  # never print the request: it carries the key
+        if state != said:
+            said = state
+            print("feed to the server:", state)
 
 
 def save(kind, rows):
@@ -358,6 +404,8 @@ def selftest():
     with open(os.path.join(LOG_DIR, "snaps-2030-01-02.jsonl"), encoding="utf-8") as f:
         rows = [json.loads(x) for x in f]
     assert len(rows) == 1 and rows[0]["sym"] == "SPY" and rows[0]["price"] == 499.9  # regular hours only, once per SNAP_S
+    msg = feed_message(at(9, 30) + 4)
+    assert msg["syms"]["SPY"]["price"] == 499.9 and msg["calls"] == [] and "key" not in json.dumps(msg)
     print("selftest passed")
 
 
@@ -384,6 +432,11 @@ def main():
         ret, msg = ctx.subscribe(STOCKS, [SubType.ORDER_BOOK], subscribe_push=True)
         if ret != RET_OK:
             sys.exit("Moomoo refused the book subscription: %s" % msg)
+        key = feed_key()
+        if key:
+            threading.Thread(target=feed_loop, args=(key,), daemon=True).start()
+        else:
+            print("BOOK_FEED_KEY is not set: nothing is sent to the server")
         print("Panel: http://%s:%d   (Ctrl+C to stop)" % WEB)
         web.serve_forever()
     except KeyboardInterrupt:

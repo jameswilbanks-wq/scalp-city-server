@@ -579,4 +579,7 @@ James: "we can just do the pc for now", then on the preview "yes, this looks goo
 James sent a reel (GexGods premarket levels) and asked "how can we incorporate something like this on a daily basis into our charts. knowing where the flip is important, etc.", then "yes" to a preview and "approve" to build it. Deck strip, book tag, pre-open gamma reading, kv `gex:DAY` (`docs/book-panel.md`). No trading rule, order or limit change. Push after the close.
 
 ## 2026-12-08 - Live book vs AUTO: watch-only recording (James)
-"can you use the live book to enhance your auto book strategy?" then "yes" (to recording). The panel saves a snapshot every 5 s on this PC. Rules and pass mark approved by James before any result ("yes, let's try it"): `docs/book-auto-shadow-spec.md`. He also asked: keep AUTO (v1) as it is, make the book-filtered version a separate "AUTO v2", and try a "v3" with quick small wins and many trades. v2/v3 books: design pending. No AUTO rule, order or limit change.
+"can you use the live book to enhance your auto book strategy?" then "yes" (to recording). The panel saves a snapshot every 5 s on this PC. Rules and pass mark approved by James before any result ("yes, let's try it"): `docs/book-auto-shadow-spec.md`. He also asked: keep AUTO (v1) as it is, make the book-filtered version a separate "AUTO v2", and try a "v3" with quick small wins and many trades. v2/v3 books: design pending.
+
+## 2026-12-08 - AUTO v2 and v3 paper books (James: "build both")
+After he asked how to improve v3 entry and exit prices and heard the limit-order design. Rules: `docs/auto-v2-v3-spec.md`. AUTO unchanged. Paper, simulated fills. No AUTO rule, order or limit change.

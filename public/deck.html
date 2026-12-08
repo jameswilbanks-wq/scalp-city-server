@@ -481,6 +481,7 @@ body.v3 .cg .d,body.v3 .cg .w{border-radius:5px}
         <span class="hint">Changes apply to every open trade right away.</span>
       </div>
       <div class="card pv" id="pv" hidden></div>
+      <div class="fp" id="bookBox" hidden></div>
       <div class="fp" id="flipBox" hidden></div>
       <details class="lb" id="liveBook" hidden open><summary>Live book<span>SPY and QQQ from the panel on this PC &middot; untested ideas, your decision</span></summary>
         <iframe id="lbFrame" title="Live order book" allow="local-network-access; loopback-network"></iframe>
@@ -1143,7 +1144,7 @@ body.v3 .cg .d,body.v3 .cg .w{border-radius:5px}
     stopLabel();if(!$('closeAll').dataset.ask)$('closeAll').textContent=closeAllLabel()}
   var polling=false;
   function poll(){if(polling)return;polling=true;
-    call(EP.state).then(function(d){polling=false;if(!d||d.error||!d.g){throw new Error(d&&d.error||'bad data')}S=d;netBad=0;$('neterr').style.display='none';apply();renderCal();flipPaint()}).catch(function(e){polling=false;netBad++;if(netBad>=2)$('neterr').style.display='block'})}
+    call(EP.state).then(function(d){polling=false;if(!d||d.error||!d.g){throw new Error(d&&d.error||'bad data')}S=d;netBad=0;$('neterr').style.display='none';apply();renderCal();flipPaint();bookPaint()}).catch(function(e){polling=false;netBad++;if(netBad>=2)$('neterr').style.display='block'})}
   function loadHist(){call(EP.hist).then(function(h){if(!h||h.error)return;H=h;renderCal();if(!GUEST&&S&&S.auto&&S.csk){cskScore();runTotals();try{top3()}catch(e){}try{top5()}catch(e){}}$('hist').textContent=h.nDays?L('This deck so far: '+h.nDays+' trading day'+(h.nDays===1?'':'s')+', total '+money(h.total,true)+', average '+money(h.avgPerDay,true)+' per trading day. '+h.note+'.','Hasta ahora: '+h.nDays+(h.nDays===1?' día con operaciones':' días con operaciones')+', total '+money(h.total,true)+', promedio '+money(h.avgPerDay,true)+' por día con operaciones. Dinero de práctica con compras y ventas simuladas; el promedio cuenta solo los días en que operaste.'):L('No closed trades on earlier days yet.','Todavía no hay operaciones cerradas de días anteriores.')}).catch(function(){})}
   /* ---- month calendar: this deck's book only, realized P&L per day, weekly totals, month total ---- */
   /* GAMMA FLIP strip (James 2026-12-08). Display only, an estimate: reads the same lvx.gex numbers as the level line. Also tells the live book which price to tag. */
@@ -1158,6 +1159,11 @@ body.v3 .cg .d,body.v3 .cg .w{border-radius:5px}
         +'<div class="fk"><span>'+(G.putWall!=null?'put wall '+G.putWall:'')+'</span><span>&#9670; flip &nbsp; &#9679; price</span><span>'+(G.callWall!=null?'call wall '+G.callWall:'')+'</span></div></div>'});
     box.hidden=false;box.innerHTML='<h3>Gamma flip (estimate)<span>from open interest, usually yesterday&#39;s &middot; untested theory</span></h3>'+html;
     var f=$('lbFrame'),src='http://127.0.0.1:8765/?mini'+(hash.length?'#'+hash.join('&'):'');if(f&&f.getAttribute('src')&&f.getAttribute('src')!==src)f.src=src}
+  /* AUTO v2 and v3 scoreboard (James 2026-12-08). Display only. */
+  function bookPaint(){var box=$('bookBox'),B=S&&S.books;if(!box||GUEST||!document.body.classList.contains('v3')||!B)return;
+    var feed=!B.on?'switched off on the server':!B.key?'not set up: BOOK_FEED_KEY is missing':B.feedAge!=null&&B.feedAge<8000?'book feed live':'no book feed from your PC: no new trades';
+    var row=function(n,x){return '<div class="fr"><b>'+n+'</b><span class="fb '+(x.pnl<0?'u':'a')+'">'+money(x.pnl,true)+'</span><span class="ft">'+x.n+' closed, '+x.wins+' won, '+x.open+' open'+(x.note?' &middot; '+esc(x.note):'')+'</span></div>'};
+    box.hidden=false;box.innerHTML='<h3>AUTO v2 and v3 (paper)<span>follow the Auto switch &middot; '+feed+(B.err?' &middot; error: '+esc(B.err):'')+'</span></h3>'+row('v2 book rules',B.v2)+row('v3 quick',B.v3)}
   function renderCal(){
     var day=(S&&S.day)||'';if(day.length!==10)return;
     var y=+day.slice(0,4),mo=+day.slice(5,7),pre=day.slice(0,7),by={};
