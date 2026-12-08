@@ -106,6 +106,6 @@ async function main(cmd) {
   fs.writeFileSync(path.join(DIR, 'rows.json'), JSON.stringify(rows));
   console.log('control gate (ORB15 matches bt27): ' + (control.ok ? 'OK' : 'FAILED, treat results as unverified'));
   for (const book of Object.keys(analysis)) for (const name of S.NAMES) { const a = analysis[book][name]; console.log(book.padEnd(6) + name.padEnd(13) + a.verdict.padEnd(15) + 'dev $' + a.periods.dev.avg01 + '/trade  holdout $' + a.periods.conf.avg01 + '/trade'); }
-  console.log('done: harness_local/profit_target/bt56.json');
+  console.log('done: ' + path.join(DIR, 'bt56.json'));
 }
 main(process.argv[2]).catch(e => { console.error(String(e && e.message || e)); process.exit(1); });
