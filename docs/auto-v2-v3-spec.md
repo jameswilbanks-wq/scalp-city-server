@@ -20,6 +20,13 @@ Same signals, plan, contract, hours (regular session only), exits, cooldown and 
 - Stop: bid down 6% from the fill, sell at the bid. Time: 120 s, sell at the bid.
 - Also recorded: `mktPnl` (bought at the ask at the signal, sold at the exit bid), and for unfilled orders the same after 120 s (`missed`).
 
+## Change 1, 2026-12-08 about 12:10 ET (James: "yes, let's add it", and the three-walls rule: "you may add it")
+Trades from here carry `v: 2` (v3); judge them apart from the three before.
+- v3 breaks: an EATEN signal waits 5 s and trades only if price is still at least 2c past the level. Shaped on those three trades, so only later trades test it.
+- Stack: 3 or more tracked walls on one side, neighbours at most 10c apart, 15,000+ shares together. (14 separate times in 56 minutes today.)
+- v3: price within 10c of a stack is a new signal to trade the hold (buyers = call, sellers = put), at most once a minute per stock and side; control and all limits still apply. No v3 entry toward a stack on the other side.
+- v2: no wall-broke exit while a stack on its own side stands. (v2 already refuses to buy toward any wall.)
+
 ## Known limits
 A server restart forgets which walls broke, so B3 can miss one. Half days are not special-cased for v3. After a quote rate limit v2/v3 pause 5 minutes.
 

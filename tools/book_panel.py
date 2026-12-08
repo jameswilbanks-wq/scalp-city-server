@@ -259,7 +259,7 @@ def feed_key():
 def feed_message(now):
     with LOCK:
         syms = {s: {"price": round(w.mid / 100, 3), "control": w.control(),
-                    "walls": [{"side": side, "level": b / 100} for side, b in w.walls]}
+                    "walls": [{"side": side, "level": b / 100, "size": int(w.sizes[side].get(b, 0))} for side, b in w.walls]}
                 for s, w in WATCH.items() if w.last is not None and now - w.last <= 5}
         calls = [{k: c[k] for k in ("t", "sym", "kind", "side", "level", "peak")} for c in CALLS[-40:] if now - c["t"] <= 30]
     return {"now": now, "syms": syms, "calls": calls}

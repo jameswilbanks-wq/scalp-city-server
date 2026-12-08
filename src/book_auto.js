@@ -1,16 +1,25 @@
 /* AUTO v2 gate and exit, AUTO v3 book, and the live-book feed they read (docs/auto-v2-v3-spec.md, James 2026-12-08 "build both").
    PAPER ONLY, SIMULATED FILLS. No broker order of any kind. Deterministic code. Everything outside comes in through `d`. */
 'use strict';
-const K = Object.freeze({ FEED_MS: 8000, SIG_MS: 5000, PEAK: 5000, CTL: 0.55, FIRST: 585, LAST: 900, GAP_MS: 60000, MAX_DAY: 30, LOSS: -100, ITM: 1, SPREAD: 0.02, PREM: 400, FILL_MS: 10000, TARGET: 0.06, STOP: 0.06, HOLD_MS: 120000, FRESH_MS: 15000, STALE_MS: 180000 });
+const K = Object.freeze({ FEED_MS: 8000, SIG_MS: 5000, PEAK: 5000, CTL: 0.55, FIRST: 585, LAST: 900, GAP_MS: 60000, MAX_DAY: 30, LOSS: -100, ITM: 1, SPREAD: 0.02, PREM: 400, FILL_MS: 10000, TARGET: 0.06, STOP: 0.06, HOLD_MS: 120000, FRESH_MS: 15000, STALE_MS: 180000, CONFIRM_MS: 5000, CONFIRM_MAX: 12000, PAST: 0.02, STACK_N: 3, STACK_GAP: 0.10, STACK_SHARES: 15000, STACK_AGAIN: 60000, VER: 2 });
 const SYMS = ['SPY', 'QQQ'];
 const r2 = v => Math.round(v * 100) / 100;
 const book = r => { const k = r.auto3k = r.auto3k || { open: [], trades: [], pnl: 0 }; k.missed = k.missed || []; k.notes = k.notes || []; return k; };
 /* +1 = call, -1 = put */
-const sideOf = c => (c.kind === 'HOLDING') === (c.side === 'buyers') ? 1 : -1;
+const sideOf = c => (c.kind !== 'EATEN') === (c.side === 'buyers') ? 1 : -1;
 const agrees = (ctl, dir) => typeof ctl === 'number' && (dir === 1 ? ctl >= K.CTL - 1e-9 : ctl <= 1 - K.CTL + 1e-9);
+/* James 2026-12-08: three walls lined up on one side usually hold, more so when big. 3+ walls, neighbours at most 10c apart, 15,000+ shares together. Returns { near: the one closest to price, total } or null. */
+function stack(x, side) {
+  const w = x.walls.filter(a => a.side === side && +a.level > 0).sort((a, b) => a.level - b.level);
+  let run = [];
+  const done = () => { const total = run.reduce((t, a) => t + (+a.size || 0), 0); return run.length >= K.STACK_N && total >= K.STACK_SHARES ? { near: side === 'buyers' ? run[run.length - 1].level : run[0].level, total } : null; };
+  for (const a of w) { if (run.length && a.level - run[run.length - 1].level > K.STACK_GAP + 1e-9) { const hit = done(); if (hit) return hit; run = []; } run.push(a); }
+  return done();
+}
 
 function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, latest(syms), pick(sym, dir, px, cap), quotes(ids), logSignal }
   let feed = { at: 0, syms: {} }, eaten = [], pending = null, lastDone = 0, busy = false;
+  const breaks = {}, stacked = {}; // a break waiting 5 s to prove itself; when each stack was last signalled
   const seen = new Set();
   const fresh = sym => d.now() - feed.at <= K.FEED_MS ? feed.syms[sym] : null;
   const note = (k, text) => { const last = k.notes[k.notes.length - 1]; if (last && last.text === text) { last.t = d.now(); return; } k.notes.push({ t: d.now(), text }); if (k.notes.length > 12) k.notes.shift(); };
@@ -23,7 +32,7 @@ function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, latest(sy
     return null;
   }
   /* v2 rule B3 */
-  function wallExit(p) { return eaten.some(c => c.sym === p.sym && c.at >= p.t0 && c.side === (p.dir === 1 ? 'buyers' : 'sellers')) ? 'wall broke' : null; }
+  function wallExit(p) { const x = fresh(p.sym); if (x && stack(x, p.dir === 1 ? 'buyers' : 'sellers')) return null; /* a stack on our side: stay */ return eaten.some(c => c.sym === p.sym && c.at >= p.t0 && c.side === (p.dir === 1 ? 'buyers' : 'sellers')) ? 'wall broke' : null; }
 
   /* one message from the panel. Ages are measured with the sender's own clock (msg.now - call.t), so a wrong PC clock cannot make an old call look new. */
   function onFeed(msg) {
@@ -38,9 +47,17 @@ function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, latest(sy
       const id = [c.t, c.sym, c.kind, c.side, c.level].join('|'); if (seen.has(id)) continue; seen.add(id);
       const age = Math.max(0, (+msg.now - +c.t) * 1000);
       if (c.kind === 'EATEN') eaten.push({ sym: c.sym, side: c.side, at: now - age });
-      if (age <= K.SIG_MS && +c.peak >= K.PEAK) news.push(c);
+      if (age <= K.SIG_MS && +c.peak >= K.PEAK) { if (c.kind === 'EATEN') breaks[c.sym] = { c, at: now - age }; else news.push(c); }
     }
     eaten = eaten.slice(-200); if (seen.size > 5000) seen.clear();
+    for (const s of SYMS) { // a break counts only if price is still past the level 5 s later
+      const b = breaks[s]; if (!b || now - b.at < K.CONFIRM_MS) continue; delete breaks[s];
+      if (syms[s] && now - b.at <= K.CONFIRM_MAX && (syms[s].price - b.c.level) * sideOf(b.c) >= K.PAST - 1e-9) news.push(b.c);
+    }
+    for (const s of SYMS) for (const side of ['buyers', 'sellers']) { // price touching a stack: trade the hold
+      const x = syms[s], st = x && stack(x, side); if (!st || Math.abs(x.price - st.near) > K.STACK_GAP + 1e-9 || now - (stacked[s + side] || 0) < K.STACK_AGAIN) continue;
+      stacked[s + side] = now; news.push({ sym: s, kind: 'STACK', side, level: st.near, peak: st.total });
+    }
     return news.length ? consider(news[news.length - 1]) : Promise.resolve();
   }
 
@@ -54,6 +71,7 @@ function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, latest(sy
     try {
       const k = book(r), dir = sideOf(c), tag = c.sym + ' ' + (dir === 1 ? 'call' : 'put');
       if (why3(r, k, d.now()) || !agrees(feed.syms[c.sym].control, dir)) return;
+      if (stack(feed.syms[c.sym], dir === 1 ? 'sellers' : 'buyers')) { note(k, tag + ': skipped, a stack of walls is in the way'); return; }
       let u = feed.syms[c.sym].price; try { const q = (await d.latest([c.sym]))[c.sym]; if (q && d.now() - q.t <= 20000) u = q.p; } catch (e) { /* the book price is used */ }
       let pk; try { pk = await d.pick(c.sym, dir, u - dir * K.ITM, K.PREM); } catch (e) { pk = { why: 'could not load option data' }; }
       if (pk.why) { note(k, tag + ': skipped, ' + pk.why); return; }
@@ -100,7 +118,7 @@ function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, latest(sy
         else if (held >= K.HOLD_MS) reason = 'time';
         if (!reason) continue;
         const pnl = r2((px - p.entryAsk) * 100);
-        k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, qty: 1, entryT: new Date(p.t0).toISOString(), entryAsk: p.entryAsk, exitT: new Date(now).toISOString(), exitBid: px, exitAsk: q.ask, pnl, mktPnl: r2((q.bid - p.signalAsk) * 100), reason, inst: p.inst, trig: 'auto3', kind: p.kind, level: p.level, exitQAge: q.age });
+        k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, qty: 1, entryT: new Date(p.t0).toISOString(), entryAsk: p.entryAsk, exitT: new Date(now).toISOString(), exitBid: px, exitAsk: q.ask, pnl, mktPnl: r2((q.bid - p.signalAsk) * 100), reason, inst: p.inst, trig: 'auto3', v: K.VER, kind: p.kind, level: p.level, exitQAge: q.age });
         k.pnl = r2(k.pnl + pnl); k.open = k.open.filter(x => x !== p); lastDone = now;
       }
       for (const m of waiting) { const q = quote(m.inst); if (q && q.bid >= 0 && now - m.t >= K.HOLD_MS) m.mktPnl = r2((q.bid - m.signalAsk) * 100); else if (now - m.t > 600000) m.mktPnl = null; }
@@ -110,4 +128,4 @@ function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, latest(sy
 
   return { onFeed, gate, wallExit, tick, feedAge: () => feed.at ? d.now() - feed.at : null, pending: () => pending };
 }
-module.exports = { K, SYMS, book, sideOf, agrees, create };
+module.exports = { K, SYMS, book, sideOf, agrees, stack, create };
