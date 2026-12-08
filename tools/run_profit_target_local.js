@@ -68,7 +68,7 @@ async function orbRows(sym, rows, skip, sessions) {
     if (++n % 100 === 0) log(sym + ' ORB15 ' + n + ' of ' + list.length);
   }
 }
-async function autoRows(sym, rows, skip) {
+async function autoRows(sym, rows, skip, rows57) {
   log(sym + ': building AUTO signals (a few minutes)');
   const data = loadAuto(sym), list = Object.keys(data).sort().filter(d => d >= FROM && d <= TO);
   /* the cached bars are dividend-adjusted; option strikes are not. First minute raw / adjusted gives each day's factor. */
@@ -78,7 +78,7 @@ async function autoRows(sym, rows, skip) {
     const o = data[D], f = raw[D] / o.bars[0].o;
     if (o.bars[0].min !== 570 || !(f > 0.9 && f < 1.15)) { skip('auto: no price factor for the day'); continue; }
     const trades = await S.autoDay(o, (price, side) => optBars(occOf(sym, D, side, price * f)), why => skip('auto: ' + why));
-    trades.forEach(t => rows.push({ book: 'auto', sym, day: D, pin: t.pin, g: t.g }));
+    trades.forEach(t => { rows.push({ book: 'auto', sym, day: D, pin: t.pin, g: t.g }); rows57.push({ book: 'auto', sym, day: D, pin: t.pin, g: t.tr }); });
     if (++n % 100 === 0) log(sym + ' AUTO ' + n + ' of ' + list.length);
   }
 }
@@ -96,8 +96,8 @@ async function main(cmd) {
   if (!process.env.ALPACA_KEY_ID || !process.env.ALPACA_SECRET) throw new Error('Set ALPACA_KEY_ID and ALPACA_SECRET in this window first.');
   if (busy(Date.now())) throw new Error('Run this after 16:15 ET (3:15 PM Central).');
   fs.mkdirSync(CACHE, { recursive: true });
-  const rows = [], skipped = {}, skip = k => { skipped[k] = (skipped[k] || 0) + 1; }, sessions = new Set();
-  for (const sym of ['SPY', 'QQQ']) { await orbRows(sym, rows, skip, sessions); await autoRows(sym, rows, skip); }
+  const rows = [], skipped = {}, skip = k => { skipped[k] = (skipped[k] || 0) + 1; }, sessions = new Set(), rows57 = [];
+  for (const sym of ['SPY', 'QQQ']) { await orbRows(sym, rows, skip, sessions); await autoRows(sym, rows, skip, rows57); }
   const days = [...sessions].sort(), bySplit = { dev: days.filter(d => d < '2026-01-01'), conf: days.filter(d => d >= '2026-01-01') };
   log('analysing');
   const analysis = S.analyze(rows, bySplit), control = S.controlGate(analysis);
@@ -106,6 +106,11 @@ async function main(cmd) {
   fs.writeFileSync(path.join(DIR, 'rows.json'), JSON.stringify(rows));
   console.log('control gate (ORB15 matches bt27): ' + (control.ok ? 'OK' : 'FAILED, treat results as unverified'));
   for (const book of Object.keys(analysis)) for (const name of S.NAMES) { const a = analysis[book][name]; console.log(book.padEnd(6) + name.padEnd(13) + a.verdict.padEnd(15) + 'dev $' + a.periods.dev.avg01 + '/trade  holdout $' + a.periods.conf.avg01 + '/trade'); }
-  console.log('done: ' + path.join(DIR, 'bt56.json'));
+  /* bt57: the AUTO trail test on the same trades and option bars */
+  const a57 = S.analyze(rows57, bySplit, 2000, S.TRAIL_NAMES);
+  fs.writeFileSync(path.join(DIR, 'bt57.json'), JSON.stringify({ key: 'bt57', ranAt: out.ranAt, sha256: { spec: sha('docs/auto-trail-study-spec.md'), study: out.sha256.study, runner: out.sha256.runner }, sessions: out.sessions, skipped, control, analysis: a57 }));
+  console.log('--- AUTO trail test (bt57) ---');
+  for (const name of S.TRAIL_NAMES) { const a = a57.auto[name]; console.log(name.padEnd(22) + a.verdict.padEnd(15) + 'dev $' + a.periods.dev.avg01 + '/trade  holdout $' + a.periods.conf.avg01 + '/trade'); }
+  console.log('done: ' + path.join(DIR, 'bt56.json') + ' and bt57.json');
 }
 main(process.argv[2]).catch(e => { console.error(String(e && e.message || e)); process.exit(1); });

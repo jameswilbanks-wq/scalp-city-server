@@ -7,6 +7,17 @@ const R = require('../src/auto_rules.js'), L = require('../src/auto_live.js');
 const TARGETS = [['$10', p => p + 0.10], ['$20', p => p + 0.20], ['$30', p => p + 0.30], ['$50', p => p + 0.50], ['$100', p => p + 1], ['10%', p => p * 1.1], ['25%', p => p * 1.25], ['50%', p => p * 1.5]];
 const NAMES = ['control'].concat(TARGETS.map(t => 'add ' + t[0]), TARGETS.map(t => 'replace ' + t[0]));
 const MAX_PREM = 4, BE = 0.5;
+/* bt57 (docs/auto-trail-study-spec.md, FROZEN; James 2026-12-08: "yes, add that to tonights"): AUTO only, a trail ADDED to the control exits: [name, arm, share of the best gain kept] */
+const TRAILS = [['keep 50% from +15%', 0.15, 0.5], ['keep 70% from +15%', 0.15, 0.7], ['keep 75% from +25%', 0.25, 0.75], ['keep 80% from +10%', 0.10, 0.8]];
+const TRAIL_NAMES = ['control'].concat(TRAILS.map(t => t[0]));
+function trails(arr, i0, pin, ctlPx, ctlEnd) {
+  const gr = v => v === null ? null : (v - pin) * 100;
+  return [gr(ctlPx)].concat(TRAILS.map(([, arm, keep]) => {
+    let peak = pin;
+    for (let j = i0; j < arr.length && arr[j].t + 60000 <= ctlEnd; j++) { const c = arr[j].c; peak = Math.max(peak, c); if (peak >= pin * (1 + arm) - 1e-9 && c <= pin + keep * (peak - pin) + 1e-9) return gr(c); }
+    return gr(ctlPx);
+  }));
+}
 
 const entryIndex = (arr, tIn) => { for (let j = 0; j < arr.length; j++) { if (arr[j].t > tIn + 3 * 60000) break; if (arr[j].t >= tIn) return j; } return -1; };
 /* first closed bar up to time `end` whose close reaches the level; with stop, a -50% close ends it first */
@@ -47,7 +58,7 @@ function autoTrade(o, i, side, plan, arr) {
   }
   if (end === null) { end = o.bars[o.bars.length - 1].t + 60000; px = sellAt(arr, end); }
   const flat = b0.t + (o.close - 1 - b0.min) * 60000;
-  return { pin, end, g: variants(arr, i0, pin, px, end, flat) };
+  return { pin, end, g: variants(arr, i0, pin, px, end, flat), tr: trails(arr, i0, pin, px, end) };
 }
 /* all AUTO entries for one symbol-day, one open at a time, 15 minutes between. getBars(strikePrice, side, tIn) -> option bars */
 async function autoDay(o, getBars, skip) {
@@ -81,11 +92,11 @@ function periodStats(rows, v, days, reps) {
   return { n: use.length, days: L2.length, avg01: r2(mean(pn)), avg03: r2(mean(use.map(r => net(r.g[v], 0.03)))), ci95avg: ci(avgs), ci95delta: ci(deltas), perDay01: r2(perDay), perDay03: r2(use.reduce((s, r) => s + net(r.g[v], 0.03), 0) / L2.length), pf: gl > 0.01 ? r2(gw / gl) : null, winPct: Math.round(100 * pn.filter(x => x > 0).length / pn.length), dropBest5: rest.length ? r2(mean(rest)) : null, worstDay: r2(worst), days400: daySums.filter(x => x >= 400).length, avgPremium: r2(prem), for400: size && { contracts: size, premiumPerEntry: Math.round(size * prem), worstDay: Math.round(size * worst) } };
 }
 /* sessions = { dev: [days], conf: [days] } */
-function analyze(rows, sessions, reps) {
+function analyze(rows, sessions, reps, names) {
   const out = {}, books = [...new Set(rows.map(r => r.book))];
   for (const book of books) {
     out[book] = {};
-    NAMES.forEach((name, v) => {
+    (names || NAMES).forEach((name, v) => {
       const mine = rows.filter(r => r.book === book), cells = {}, periods = {};
       for (const sym of ['SPY', 'QQQ']) for (const pr of ['dev', 'conf']) { const c = mine.filter(r => r.sym === sym && period(r.day) === pr && r.g[v] !== null && r.g[0] !== null); cells[sym + '|' + pr] = c.length ? { n: c.length, avg01: r2(mean(c.map(r => net(r.g[v], 0.01)))), avg03: r2(mean(c.map(r => net(r.g[v], 0.03)))), control01: r2(mean(c.map(r => net(r.g[0], 0.01)))) } : { n: 0 }; }
       for (const pr of ['dev', 'conf']) periods[pr] = periodStats(mine.filter(r => period(r.day) === pr), v, sessions[pr], reps || 2000);
@@ -102,4 +113,4 @@ function controlGate(analysis) {
   Object.keys(BT27).forEach(k => { const c = analysis.orb15 && analysis.orb15.control.cells[k], good = !!c && c.n > 0 && Math.abs(c.n - BT27[k][0]) <= 3 && Math.abs(c.avg01 - BT27[k][1]) <= 0.5; cells[k] = { bt27: BT27[k], bt56: c ? [c.n, c.avg01] : null, ok: good }; ok = ok && good; });
   return { ok, cells };
 }
-module.exports = { TARGETS, NAMES, MAX_PREM, firstClose, variants, orbTrade, autoTrade, autoDay, periodStats, analyze, controlGate, BT27 };
+module.exports = { TRAIL_NAMES, trails, TARGETS, NAMES, MAX_PREM, firstClose, variants, orbTrade, autoTrade, autoDay, periodStats, analyze, controlGate, BT27 };

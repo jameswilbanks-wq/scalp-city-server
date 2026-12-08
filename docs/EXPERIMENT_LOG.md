@@ -362,3 +362,6 @@ Not modelled: knock-on effects of skipped trades, the live book's daily budget a
 
 ## 2026-12-08 - bt56 profit targets (spec FROZEN, built, NOT yet run)
 James, verbatim: "Run docs/profit-target-study-handoff.md. Read-only study, don't push until after the close." Spec `docs/profit-target-study-spec.md` frozen before any option data was read; `studies/study_profit_target.js`, runner `tools/run_profit_target_local.js` (local; James runs it with his data keys after 16:15 ET), `test/profit_target.test.js`. ORB15 (bt27 entries) and AUTO (signals rebuilt from cached bars, from 10:00 ET), 16 target variants each, 32 in all. The run path was smoke-tested on made-up data only. No result yet; no rule changed.
+
+## 2026-12-08 - bt57 AUTO trailing exits (spec FROZEN, built, NOT yet run)
+James: "if you notice several of the auto trades today have given back a good % of gains" then "yes, add that to tonights". Four trails added to the AUTO control exits, same trades and option bars as bt56, run by the same command. The four were first tried on 5 AUTO trades of 2026-12-08 (best looked: keep 70% from +15%, $68 to $132, in-sample). No rule changed.

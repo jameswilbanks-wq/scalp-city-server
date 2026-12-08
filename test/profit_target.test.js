@@ -20,6 +20,10 @@ const T0 = Date.parse('2026-03-02T15:00:00Z'), bar = (m, c, o) => ({ t: T0 + m *
   assert.strictEqual(at('add $20'), -10, 'never reached before the control exit');
   assert.strictEqual(at('replace $100'), 120, 'replacing holds past the control exit');
 
+  /* bt57 trails: up 40 cents, back to +25: keeping 70% sells, keeping 50% does not */
+  const tr = S.trails([bar(0, 1.0), bar(1, 1.4), bar(2, 1.25), bar(3, 1.0)], 0, 1.0, 1.0, T0 + 4 * 60000).map(v => Math.round(v));
+  assert.deepStrictEqual(tr, [0, 0, 25, 25, 25]);
+
   /* AUTO control: the live 30% option stop, and the stock stop */
   const day = prices => ({ close: 960, levels: [], bars: prices.map((p, k) => ({ t: T0 + k * 60000, min: 600 + k, o: p, h: p, l: p, c: p })), st: prices.map(() => ({ dir: 1, n: 3, ext: null })) });
   const plan = { S: 1, target: null, room: Infinity };
