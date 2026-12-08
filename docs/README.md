@@ -22,7 +22,7 @@ Study ids (`btNN`) are the saved result keys in Supabase `scalp.kv`.
 |---|---|
 | AUTO book | `auto-trade-spec.md`, `auto-stop-floor-spec.md`, `auto-exit-entry-shadow-spec.md` (autosh3) (bt46), `auto-direction-filter-spec.md` (bt48) |
 | CSK call spreads | `csk-order-path-spec.md`, `csk-multiday-study-spec.md` (bt33), `csk-downside-study-spec.md` (bt35), `csk-slot2-study-spec.md` (bt36), `csk-variable-entry-study-spec.md` (bt43) |
-| ORB / opening range | `orb-exit-study-spec.md` (bt27), `rb15-expression-study-spec.md` (bt28), `orpb-signal-study-spec.md` (bt29), `sweep-variants-study-spec.md` (bt30) |
+| ORB / opening range | `orb-exit-study-spec.md` (bt27), `orb-stop-volume-study-spec.md` (bt54), `rb15-expression-study-spec.md` (bt28), `orpb-signal-study-spec.md` (bt29), `sweep-variants-study-spec.md` (bt30) |
 | X9 | `x9-exit-study-spec.md` (bt31), `x9-level-exit-study-spec.md` (bt32) |
 | GFB gamma fly | `gfb-gamma-fly-spec.md`, `gfb-hold-expiry-proposal.md` |
 | Signals and scalper | `dir-signal-study-spec.md` (bt34), `bb-squeeze-study-spec.md` (bt51), `cdr-entry-position-study-spec.md` (bt52), `cdr-filter-pricing-study-spec.md` (bt53), `signal-confluence-spec.md` + `signal-confluence-results.md` (bt38), `scalper-signal-count-spec.md` (bt45), `scalper-cost-study-spec.md` (bt49), `spy-value-area-study-spec.md` (bt50), `overnight-baseline-study-spec.md` (draft), `intraday-signal-scan-spec.md` (bt47), `mtz-demand-zone-spec.md` |

@@ -8,13 +8,13 @@ const TG = 1.25;
 
 // Underlying-side exit exactly as bt13 (be = 0 or 0.5R); returns exit time and reason. B = 5-minute bars of the day, p = {dir,k1,e,stop0,R}.
 function underlying(p, B, be) {
-  let stop = p.stop0, moved = false, xt = null, why = 'time';
+  let stop = p.stop0, moved = false, xt = null, why = 'time'; const tg = p.tg || TG, Rt = p.Rt || p.R; // bt54: optional p.tg (target multiple) and p.Rt (risk used for target and break-even); unset = bt27 behaviour
   for (let q = p.k1; q < B.length; q++) {
     const x = B[q];
     if (x.min >= 930) { xt = x.t; break; }
     if (p.dir > 0 ? x.l <= stop : x.h >= stop) { xt = x.t + 5 * 60000; why = moved ? 'breakeven' : 'stop'; break; }
-    if (p.dir > 0 ? x.h >= p.e + TG * p.R : x.l <= p.e - TG * p.R) { xt = x.t + 5 * 60000; why = 'target'; break; }
-    if (be && !moved && p.dir * ((p.dir > 0 ? x.h : x.l) - p.e) >= be * p.R) { stop = p.e; moved = true; }
+    if (p.dir > 0 ? x.h >= p.e + tg * Rt : x.l <= p.e - tg * Rt) { xt = x.t + 5 * 60000; why = 'target'; break; }
+    if (be && !moved && p.dir * ((p.dir > 0 ? x.h : x.l) - p.e) >= be * Rt) { stop = p.e; moved = true; }
   }
   if (xt === null) xt = B[B.length - 1].t;
   return { xt, why };
@@ -169,4 +169,4 @@ module.exports = async function studyOrbExit(ap, kset, opts) {
   out.progress = 'done'; out.done = iso(Date.now());
   return out;
 };
-module.exports.simTrade = simTrade; module.exports.analyze = analyze; module.exports.verdict = verdict; module.exports.scan = scan; module.exports.underlying = underlying;
+module.exports.simTrade = simTrade; module.exports.analyze = analyze; module.exports.verdict = verdict; module.exports.scan = scan; module.exports.underlying = underlying; module.exports.sellAt = sellAt; module.exports.cellStats = cellStats; module.exports.bootDelta = bootDelta; module.exports.mean = mean; module.exports.r2 = r2; module.exports.net = net; module.exports.period = period;
