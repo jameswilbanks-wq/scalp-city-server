@@ -81,4 +81,13 @@ t('signals.levels: prior-day levels are withheld when the bar window starts mid-
   const whole = [mk('2026-11-27', 570, 100), mk('2026-11-27', 700, 102), mk('2026-11-30', 570, 101), mk('2026-11-30', 575, 101)]; assert.strictEqual(Sig.levels(whole).pdh, 103);
   const partial = [mk('2026-11-27', 660, 100), mk('2026-11-27', 700, 102), mk('2026-11-30', 570, 101), mk('2026-11-30', 575, 101)]; const p = Sig.levels(partial); assert.deepStrictEqual([p.pdh, p.pdl, p.pdc], [null, null, null]); assert.ok(p.dh && p.dl, 'today\'s own levels still work');
 });
+t('gamma before the open, and one record per slot per day', async () => {
+  const st = {}, pre = at('2026-11-30T13:45:00Z'); await L.refreshSym(mockApi(), 'SPY', st, { now: pre, open: false, pre: true, spot: () => 728.3 });
+  assert.ok(st.gex, 'gamma loaded before the open'); const rec = {};
+  assert.strictEqual(L.gexDay(rec, 'SPY', st, 728.3, pre), true); assert.strictEqual(L.gexDay(rec, 'SPY', st, 728.3, pre), false);
+  assert.strictEqual(L.gexDay(rec, 'SPY', st, 728.3, at('2026-11-30T14:31:00Z')), false, 'a pre-open reading is not recorded as the open one');
+  st.gex.asOf = at('2026-11-30T14:31:00Z'); assert.strictEqual(L.gexDay(rec, 'SPY', st, 729, at('2026-11-30T14:32:00Z')), true);
+  assert.deepStrictEqual(Object.keys(rec.SPY), ['pre', 'open']);
+  assert.strictEqual(L.gexDay({}, 'SPY', st, 729, at('2026-12-01T14:32:00Z')), false, "yesterday's reading is not today's");
+});
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.log('FAIL ' + n + '\n' + (e && e.stack || e)); } } console.log(pass + '/' + tests.length + ' passed'); process.exit(pass === tests.length ? 0 : 1); })();

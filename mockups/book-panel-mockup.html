@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book panel mockup</title>
+<style>
+  body{margin:0;background:#10141a;color:#e8edf2;font:14px/1.4 system-ui,sans-serif;padding:12px}
+  .top{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:10px;color:#9fb0c0}
+  .fake{background:#5a4300;color:#ffd86b;padding:2px 8px;border-radius:4px;font-weight:700}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+  .card{background:#171d25;border:1px solid #2a333f;border-radius:8px;padding:10px}
+  h2{margin:0 0 6px;font-size:18px;display:flex;justify-content:space-between}
+  .call{font-size:26px;font-weight:800;padding:8px;border-radius:6px;text-align:center;margin-bottom:8px}
+  .call small{display:block;font-size:13px;font-weight:500}
+  .hold{background:#0f3d2a;color:#7ef0b4}.pull{background:#4a3300;color:#ffd36b}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  td,th{padding:2px 6px;height:20px;white-space:nowrap}th{color:#9fb0c0;font-weight:500;font-size:12px}
+  td.p{text-align:center;width:90px}
+  .l{text-align:right}
+  .bar{display:inline-block;height:12px;vertical-align:middle;border-radius:2px}
+  .b{background:#2f8f68}.a{background:#b4505c}
+  tr.wall{background:#232d39;font-weight:700}
+  tr.now td{border-top:2px solid #6aa9ff;border-bottom:2px solid #6aa9ff;color:#9cc7ff;text-align:center}
+  .log td{border-top:1px solid #2a333f}
+</style>
+<div class="top">
+  <span class="fake">MOCKUP: invented numbers</span>
+  <span>Moomoo book: LIVE, last update 0.1 s ago</span>
+  <span>Turns to a red STALE banner after 2 s with no update</span>
+</div>
+
+<div class="grid">
+  <section class="card">
+    <h2><span>SPY</span><span>734.03</span></h2>
+    <p style="margin:0 0 6px"><label>My level ★ <input value="734.00" size="7"></label></p>
+    <div class="call hold">HOLDING 733.95<small>buyers' wall, 21,400 sh, tested 18 s, still 82% of its size</small></div>
+    <table>
+      <tr><th class="l">buyers</th><th>5¢ band</th><th style="text-align:left">sellers</th></tr>
+      <tr><td></td><td class="p">734.25</td><td><span class="bar a" style="width:20%"></span> 5,900</td></tr>
+      <tr class="wall"><td></td><td class="p">734.20</td><td><span class="bar a" style="width:45%"></span> 19,800 LARGE</td></tr>
+      <tr><td></td><td class="p">734.15</td><td><span class="bar a" style="width:17%"></span> 5,100</td></tr>
+      <tr><td></td><td class="p">734.10</td><td><span class="bar a" style="width:21%"></span> 6,300</td></tr>
+      <tr><td></td><td class="p">734.05</td><td><span class="bar a" style="width:15%"></span> 4,400</td></tr>
+      <tr class="now"><td colspan="3">price 734.03</td></tr>
+      <tr><td class="l">4,800 <span class="bar b" style="width:16%"></span></td><td class="p">734.00 ★</td><td></td></tr>
+      <tr class="wall"><td class="l">LARGE 21,400 <span class="bar b" style="width:45%"></span></td><td class="p">733.95</td><td></td></tr>
+      <tr><td class="l">6,100 <span class="bar b" style="width:20%"></span></td><td class="p">733.90</td><td></td></tr>
+      <tr><td class="l">5,500 <span class="bar b" style="width:18%"></span></td><td class="p">733.85</td><td></td></tr>
+      <tr><td class="l">4,900 <span class="bar b" style="width:16%"></span></td><td class="p">733.80</td><td></td></tr>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2><span>QQQ</span><span>660.11</span></h2>
+    <p style="margin:0 0 6px"><label>My level ★ <input placeholder="type one" size="7"></label></p>
+    <div class="call pull">PULLED 660.00<small>buyers' wall fell 18,200 → 2,100 before price reached it</small></div>
+    <table>
+      <tr><th class="l">buyers</th><th>5¢ band</th><th style="text-align:left">sellers</th></tr>
+      <tr><td></td><td class="p">660.30</td><td><span class="bar a" style="width:18%"></span> 5,200</td></tr>
+      <tr><td></td><td class="p">660.25</td><td><span class="bar a" style="width:22%"></span> 6,400</td></tr>
+      <tr><td></td><td class="p">660.20</td><td><span class="bar a" style="width:20%"></span> 5,700</td></tr>
+      <tr><td></td><td class="p">660.15</td><td><span class="bar a" style="width:16%"></span> 4,600</td></tr>
+      <tr class="now"><td colspan="3">price 660.11</td></tr>
+      <tr><td class="l">4,100 <span class="bar b" style="width:14%"></span></td><td class="p">660.10</td><td></td></tr>
+      <tr><td class="l">5,000 <span class="bar b" style="width:17%"></span></td><td class="p">660.05</td><td></td></tr>
+      <tr><td class="l">2,100 <span class="bar b" style="width:7%"></span></td><td class="p">660.00</td><td></td></tr>
+      <tr><td class="l">5,800 <span class="bar b" style="width:19%"></span></td><td class="p">659.95</td><td></td></tr>
+      <tr><td class="l">4,700 <span class="bar b" style="width:15%"></span></td><td class="p">659.90</td><td></td></tr>
+    </table>
+  </section>
+</div>
+
+<section class="card" style="margin-top:12px">
+  <h2><span>Calls today (saved the moment they happen)</span></h2>
+  <table class="log">
+    <tr><td>10:42:18</td><td>SPY</td><td><b style="color:#7ef0b4">HOLDING</b> 733.95 buyers</td><td>price then 734.03</td></tr>
+    <tr><td>10:41:02</td><td>QQQ</td><td><b style="color:#ffd36b">PULLED</b> 660.00 buyers</td><td>price then 660.14</td></tr>
+    <tr><td>10:33:47</td><td>SPY</td><td><b style="color:#ff9aa6">EATEN</b> 734.30 sellers</td><td>price then 734.36</td></tr>
+  </table>
+</section>

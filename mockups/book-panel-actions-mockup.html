@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book panel</title><style>
+body{margin:0;background:#10141a;color:#e8edf2;font:14px/1.4 system-ui,sans-serif;padding:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.card{background:#171d25;border:1px solid #2a333f;border-radius:8px;padding:10px}
+h2{margin:0 0 6px;font-size:18px;display:flex;justify-content:space-between}
+.call{font-size:26px;font-weight:800;padding:8px;border-radius:6px;text-align:center;margin-bottom:8px;background:#232d39}
+.call small{display:block;font-size:13px;font-weight:500}
+.UP{background:#0f3d2a;color:#7ef0b4}.DOWN{background:#4a1620;color:#ff9aa6}.NO{background:#4a3300;color:#ffd36b}
+.tag{font-weight:800;padding:1px 6px;border-radius:4px}
+.STALE{background:#b3202e;color:#fff}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td{padding:2px 6px;height:20px;white-space:nowrap}
+td.p{text-align:center;width:90px}.l{text-align:right}
+.bar{display:inline-block;height:12px;vertical-align:middle;border-radius:2px}.b{background:#2f8f68}.a{background:#b4505c}
+tr.wall{background:#232d39;font-weight:700}
+tr.now td{border-top:2px solid #6aa9ff;border-bottom:2px solid #6aa9ff;color:#9cc7ff;text-align:center}
+.log td{border-top:1px solid #2a333f}p{color:#9fb0c0}</style>
+<p>Live book from Moomoo. Not tested as a signal. Places no orders.</p>
+<section class="card" style="margin-bottom:12px"><h2>PREVIEW - invented numbers. The six messages:</h2><div class="grid" id="six"></div></section>
+<div class="grid" id="g"></div>
+<section class="card" style="margin-top:12px"><h2>Calls today</h2><table class="log" id="log"></table></section>
+<script>
+const SYMS=['SPY','QQQ'],$=id=>document.getElementById(id),n=v=>v.toLocaleString('en-US');
+for(const s of SYMS){$('g').insertAdjacentHTML('beforeend',`<section class="card"><h2><span>${s}</span><span id="${s}p">-</span></h2>
+<p style="margin:0 0 6px"><label>My level &#9733; <input id="${s}l" size="7"></label></p><div class="call" id="${s}c" aria-live="polite">waiting</div><table id="${s}t"></table></section>`);
+ const i=$(s+'l');i.value=localStorage.getItem(s)||'';i.oninput=()=>localStorage.setItem(s,i.value);}
+const ACT={
+ 'HOLDING buyers':['UP','▲ BUY OPPORTUNITY','Support is holding. Calls side. Wrong if price drops under this level.'],
+ 'HOLDING sellers':['DOWN','▼ PUT OPPORTUNITY','Ceiling is holding. Puts side, or take profit on calls. Wrong if price climbs over it.'],
+ 'EATEN sellers':['UP','▲ BREAKOUT: BUY SIDE','The ceiling broke. Calls side. Get out of puts.'],
+ 'EATEN buyers':['DOWN','▼ SUPPORT BROKE','Get out of calls. Puts side.'],
+ 'PULLED buyers':['NO','✖ FAKE FLOOR: DO NOT BUY','The buyers left before price got there. Do not lean on this level.'],
+ 'PULLED sellers':['NO','✖ FAKE CEILING: NO PUTS','The sellers left before price got there. Price may keep climbing.']};
+function row(s,side,r,max,hit){const lv=parseFloat($(s+'l').value),c=Math.round(lv*100),
+ band=side==='buyers'?Math.floor(c/5)*5:Math.ceil(c/5)*5,star=band===Math.round(r.level*100)?' &#9733;':'';
+ const bar=`<span class="bar ${side==='buyers'?'b':'a'}" style="width:${Math.round(45*r.size/max)}%"></span>`,tag=r.large?(side==='buyers'?'SUPPORT ':'CEILING '):'';
+ const act=hit&&hit.side===side&&hit.level===r.level?ACT[hit.kind+' '+side]:null,mark=act?`<span class="tag ${act[0]}">${act[1]}</span>`:'';
+ const mid=`<td class="p">${r.level.toFixed(2)}${star}</td>`;
+ return `<tr class="${r.large?'wall':''}">`+(side==='buyers'?`<td class="l">${tag}${n(r.size)} ${bar}</td>${mid}<td>${mark}</td>`:`<td class="l">${mark}</td>${mid}<td>${bar} ${n(r.size)} ${tag}</td>`)+'</tr>';}
+function draw(d){for(const s of SYMS){const x=d.syms[s],c=$(s+'c');
+ if(!x||!x.view){c.className='call STALE';c.textContent='NO BOOK YET';continue}
+ const v=x.view,last=d.calls.filter(k=>k.sym===s).pop(),max=Math.max(1,...v.buyers.concat(v.sellers).map(r=>r.size));
+ $(s+'p').textContent=v.price.toFixed(2);
+ if(x.age>2){c.className='call STALE';c.innerHTML=`STALE<small>no book update for ${Math.round(x.age)} s</small>`}
+ else if(!d.open){c.className='call';c.innerHTML='NO CALLS<small>outside 9:30-16:00 ET the book is too thin</small>'}
+ else if(last&&d.now-last.t<60){const a=ACT[last.kind+' '+last.side];c.className='call '+a[0];c.innerHTML=`${a[1]} ${last.level.toFixed(2)}<small>${a[2]}</small><small>${Math.round(d.now-last.t)} s ago · untested idea, your decision</small>`}
+ else if(v.testing.length){const w=v.testing[0];c.className='call';c.innerHTML=`WAIT ${w.level.toFixed(2)}<small>Price is at the ${w.side==='buyers'?'support':'ceiling'}, ${Math.round(w.left*100)}% still there. No answer yet.</small>`}
+ else{c.className='call';c.innerHTML='NOTHING TO DO<small>price is not at a wall</small>'}
+ const hit=last&&d.open&&d.now-last.t<60?last:null;
+ $(s+'t').innerHTML=v.sellers.slice().reverse().map(r=>row(s,'sellers',r,max,hit)).join('')+`<tr class="now"><td colspan="3">price ${v.price.toFixed(2)}</td></tr>`+v.buyers.map(r=>row(s,'buyers',r,max,hit)).join('')}
+ $('log').innerHTML=d.calls.slice(-15).reverse().map(k=>`<tr><td>${k.at.slice(11,19)} ET</td><td>${k.sym}</td><td><b>${k.kind}</b> ${k.level.toFixed(2)} ${k.side}</td><td>price then ${k.price.toFixed(2)}</td></tr>`).join('')||'<tr><td>none yet</td></tr>';}
+draw({"now": 1000, "open": true, "syms": {"SPY": {"view": {"price": 724.27, "buyers": [{"level": 724.25, "size": 18500, "large": true}, {"level": 724.2, "size": 2700, "large": false}, {"level": 724.15, "size": 3400, "large": false}, {"level": 724.1, "size": 2000, "large": false}, {"level": 724.05, "size": 2700, "large": false}, {"level": 724.0, "size": 3400, "large": false}, {"level": 723.95, "size": 2000, "large": false}], "sellers": [{"level": 724.3, "size": 2000, "large": false}, {"level": 724.35, "size": 2700, "large": false}, {"level": 724.4, "size": 3400, "large": false}, {"level": 724.45, "size": 2000, "large": false}, {"level": 724.5, "size": 18500, "large": true}, {"level": 724.55, "size": 3400, "large": false}, {"level": 724.6, "size": 2000, "large": false}], "testing": []}, "age": 0}, "QQQ": {"view": {"price": 611.52, "buyers": [{"level": 611.5, "size": 2000, "large": false}, {"level": 611.45, "size": 2700, "large": false}, {"level": 611.4, "size": 3400, "large": false}, {"level": 611.35, "size": 1500, "large": false}, {"level": 611.3, "size": 2700, "large": false}, {"level": 611.25, "size": 3400, "large": false}, {"level": 611.2, "size": 2000, "large": false}], "sellers": [{"level": 611.55, "size": 2000, "large": false}, {"level": 611.6, "size": 18500, "large": true}, {"level": 611.65, "size": 3400, "large": false}, {"level": 611.7, "size": 2000, "large": false}, {"level": 611.75, "size": 2700, "large": false}, {"level": 611.8, "size": 3400, "large": false}, {"level": 611.85, "size": 2000, "large": false}], "testing": []}, "age": 0}}, "calls": [{"sym": "SPY", "kind": "HOLDING", "side": "buyers", "level": 724.25, "size": 15000, "peak": 18500, "price": 724.25, "t": 995, "at": "2030-01-02T10:15:00-05:00"}, {"sym": "QQQ", "kind": "PULLED", "side": "buyers", "level": 611.35, "size": 15000, "peak": 18500, "price": 611.35, "t": 995, "at": "2030-01-02T10:15:00-05:00"}]});
+for(const [k,a] of Object.entries(ACT)){const [kind,side]=k.split(' ');$('six').insertAdjacentHTML('beforeend',`<div class="call ${a[0]}" style="margin:0;font-size:20px">${a[1]}<small>${a[2]}</small><small>when a ${side}' wall is ${kind}</small></div>`)}
+</script>

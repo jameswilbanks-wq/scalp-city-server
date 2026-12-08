@@ -328,6 +328,19 @@ a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px
 </style>
 <style>
 /* LIGHT DECK (James 2026-12-05: chose mockup 3, light only, "go push now"). Every rule here starts with body.v3. The page script adds that class only on James's deck (never /son or /gf) and not when the address has old=1, so the previous look stays reachable with &old=1 until James approves. Display only: no id, endpoint or behaviour changes. */
+body.v3 .lb{margin:0 0 14px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+body.v3 .lb summary{cursor:pointer;font-weight:800}body.v3 .lb summary span{font-weight:500;color:var(--dim);font-size:12px;margin-left:8px}
+body.v3 .lb iframe{width:100%;height:400px;border:0;margin-top:8px}body.v3 .lb .lbn{font-size:12px;color:var(--dim)}
+@media (max-width:700px){body.v3 .lb{display:none}}
+body.v3 .fp{margin:0 0 14px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+body.v3 .fp h3{margin:0 0 6px;font-size:14px}body.v3 .fp h3 span{font-weight:500;color:var(--dim);font-size:12px;margin-left:8px}
+body.v3 .fr{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+body.v3 .fs{font-size:15px;min-width:34px}body.v3 .fb{font-weight:800;border-radius:6px;padding:4px 10px}body.v3 .fb.a{background:var(--upBg);color:var(--up)}body.v3 .fb.u{background:var(--downBg);color:var(--down)}
+body.v3 .ft{font-size:12px;color:var(--dim);flex:1 1 240px}body.v3 .ft b{color:var(--ink)}
+body.v3 .fl{flex:1 0 100%;position:relative;height:10px;margin:4px 0 0}body.v3 .fl i{position:absolute;top:2px;height:6px;opacity:.35}body.v3 .fl i.lo{left:0;background:var(--down)}body.v3 .fl i.hi{background:var(--up)}
+body.v3 .fl em{position:absolute;top:0;width:10px;height:10px;margin-left:-5px;background:var(--warn);transform:rotate(45deg)}
+body.v3 .fl u{position:absolute;top:-1px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--ink);border:2px solid var(--panel)}
+body.v3 .fk{flex:1 0 100%;display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
 body.v3{--bg:#f0f3f6;--panel:#ffffff;--panel2:#f5f7fa;--line:#dde5ec;--ink:#0f1c26;--text:#0f1c26;--dim:#566b7b;--up:#0b8f55;--down:#cc2d44;--warn:#a26200;--accent:#1c6fc4;--upBg:rgba(11,143,85,.10);--downBg:rgba(204,45,68,.09);--shadow:0 1px 2px rgba(15,28,38,.05);color-scheme:light}
 /* sentence-case labels, no tracked capitals, no pulsing status dot */
 body.v3 .brand{font:700 20px/1 var(--f-body);letter-spacing:-.01em;text-transform:none}
@@ -468,6 +481,10 @@ body.v3 .cg .d,body.v3 .cg .w{border-radius:5px}
         <span class="hint">Changes apply to every open trade right away.</span>
       </div>
       <div class="card pv" id="pv" hidden></div>
+      <div class="fp" id="flipBox" hidden></div>
+      <details class="lb" id="liveBook" hidden open><summary>Live book<span>SPY and QQQ from the panel on this PC &middot; untested ideas, your decision</span></summary>
+        <iframe id="lbFrame" title="Live order book" allow="local-network-access; loopback-network"></iframe>
+        <div class="lbn">Blank? Start the panel on this PC and allow Chrome to reach apps on this device.</div></details>
       <div class="hd"><h2>Open trades</h2><span id="openCount"></span></div>
       <div class="otabs" id="otabs" role="tablist" aria-label="Open trades" hidden></div>
       <div class="cards" id="cards"></div>
@@ -499,6 +516,9 @@ body.v3 .cg .d,body.v3 .cg .w{border-radius:5px}
   var $=function(id){return document.getElementById(id)};
   var SON=window.__WHO__==='son', GF=window.__WHO__==='gf', GUEST=SON||GF; /* GUEST = not James. GF = the page in Latin American Spanish. */
   if(!GUEST&&!/[?&]old=1/.test(location.search))document.body.classList.add('v3'); /* light deck, James 2026-12-05: only his page, and add &old=1 to the address for the previous look */
+  var lb=!GUEST&&document.body.classList.contains('v3')&&document.getElementById('liveBook'); /* order book from tools/book_panel.py on James's PC, James 2026-12-08 */
+  if(lb){lb.hidden=false;try{lb.open=localStorage.getItem('lbShut')!=='1';lb.addEventListener('toggle',function(){localStorage.setItem('lbShut',lb.open?'0':'1')});}catch(e){}
+    document.getElementById('lbFrame').src='http://127.0.0.1:8765/?mini';}
   function L(en,es){return GF?es:en}
   var KEY=new URLSearchParams(location.search).get('key')||'';
   function url(p){return p+(p.indexOf('?')<0?'?':'&')+'key='+encodeURIComponent(KEY)}
@@ -1123,9 +1143,21 @@ body.v3 .cg .d,body.v3 .cg .w{border-radius:5px}
     stopLabel();if(!$('closeAll').dataset.ask)$('closeAll').textContent=closeAllLabel()}
   var polling=false;
   function poll(){if(polling)return;polling=true;
-    call(EP.state).then(function(d){polling=false;if(!d||d.error||!d.g){throw new Error(d&&d.error||'bad data')}S=d;netBad=0;$('neterr').style.display='none';apply();renderCal()}).catch(function(e){polling=false;netBad++;if(netBad>=2)$('neterr').style.display='block'})}
+    call(EP.state).then(function(d){polling=false;if(!d||d.error||!d.g){throw new Error(d&&d.error||'bad data')}S=d;netBad=0;$('neterr').style.display='none';apply();renderCal();flipPaint()}).catch(function(e){polling=false;netBad++;if(netBad>=2)$('neterr').style.display='block'})}
   function loadHist(){call(EP.hist).then(function(h){if(!h||h.error)return;H=h;renderCal();if(!GUEST&&S&&S.auto&&S.csk){cskScore();runTotals();try{top3()}catch(e){}try{top5()}catch(e){}}$('hist').textContent=h.nDays?L('This deck so far: '+h.nDays+' trading day'+(h.nDays===1?'':'s')+', total '+money(h.total,true)+', average '+money(h.avgPerDay,true)+' per trading day. '+h.note+'.','Hasta ahora: '+h.nDays+(h.nDays===1?' día con operaciones':' días con operaciones')+', total '+money(h.total,true)+', promedio '+money(h.avgPerDay,true)+' por día con operaciones. Dinero de práctica con compras y ventas simuladas; el promedio cuenta solo los días en que operaste.'):L('No closed trades on earlier days yet.','Todavía no hay operaciones cerradas de días anteriores.')}).catch(function(){})}
   /* ---- month calendar: this deck's book only, realized P&L per day, weekly totals, month total ---- */
+  /* GAMMA FLIP strip (James 2026-12-08). Display only, an estimate: reads the same lvx.gex numbers as the level line. Also tells the live book which price to tag. */
+  function flipPaint(){var box=$('flipBox');if(!box||GUEST||!document.body.classList.contains('v3'))return;
+    var html='',hash=[];['SPY','QQQ'].forEach(function(sym){var X=S&&S.lvx&&S.lvx[sym],G=X&&X.gex,T=S&&(S.market?S.lpx:S.prePx),T=T&&T[sym],live=T&&S.now-T.t<(S.market?60000:600000),bar=S&&S.lv&&S.lv[sym]&&S.lv[sym].px,
+        px=live?T.p:bar||X&&X.htf&&X.htf.pdc,old=!live&&!S.market,day=function(ms){return new Date(ms).toLocaleDateString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric'})};
+      if(!G||G.flip==null||!px){html+='<div class="fr"><b class="fs">'+sym+'</b><span class="ft">'+(G&&G.flip==null?'no flip within 6% of price':'no gamma reading yet')+'</span></div>';return}
+      var up=px>=G.flip,pts=[px,G.flip,G.putWall,G.callWall].filter(function(v){return v!=null}),lo=Math.min.apply(null,pts),hi=Math.max.apply(null,pts),at=function(v){return (hi>lo?(v-lo)/(hi-lo)*100:50).toFixed(1)};
+      hash.push(sym+'='+G.flip);
+      html+='<div class="fr"><b class="fs">'+sym+'</b><span class="fb '+(up?'a':'u')+'">'+(up?'&#9650; ABOVE FLIP':'&#9660; BELOW FLIP')+'</span><span class="ft">flip <b>'+G.flip.toFixed(2)+'</b> &middot; '+(old?'last close ':'price ')+px.toFixed(2)+', '+Math.abs(px-G.flip).toFixed(2)+(up?' above':' below')+' &middot; '+(up?'calmer: bounces and fades more likely':'faster: moves tend to run further')+' &middot; read '+(day(G.asOf)!==day(S.now)?day(G.asOf)+' ':'')+hm(G.asOf)+' ET</span>'
+        +'<div class="fl"><i class="lo" style="width:'+at(G.flip)+'%"></i><i class="hi" style="left:'+at(G.flip)+'%;width:'+(100-at(G.flip)).toFixed(1)+'%"></i><em style="left:'+at(G.flip)+'%"></em><u style="left:'+at(px)+'%"></u></div>'
+        +'<div class="fk"><span>'+(G.putWall!=null?'put wall '+G.putWall:'')+'</span><span>&#9670; flip &nbsp; &#9679; price</span><span>'+(G.callWall!=null?'call wall '+G.callWall:'')+'</span></div></div>'});
+    box.hidden=false;box.innerHTML='<h3>Gamma flip (estimate)<span>from open interest, usually yesterday&#39;s &middot; untested theory</span></h3>'+html;
+    var f=$('lbFrame'),src='http://127.0.0.1:8765/?mini'+(hash.length?'#'+hash.join('&'):'');if(f&&f.getAttribute('src')&&f.getAttribute('src')!==src)f.src=src}
   function renderCal(){
     var day=(S&&S.day)||'';if(day.length!==10)return;
     var y=+day.slice(0,4),mo=+day.slice(5,7),pre=day.slice(0,7),by={};

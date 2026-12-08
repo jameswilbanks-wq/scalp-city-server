@@ -550,3 +550,33 @@ James, verbatim: "ok analyse auto again. another rough day.", "yes, draft that s
 
 ## 2026-12-07 - ORB15 midpoint-stop and breakout-volume study (bt54): spec frozen, built (James)
 James, verbatim: "ok, now see if there's anything we can use. particularly i'm interested in the skill for entry and exits", "draft the spec for those two ideas", then "let's add 2r then freeze it, build and test and then push since it's after market hours now." Source: the `day-trader-skill` plugin (installed by James 2026-12-07; only `entry.py`, `exit.py` and the trader-exit SKILL.md were read; it ships no backtest). Spec `docs/orb-stop-volume-study-spec.md` frozen with five variants: S1 midpoint stop with risk rescaled, S2 midpoint stop with target and break-even distances kept, S3 the plugin's 2R plan, VA plugin-literal volume rule (trigger candle >= 1.0x the opening candle), VB slot-relative volume (>= 1.0x the dev-period median for that candle slot). Built: `studies/study_orb_stopvol.js` (imports bt27's simulator; `studies/study_orb_exit.js` gained only optional `p.tg`/`p.Rt` and extra exports, unset = bt27 behaviour, its 10 tests still pass), launcher in `server.js` (about 520 s after boot, once, kv `bt54`, rows `bt54p`), test `test/orb_stopvol.test.js` (13/13). Research only: no ORB rule, order, sizing or limit changed. A SUPPORTED variant would be a candidate for a forward shadow spec, never a live change. Stated unknown at build time: whether the server's data key reads SIP history (if not, VA and VB are NOT RUN).
+
+## 2026-12-08 - Liquidation hunter shadow poller paused (James)
+James, verbatim: "if the liquidation hunter shadow poller is still running let's pause that immediately." Reason: Render outbound bandwidth; quiet hours went from about 0.2 to about 18 MB/h when it deployed on 2026-12-06. Set `LIQHUNT_OFF=1` on Render at 07:40 ET (deploy `dep-dcbvl8utlv9c738pa9o0`). No code or trading change. The forward study has a gap from this time; the frozen spec is unchanged. Resume needs James's yes.
+
+## 2026-12-08 - Order-book panel for manual trading built (James)
+James, verbatim: "yes do the panel for manual", then "yes build it. opend is open. we should consider transitioning to moomoo's cloud service instead of opend soon". Built `tools/book_panel.py` (local, Moomoo quote connection only), described in `docs/book-panel.md`. One change from the approved mockup: no calls outside 09:30-16:00 ET, because the thin pre-market book flagged 200-share "walls". No book, rule or order change. Cloud move: wanted "soon", not decided or started.
+
+## 2026-12-08 - Moomoo cloud Phase 0 started (James)
+James, verbatim: "start phase 0" (plan approved 2026-12-06). Built `tools/run_moomoo_phase0_local.js` (+ test): James runs it and approves read-only access in his own browser. Allowlist of five calls (sign-in x2, quote permissions, order book, paper account list); refuses a token with trade:write; token not saved, account numbers not written. Report: `harness_local/moomoo_phase0/report.json`. No orders, no Render or book change. Not yet run. Doc note: the cloud live stream gives US stocks 60 levels only on LV3 (1 level on LV1/LV2); the HTTP snapshot gives 60 on LV2.
+
+## 2026-12-08 - Moomoo cloud: approval page lists only real accounts
+James, verbatim: "it asks which accounts to give this permission to but it only lists the real accounts. i don't think it lists the paper accounts". Seen by James on the consent page; Claude did not see it. Under the CLAUDE.md rule no account is to be ticked. Phase 0 program narrowed to market data only (`quote:read`, refuses any `trade:` scope, no trading endpoint). Plan section 4 layer 2 is reached: cloud paper ORDERS stay blocked unless Moomoo can grant paper without a real account. Not decided.
+
+## 2026-12-08 - One-time exception: empty cash account for the market-data-only cloud test (James)
+Asked "Do you approve ticking the empty cash account for this market-data-only test?" James: "ok i approved it for the [last four digits removed] cash account with zero dollars in it. you can test". Covers: this Phase 0 test, `quote:read` only, no trading permission, token not saved. Does not cover trading access, cloud paper orders or a saved token. The CLAUDE.md rule is otherwise unchanged.
+
+## 2026-12-08 - Moomoo cloud Phase 0 test ran
+Result 2026-12-08 08:30 ET (pre-market): token scope quote:read, 1 account (the one chosen), no trade scope. US stocks LV3 with Nasdaq TotalView and Arca; US options LV1; subscription quota 1000. Cloud stream over 60 s: SPY 6.75 and QQQ 7.9 order-book messages a second, up to 60 levels a side (both exchanges arrive as separate messages and were counted together). HTTP snapshot: 21-42 levels a side per exchange. OpenD still returned 60 levels a side afterwards. No orders. Panel stays on OpenD; nothing else decided.
+
+## 2026-12-08 - Book panel shows action messages (James)
+James: "can you improve the panel by making a clear indicator in the book as to what each situation means in real life", then on the preview "yes, that looks good. just make the preview message guide at the top collapsable". Applied to `tools/book_panel.py`, display only (`docs/book-panel.md`).
+
+## 2026-12-08 - Live book on the trade deck, with a side-in-control colour (James)
+James: "we can just do the pc for now", then on the preview "yes, this looks good. one thing if you can add to the live book would be some sort of color indicator that shows which side is in control. green/red. the darker the color the stronger they are in control based on the data." Built in `public/deck.html` and `tools/book_panel.py` (`docs/book-panel.md`). Display only; no order, book or rule change. Push after the close.
+
+## 2026-12-08 - Gamma flip strip and daily gamma record (James)
+James sent a reel (GexGods premarket levels) and asked "how can we incorporate something like this on a daily basis into our charts. knowing where the flip is important, etc.", then "yes" to a preview and "approve" to build it. Deck strip, book tag, pre-open gamma reading, kv `gex:DAY` (`docs/book-panel.md`). No trading rule, order or limit change. Push after the close.
+
+## 2026-12-08 - Live book vs AUTO: watch-only recording (James)
+"can you use the live book to enhance your auto book strategy?" then "yes" (to recording). The panel saves a snapshot every 5 s on this PC. Rules and pass mark approved by James before any result ("yes, let's try it"): `docs/book-auto-shadow-spec.md`. He also asked: keep AUTO (v1) as it is, make the book-filtered version a separate "AUTO v2", and try a "v3" with quick small wins and many trades. v2/v3 books: design pending. No AUTO rule, order or limit change.

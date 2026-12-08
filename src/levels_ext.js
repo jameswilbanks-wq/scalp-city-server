@@ -122,11 +122,20 @@ async function refreshSym(api, sym, st, o) {
   if (st.htfRef !== ref && now - (st.htfTry || 0) > 600000) { st.htfTry = now; try { await loadHtf(api, sym, st, now, cal); st.htfErr = null; } catch (e) { st.htfErr = String(e && e.message || e).slice(0, 100); } }
   const spot = spotNow();
   if (spot && st.oiRef !== ref && now - (st.oiTry || 0) > 600000) { st.oiTry = now; try { await loadOi(api, sym, st, now, spot); st.oiErr = null; } catch (e) { st.oiErr = String(e && e.message || e).slice(0, 100); } }
-  if (spot && st.oiRows && o.open && now - (st.gexTry || 0) >= 600000) { st.gexTry = now; try { await loadGamma(api, sym, st, now, spot); st.gexErr = null; } catch (e) { st.gexErr = String(e && e.message || e).slice(0, 100); } }
+  if (spot && st.oiRows && (o.open || o.pre) && now - (st.gexTry || 0) >= 600000) { st.gexTry = now; try { await loadGamma(api, sym, st, now, spot); st.gexErr = null; } catch (e) { st.gexErr = String(e && e.message || e).slice(0, 100); } }
   try { recompute(st, spot, now); } catch (e) { st.calcErr = String(e && e.message || e).slice(0, 100); }
+}
+/* Daily gamma record (James 2026-12-08), so "above or below the flip" can be tested later: the first reading before the open ('pre') and the first one from 9:30 ('open'). Returns true when rec gained one. */
+function gexDay(rec, sym, st, spot, now) {
+  const g = st && st.gex, t = etOf(now);
+  if (!g || !(spot > 0) || t.min < 480 || t.min >= 960 || etOf(g.asOf).day !== t.day) return false;
+  const slot = t.min < 570 ? 'pre' : 'open', s = rec[sym] || (rec[sym] = {});
+  if (s[slot] || (slot === 'open' && etOf(g.asOf).min < 570)) return false;
+  s[slot] = { min: etOf(g.asOf).min, spot, flip: g.flip, callWall: g.callWall, putWall: g.putWall, netUSD: g.netUSD, n: g.n, oiDate: g.oiDate };
+  return true;
 }
 function compact(st) {
   if (!st) return null; const e = [st.htfErr, st.oiErr, st.gexErr, st.calcErr].filter(Boolean);
   return { htf: st.htf || null, fib: st.fib || null, h4: st.h4 || null, vp: st.vp || null, oi: st.oi || null, gex: st.gex || null, feed: st.feed || null, err: e.length ? e.join(' | ') : null };
 }
-module.exports = { etOf, refDay, weekStart, monthStart, priorBar, htf, fib, sessionBars, fourHour, volProfile, oiLevels, bsGamma, gexLevels, refreshSym, compact };
+module.exports = { etOf, refDay, weekStart, monthStart, priorBar, htf, fib, sessionBars, fourHour, volProfile, oiLevels, bsGamma, gexLevels, refreshSym, gexDay, compact };

@@ -4,6 +4,16 @@ Last updated: 2026-12-05 (see the dated entries further down; the rest of this l
 
 This file is the "where are we right now" snapshot. For strategy specs see STRATEGY_REGISTRY.md, for why decisions were made see DECISIONS.md, for limits see RISK_POLICY.md, for backtest results see EXPERIMENT_LOG.md, for how to run/deploy/pick this up see RUNBOOK.md.
 
+## 2026-12-08 - Live book panel, deck box and gamma flip strip (James)
+Panel `python tools/book_panel.py` (this PC only). Deck box and flip strip push after the close. To check after deploy: James clicks Chrome's Allow once and the box loads (not verified); on 2026-12-09 about 08:05 ET a `gex_day` log line and kv `gex:2026-12-09` with `pre` (real option IV before the open is not verified). See `book-panel.md`. Exclude market holidays when the gamma record is studied.
+
+## 2026-12-08 - Live book vs AUTO, watch-only (James "yes" to recording)
+Panel snapshots recording since 11:08 ET. `book-auto-shadow-spec.md` approved and frozen. AUTO v2 and v3 as separate paper books: design awaiting James. A day counts only if OpenD and the panel run through market hours.
+
+## 2026-12-08 - Moomoo cloud Phase 0 started (James: "start phase 0")
+
+`tools/run_moomoo_phase0_local.js` built and run. Result 2026-12-08 08:30 ET (pre-market): token scope quote:read, 1 account (the one chosen), no trade scope. US stocks LV3 with Nasdaq TotalView and Arca; US options LV1; subscription quota 1000. Cloud stream over 60 s: SPY 6.75 and QQQ 7.9 order-book messages a second, up to 60 levels a side (both exchanges arrive as separate messages and were counted together). HTTP snapshot: 21-42 levels a side per exchange. OpenD still returned 60 levels a side afterwards. The approval page lists only real accounts and forces a choice (seen by James), so cloud paper orders are blocked. Also local and uncommitted: order-book panel (`docs/book-panel.md`). Phase 0 questions the program does NOT answer: same-day options in paper, finding an order by its remark, whether Render's IP rate limit is shared, which registration field sets the refresh-token lifetime (the app registered now has the 14-day default; later phases need a new registration).
+
 ## Phase
 
 **Paper trading only.** No live trading has started anywhere. Two things place real orders, but only against paper accounts:

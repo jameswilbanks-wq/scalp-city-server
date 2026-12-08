@@ -1898,16 +1898,27 @@ const LVX_API = {
   async bars(sym, tf, start, end, feed) { const out = []; let tok = ''; for (let i = 0; i < 4; i++) { const d = await ap('/v2/stocks/bars', { symbols: sym, timeframe: tf, start, end, feed, limit: 1000, adjustment: 'raw', sort: 'asc', page_token: tok || undefined }); ((d.bars && d.bars[sym]) || []).forEach(b => out.push(b)); tok = d.next_page_token || ''; if (!tok) break; } return out; },
   calendar: (a, b) => apTradeGet('/v2/calendar', { start: a, end: b }), contracts: q => apTradeGet('/v2/options/contracts', q), snaps: (sym, q) => ap('/v1beta1/options/snapshots/' + sym, q)
 };
+const etWeekday = ms => !/^S/.test(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(ms));
+function preOpen(ms) { const m = LX.etOf(ms).min; return etWeekday(ms) && m >= 480 && m < 570; } // 8:00-9:30 ET, gamma reading before the open
+const freshPx = (sym, now) => { const x = P.prePx && P.prePx[sym]; return x && now - x.t < 600000 ? x.p : null; };
 async function lvxTick() {
   if (P.lvxBusy || !USE_ALPACA) return; P.lvxBusy = true; P.lvxSt = P.lvxSt || {};
   try {
-    const now = Date.now(), o = { now, open: marketOpen(now), spot: s => P.lv && P.lv[s] && P.lv[s].px, cal: P.lvxCal || (P.lvxCal = {}) };
+    const now = Date.now(), t = LX.etOf(now), weekday = etWeekday(now), pre = preOpen(now);
+    if (pre) try { /* the 1-minute bar price does not move before the open; display and the gamma record only */
+      const d = await ap('/v2/stocks/trades/latest', { symbols: 'SPY,QQQ', feed: 'iex' }); P.prePx = {}; Object.keys((d && d.trades) || {}).forEach(s => { const x = d.trades[s]; if (+x.p > 0) P.prePx[s] = { p: +x.p, t: Date.parse(x.t) }; });
+    } catch (e) { /* the strip falls back to the last close */ }
+    const o = { now, open: marketOpen(now), pre, spot: s => (pre && freshPx(s, now)) || (P.lv && P.lv[s] && P.lv[s].px), cal: P.lvxCal || (P.lvxCal = {}) };
     for (const sym of MAN.syms) {
       const st = P.lvxSt[sym] || (P.lvxSt[sym] = {}), before = st.htfAt;
-      try { await LX.refreshSym(LVX_API, sym, st, o); } catch (e) { st.calcErr = String((e && e.message) || e).slice(0, 100); }
+      try { await LX.refreshSym(LVX_API, sym, st, MAN.idx.includes(sym) ? o : Object.assign({}, o, { pre: false })); /* pre-open gamma: SPY and QQQ only */ } catch (e) { st.calcErr = String((e && e.message) || e).slice(0, 100); }
       if (st.htfAt && st.htfAt !== before) console.log('levels_ext ' + JSON.stringify({ sym, feed: st.feed || null, day: st.htf.pdDay, pdh: st.htf.pdh, pwh: st.htf.pwh, pmh: st.htf.pmh, h4: !!st.h4, vp: !!st.vp, err: st.htfErr || null }));
     }
     P.lvxAt = Date.now();
+    if (weekday) { /* daily gamma record for SPY and QQQ: kv gex:YYYY-MM-DD, logging only */
+      if (!P.gex || P.gex.day !== t.day) { const old = await kget('gex:' + t.day); P.gex = { day: t.day, rec: old || {} }; }
+      for (const sym of ['SPY', 'QQQ']) { const st = P.lvxSt[sym], px = pre ? freshPx(sym, now) : o.spot(sym); if (LX.gexDay(P.gex.rec, sym, st, px, now)) { await kset('gex:' + t.day, P.gex.rec); console.log('gex_day ' + JSON.stringify({ sym, day: t.day, rec: P.gex.rec[sym] })); } }
+    }
   } catch (err) { P.lvxErr = String((err && err.message) || err).slice(0, 120); } finally { P.lvxBusy = false; }
 }
 function lvxOut() { const o = {}; Object.keys(P.lvxSt || {}).forEach(k => { const c = LX.compact(P.lvxSt[k]); if (c) o[k] = c; }); return o; }
@@ -2454,6 +2465,7 @@ function deckOut(cfg) { // one light payload per page poll (today only); history
   const r = P.rec, k = (r && r[cfg.key]) || { open: [], trades: [], pnl: 0 };
   const out = { now: Date.now(), who: cfg.guest ? cfg.who : 'james', market: marketOpen(Date.now()), day: r ? r.day : null, shut: (r && r[cfg.shut]) || '', tickAt: P.lastTick || null, pnl: k.pnl || 0, g: guardCfg(cfg), bounds: { loss: [5, 90], gain: [10, 1000], trail: [5, 60] }, syms: MAN.syms, idx: MAN.idx, maxQty: MAN.maxQty, maxCombined: MAN.maxCombined, maxTotal: MAN.maxTotal, maxOpen: MAN.maxOpen, open: k.open.map(openOut), closed: k.trades.map(closedOut), sg: sigOut(), lv: P.lv || {}, lvx: lvxOut() };
   if (!cfg.guest) { lpxPoll(); out.lpx = P.lpx || {}; }
+  if (!cfg.guest) out.prePx = P.prePx || {}; // gamma strip before the open; James only, same data terms as lpx
   if (!cfg.guest) out.nextSess = P.nextSess || null; // the next trading day, for the "Hold overnight" label
   if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
   if (!cfg.guest) { out.al = manAlertsSafe(r && r.mank); } // display only: the manual-trade alerts for the top board

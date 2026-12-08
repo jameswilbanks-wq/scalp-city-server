@@ -7,6 +7,8 @@ Start with the core records, in order. Everything else is opened as the task nee
 |---|---|
 | `PROJECT_STATE.md` | Status and blockers. Read first every session |
 | `DECISIONS.md` | Dated decisions, including James's yes/no on each change |
+| `book-panel.md` | Live order book panel, its messages, the deck box and the gamma flip strip |
+| `book-auto-shadow-spec.md` | Frozen watch-only test: live book vs AUTO trades |
 | `STRATEGY_REGISTRY.md` | Every book and strategy: rules, status, run mode |
 | `RISK_POLICY.md` | Risk limits, caps, known gaps (no broker-resident option stops) |
 | `EXPERIMENT_LOG.md` | Every study and forward-shadow result, including failures |

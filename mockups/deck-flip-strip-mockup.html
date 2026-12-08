@@ -1,0 +1,524 @@
+<title>Trade Deck</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: scoreboard strip on top, the open trades fill the centre as big live cards, a slim "open a trade" rail on the right, closed trades under the cards. */
+:root{
+  --bg:#0a0f13;--panel:#111a20;--panel2:#16222a;--line:#22323c;--ink:#e8f0f5;--dim:#8198a6;
+  --up:#2fe08b;--down:#ff5a6e;--warn:#ffc247;--accent:#62b8ff;
+  --upBg:rgba(47,224,139,.12);--downBg:rgba(255,90,110,.12);--shadow:0 1px 0 rgba(255,255,255,.03) inset;
+  --f-disp:'Barlow Condensed','Arial Narrow',sans-serif;--f-body:'IBM Plex Sans',system-ui,sans-serif;--f-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
+  --bg:#eef2f5;--panel:#ffffff;--panel2:#f3f6f8;--line:#d6e0e6;--ink:#0e1a22;--dim:#587081;
+  --up:#0c9a5c;--down:#d63049;--warn:#b97800;--accent:#1f7fd1;
+  --upBg:rgba(12,154,92,.10);--downBg:rgba(214,48,73,.09);--shadow:none;color-scheme:light}}
+:root[data-theme="light"]{
+  --bg:#eef2f5;--panel:#ffffff;--panel2:#f3f6f8;--line:#d6e0e6;--ink:#0e1a22;--dim:#587081;
+  --up:#0c9a5c;--down:#d63049;--warn:#b97800;--accent:#1f7fd1;
+  --upBg:rgba(12,154,92,.10);--downBg:rgba(214,48,73,.09);--shadow:none;color-scheme:light}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 var(--f-body);padding-block:14px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.up{color:var(--up)}.dn{color:var(--down)}.flat{color:var(--dim)}
+
+/* header */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.brand{font:700 26px/1 var(--f-disp);letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{font:600 11px var(--f-body);letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:99px;border:1px solid var(--line);color:var(--dim)}
+.pill.paper{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.pill.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--up);margin-right:6px;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.clock{margin-left:auto;text-align:right;font:500 12px var(--f-mono);color:var(--dim);white-space:nowrap}
+.clock b{color:var(--ink);font-weight:600}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 14px;font:600 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase}
+.btn:hover{border-color:var(--accent)}
+.btn.warn{border-color:color-mix(in srgb,var(--warn) 60%,transparent);color:var(--warn)}
+.btn.danger{border-color:color-mix(in srgb,var(--down) 60%,transparent);color:var(--down)}
+.btn.on{background:var(--warn);color:#1a1200;border-color:var(--warn)}
+.banner{display:none;background:var(--downBg);border:1px solid color-mix(in srgb,var(--down) 40%,transparent);color:var(--down);padding:8px 12px;border-radius:8px;font-weight:600}
+.banner.show{display:block}
+
+/* scoreboard */
+.score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;box-shadow:var(--shadow);min-width:0}
+.tile .k{font:600 11px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.tile .v{font:600 30px/1.15 var(--f-mono);letter-spacing:-.02em;margin-top:2px;white-space:nowrap}
+.tile.big{background:var(--panel2)}
+.t3{grid-column:1/-1;display:grid;gap:10px}
+.t3head{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+.t3head .k{font:600 11px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.t3head .v{font:700 34px/1.1 var(--f-mono);letter-spacing:-.02em;white-space:nowrap}
+.t3head .sp{font-size:13px;color:var(--dim)}
+.t3al{background:color-mix(in srgb,#ffb000 22%,var(--panel));border:2px solid #ffb000;border-radius:8px;padding:10px 14px;color:var(--ink);font:600 15px/1.4 var(--f-body)}
+.t3al div+div{margin-top:4px}
+.t3g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.t3c{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
+.t3c.hit{border-color:#ffb000}
+.t3c .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.t3c .hd b{letter-spacing:.06em}
+.t3c .pl{font-size:11px;font-weight:700;letter-spacing:.08em;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--dim)}
+.t3c .pl.on{color:var(--up);border-color:var(--up)}.t3c .pl.hit{color:#ffb000;border-color:#ffb000}
+.t3c .pn{font:700 30px/1.1 var(--f-mono);letter-spacing:-.02em}
+.t3c .br{height:8px;background:var(--panel2);border-radius:4px;margin:8px 0 4px;overflow:hidden}.t3c .br i{display:block;height:100%;background:var(--accent)}
+.t3c.hit .br i{background:#ffb000}
+.t3c .rw{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--dim);margin-top:3px}.t3c .rw b{color:var(--text);font-weight:600;font-family:var(--f-mono);text-align:right}
+.t3p{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.t3p h4{margin:0 0 6px;font:600 11px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.t3p .r{display:flex;gap:14px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}.t3p h4+.r{border-top:0}
+.t3p .r .n{margin-left:auto;font-family:var(--f-mono)}
+.t3more{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+.t3more>summary{cursor:pointer;color:var(--dim)}
+.t3more .score{margin-top:10px}
+.t3more.guest{background:none;border:0;padding:0}.t3more.guest>summary{display:none}.t3more.guest .score{margin-top:0}
+@media (max-width:980px){.t3g{grid-template-columns:minmax(0,1fr)}}
+.tile .s{font-size:12px;color:var(--dim);margin-top:2px}
+.ascore{grid-column:1/-1;background:var(--panel);border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:10px;padding:10px 14px;box-shadow:var(--shadow);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}
+.ascore .ah{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ascore .s{font-size:12px;color:var(--dim)}
+.ascore .gh.hit{color:#ffd27a;font-weight:700;border:1px solid #ffb000;border-radius:5px;padding:1px 6px}
+.ascore .af{min-width:0}
+.ascore .k{font:600 11px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.ascore .v{font:600 24px/1.2 var(--f-mono);letter-spacing:-.02em;white-space:nowrap}
+@media (max-width:980px){.ascore{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ascore.r3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:640px){.ascore.r3 .v{font-size:17px}}
+.cg .sub{font:600 10px var(--f-mono);white-space:nowrap;overflow:hidden}.cg .sub u{text-decoration:none;color:var(--dim);font-weight:400}.cg .sub .sf{display:none}.cg .sub.up{color:var(--up)}.cg .sub.dn{color:var(--down)}
+@media (max-width:640px){.cg .sub{font-size:8px;letter-spacing:-.04em}.cg .sub .lf{display:none}.cg .sub .sf{display:inline}}
+.goals{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.goals .gl{font:600 11px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.ladder{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font:500 12px var(--f-mono);padding:3px 9px;border-radius:6px;border:1px solid var(--line);color:var(--dim)}
+.chip.hit{background:var(--upBg);color:var(--up);border-color:color-mix(in srgb,var(--up) 45%,transparent)}
+.chip.next{border-color:var(--accent);color:var(--ink)}
+.gbar{flex:1 1 220px;min-width:160px;height:8px;background:var(--panel2);border-radius:99px;overflow:hidden}
+.gbar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .6s}
+.gtxt{font:500 12px var(--f-mono);color:var(--dim)}
+
+/* main */
+.main{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:14px;align-items:start}
+.hd{display:flex;align-items:baseline;gap:10px;margin:0 0 8px}
+.hd h2{margin:0;font:700 18px var(--f-disp);letter-spacing:.1em;text-transform:uppercase}
+.hd span{color:var(--dim);font-size:12px}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow);transition:background .4s}
+.card.pos{background:linear-gradient(180deg,var(--upBg),transparent 55%),var(--panel)}
+.card.neg{background:linear-gradient(180deg,var(--downBg),transparent 55%),var(--panel)}
+.card.leaving{opacity:0;transform:scale(.97);transition:all .35s}
+.ch{display:flex;align-items:center;gap:8px}
+.sym{font:700 30px/1 var(--f-disp);letter-spacing:.03em}
+.side{font:600 11px var(--f-body);letter-spacing:.1em;padding:3px 8px;border-radius:5px}
+.side.call{background:var(--upBg);color:var(--up)}.side.put{background:var(--downBg);color:var(--down)}
+.held{margin-left:auto;font:500 12px var(--f-mono);color:var(--dim)}
+.sub{font-size:12px;color:var(--dim);margin-top:-4px}
+.exd{font:500 10px var(--f-mono);font-style:normal;color:var(--dim);white-space:nowrap}.exd.later,.sub .later,.pvn.later{color:var(--warn);font-weight:700}
+.pl{display:flex;align-items:flex-end;gap:12px}
+.pl .amt{font:600 38px/1 var(--f-mono);letter-spacing:-.03em;white-space:nowrap}
+.pl .pc{font:600 14px var(--f-mono);padding:3px 8px;border-radius:6px;margin-bottom:3px}
+.pc.up{background:var(--upBg)}.pc.dn{background:var(--downBg)}.pc.flat{background:var(--panel2)}
+.spark{margin-left:auto;width:96px;height:38px;flex:none}
+.meter{position:relative;height:10px;background:var(--panel2);border-radius:99px;margin-top:4px}
+.meter .fill{position:absolute;top:0;bottom:0;border-radius:99px}
+.meter .zero{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--dim);opacity:.6}
+.meter .stop{position:absolute;top:-3px;bottom:-3px;left:0;width:2px;background:var(--down)}
+.meter .mk{position:absolute;top:-4px;width:4px;height:18px;border-radius:2px;background:var(--ink);transform:translateX(-50%);transition:left .5s}
+.meter .trail{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--warn);display:none}
+.mlab{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:2px}
+.mbe{position:relative;height:15px;font-size:11px;color:var(--dim)}.mbe span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:12px}
+.facts div{background:var(--panel2);border-radius:6px;padding:5px 8px;min-width:0}
+.facts small{display:block;color:var(--dim);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.facts b{font:500 13px var(--f-mono)}
+.guard{font-size:12px;color:var(--dim)}
+.guard.armed{color:var(--warn);font-weight:600}
+.close{width:100%;padding:11px;border-radius:8px;border:1px solid color-mix(in srgb,var(--down) 55%,transparent);background:transparent;color:var(--down);font:700 13px var(--f-body);letter-spacing:.12em;text-transform:uppercase}
+.close:hover{background:var(--downBg)}
+.confirm{display:flex;gap:8px}
+.confirm .go{flex:2;padding:11px;border-radius:8px;border:0;background:var(--down);color:#fff;font:700 13px var(--f-body);letter-spacing:.08em;text-transform:uppercase}
+.confirm .no{flex:1;padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);font-weight:600}
+.empty{grid-column:1/-1;border:1px dashed var(--line);border-radius:12px;padding:40px 16px;text-align:center;color:var(--dim)}
+.empty b{display:block;font:700 22px var(--f-disp);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);margin-bottom:4px}
+
+/* guardrails */
+.gr{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.gr.off{border-color:color-mix(in srgb,var(--down) 55%,transparent);background:var(--downBg)}
+.tgl{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel2);border-radius:99px;padding:4px 12px 4px 5px;font:700 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase}
+.tgl i{width:34px;height:20px;border-radius:99px;background:var(--dim);position:relative;transition:background .2s}
+.tgl i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--bg);transition:left .2s}
+.tgl[aria-checked=true] i{background:var(--up)}.tgl[aria-checked=true] i::after{left:16px}
+.tgl[aria-checked=true]{color:var(--up)}.tgl[aria-checked=false]{color:var(--down)}
+.gr label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+.inp{display:inline-flex;align-items:center;gap:3px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--ink);font:600 13px var(--f-mono)}
+.inp input{width:44px;background:transparent;border:0;color:inherit;font:inherit;text-align:right;outline:none;-moz-appearance:textfield}
+.inp:focus-within{border-color:var(--accent)}
+.gr.off .inp,.gr.off .seg{opacity:.4;pointer-events:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{padding:6px 10px;border:0;background:var(--panel2);font:600 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.seg button.on{background:var(--accent);color:#04121c}
+.gr .hint{font-size:11px;color:var(--dim);margin-left:auto}
+.guard.off{color:var(--down);font-weight:600}
+.pick{display:flex;flex-direction:column;gap:6px}
+.pick .lab{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.pick .row{display:flex;gap:6px;flex-wrap:wrap}
+.pick button{flex:1;min-width:44px;padding:10px 4px;border-radius:8px;border:1px solid color-mix(in srgb,var(--down) 55%,transparent);background:transparent;color:var(--down);font:700 13px var(--f-body);letter-spacing:.06em}
+.pick button:hover{background:var(--downBg)}
+.pick button.all{flex:2;background:var(--down);color:#fff;border-color:var(--down)}
+.addb{display:block;width:100%;margin-bottom:8px;padding:11px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--ink);font:700 13px var(--f-body);letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.pick.addp button{border-color:var(--accent);color:var(--ink)}.pick.addp button:hover{background:var(--panel2)}
+.confirm .go.buy{background:var(--panel2);color:var(--ink);border:2px solid var(--accent)}
+/* rail */
+.rail{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;position:sticky;top:12px}
+.qty{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12px;color:var(--dim)}
+.qty button{width:30px;height:30px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);font:600 16px var(--f-mono)}
+.qty output{font:600 16px var(--f-mono);color:var(--ink);min-width:20px;text-align:center}
+.sh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.sh b{font:700 18px var(--f-disp);letter-spacing:.1em;text-transform:uppercase}
+.sh .sum{font:500 12px var(--f-mono);color:var(--dim)}.sum .g{color:var(--up)}.sum .a{color:var(--warn)}.sum .w{color:var(--accent)}
+.sh button{margin-left:auto;border:1px solid var(--line);background:var(--panel2);border-radius:6px;width:28px;height:28px;line-height:1}
+.sbox.fold .stab,.sbox.fold .note{display:none}
+.stab{overflow-x:auto}
+.sr{display:grid;grid-template-columns:58px 76px 16px 28px 46px minmax(78px,1fr);gap:4px 6px;align-items:center;padding:6px 6px;border-top:1px solid var(--line);min-width:372px}
+.sr.hdr{border-top:0;font:600 10px var(--f-body);letter-spacing:.08em;color:var(--dim);text-transform:uppercase;padding-block:2px 4px}
+.sr.g-buy{background:var(--upBg)}.sr.g-sell{background:var(--downBg)}.sr.g-late{background:color-mix(in srgb,var(--warn) 11%,transparent)}.sr.g-watch{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.sr.stale{opacity:.55}
+.sn{display:flex;flex-direction:column;line-height:1.1}.sn b{font:700 18px var(--f-disp);letter-spacing:.04em}
+.px{font:500 11px var(--f-mono);color:var(--dim);font-style:normal}
+.tr4{white-space:nowrap;cursor:help;display:flex;align-items:center}
+.pip{display:inline-block;width:8px;height:12px;border-radius:2px;margin-right:2px;background:var(--panel2);border:1px solid var(--line)}
+.pip.p1{background:var(--up);border-color:var(--up)}.pip.pm1{background:var(--down);border-color:var(--down)}.pip.pn{background:transparent;border-style:dashed}
+.arw{font-weight:800;width:14px;text-align:center;margin-left:3px}
+.h2{text-align:center;font-weight:800;cursor:help}
+.fl{font:700 12px var(--f-mono);color:var(--warn);text-align:center;cursor:help;white-space:nowrap}
+.sw{font:700 10px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);cursor:help}
+.sw.buy{color:var(--up)}.sw.sell{color:var(--down)}.sw.late{color:var(--warn)}.sw.watch{color:var(--accent)}
+.sr .b{display:flex;gap:5px;justify-content:flex-end}
+.sr .b button{padding:5px 8px;border-radius:6px;font:700 11px var(--f-body);letter-spacing:.06em;border:1px solid}
+.sr .b .c{color:var(--up);border-color:color-mix(in srgb,var(--up) 50%,transparent);background:var(--upBg)}
+.sr .b .p{color:var(--down);border-color:color-mix(in srgb,var(--down) 50%,transparent);background:var(--downBg)}
+.sr .b button:hover{filter:brightness(1.25)}
+.note{font-size:11px;color:var(--dim);margin-top:8px}
+
+/* closed tape */
+.tape{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 14px}
+.tr{display:grid;grid-template-columns:62px 1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.tr:first-child{border-top:0}
+.tr .w{color:var(--dim);font:500 12px var(--f-mono)}
+.tr .r{color:var(--dim);font-size:12px}
+.tr .m{font:600 13px var(--f-mono);min-width:70px;text-align:right}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;transition:all .25s;pointer-events:none;max-width:90vw;z-index:20}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.mockflag{font-size:12px;color:var(--dim);border:1px dashed var(--line);border-radius:8px;padding:6px 10px}
+
+@media (max-width:980px){.main{grid-template-columns:minmax(0,1fr)}.rail{position:static}.score{grid-template-columns:repeat(2,minmax(0,1fr))}.clock{margin-left:auto;text-align:right}}
+@media (max-width:420px){.tile .v{font-size:24px}.pl .amt{font-size:32px}.cards{grid-template-columns:minmax(0,1fr)}.spark{width:70px}}
+.meta{display:contents}
+.tgl.neutral[aria-checked=false]{color:var(--dim)}
+.lv{background:var(--panel2);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:7px}
+.flow{display:flex;flex-direction:column;gap:6px;min-width:0}.flow[hidden],.flbody[hidden],.flkey[hidden]{display:none}
+.flh{display:flex;align-items:center;justify-content:space-between;gap:8px}.flh b{font:700 11px var(--f-body);letter-spacing:.1em;text-transform:uppercase}
+.flh button{font:600 12px var(--f-body);color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer}
+.flbody{display:flex;flex-direction:column;gap:6px;min-width:0}
+.flst{font:600 11px var(--f-body);color:var(--warn)}
+.flchart{background:var(--panel2);border-radius:8px;overflow:hidden;min-width:0}.flchart:empty{display:none}.flchart svg{display:block;width:100%}
+.flinfo{font:500 12px var(--f-mono);background:var(--panel2);border-radius:6px;padding:6px 9px}.flinfo:empty{display:none}
+.flkey{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--dim)}.flkey span{display:inline-flex;align-items:center;gap:5px}.flkey i{width:10px;height:10px;border-radius:50%}
+.flfn{font-size:11px;color:var(--dim)}
+.pv{margin-bottom:14px}.pv[hidden]{display:none}.pvt{background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px;justify-content:center}.pvt b{text-decoration:underline dotted;text-underline-offset:3px}
+.pvx{font:600 14px var(--f-body);color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;min-width:44px;min-height:44px;cursor:pointer}
+.pvbuy{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pvbuy button{min-height:46px;border-radius:8px;font:700 14px var(--f-body);letter-spacing:.06em;border:1px solid;cursor:pointer}.pvbuy .c{color:var(--up);border-color:color-mix(in srgb,var(--up) 50%,transparent);background:var(--upBg)}.pvbuy .p{color:var(--down);border-color:color-mix(in srgb,var(--down) 50%,transparent);background:var(--downBg)}.pvbuy button.armed{outline:2px solid var(--accent);outline-offset:1px}.pvbuy button:disabled{opacity:.35;cursor:not-allowed}
+.pvn{font-size:12px;color:var(--dim);text-align:center}
+.lvh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lvt{font:500 12px var(--f-mono);color:var(--dim)}
+.lvb{font:700 10px var(--f-body);letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.lvb.near{color:#1a1200;background:var(--warn);border-color:var(--warn);animation:pulse2 1.4s infinite}
+@keyframes pulse2{50%{opacity:.65}}
+.lvb.near2{color:var(--warn);border-color:var(--warn)}
+.lvb.clear{color:var(--up);border-color:color-mix(in srgb,var(--up) 45%,transparent)}
+.lvtrack{position:relative;height:46px;margin:2px 3px}
+.lvtrack::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:var(--line);border-radius:2px}
+.lvticks{position:absolute;inset:0}
+.lvtrack i{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:var(--ink);border:3px solid var(--panel2);transform:translate(-50%,-50%);transition:left .5s;z-index:3}
+.tk{position:absolute;top:50%;width:var(--tw,2px);margin-left:-1px;transform:translateY(-50%);border-radius:2px;cursor:pointer;z-index:1}
+.tk::before{content:"";position:absolute;left:-7px;right:-7px;top:-6px;bottom:-6px}
+.tk.ab{background:var(--down)}.tk.bl{background:var(--up)}.tk.est{opacity:.55}
+.tk.hot{background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 30%,transparent);animation:pulse2 1.4s infinite;z-index:2}
+.lvtip{position:fixed;z-index:80;display:none;background:var(--ink);color:var(--panel);padding:7px 10px;border-radius:8px;font-size:12px;line-height:1.4;pointer-events:none;max-width:250px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.lvl{display:flex;justify-content:space-between;gap:10px;font-size:11px;color:var(--dim)}
+.lvl span:last-child{text-align:right}
+.lvn{font-size:12px;color:var(--warn);font-weight:600}.lvn:empty{display:none}
+.lvx{margin-top:2px}.lvx summary{cursor:pointer;color:var(--dim);list-style:none;padding:6px 0;font:600 11px var(--f-body);letter-spacing:.08em;text-transform:uppercase;min-height:32px}
+.lvx summary::-webkit-details-marker{display:none}.lvx summary::before{content:"+ ";font-weight:700}.lvx[open] summary::before{content:"- "}
+.lvxl{max-height:230px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.lvr{display:grid;grid-template-columns:62px 1fr auto;gap:8px;padding:3px 4px;border-radius:5px;color:var(--dim);font-size:12px;align-items:baseline}
+.lvr .p{font:500 12px var(--f-mono)}.lvr.maj{color:var(--ink)}.lvr.maj .p{font-weight:700}.lvr .d{font:500 11px var(--f-mono)}
+.lvr.px{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--ink);font-weight:600}
+.lvfn{font-size:10px;color:var(--dim);margin-top:6px;line-height:1.4}
+@media (max-width:560px){
+  body{font-size:15px}
+  .brand{font-size:24px}
+  .acts{width:100%}.acts .btn,.acts .tgl{flex:1 1 auto;justify-content:center;min-height:44px}
+  .btn,.tgl{min-height:44px}
+  .gr{padding:10px}.gr label{width:100%;justify-content:space-between;font-size:13px}
+  .inp{padding:6px 10px}.inp input{width:56px;font-size:16px}
+  .seg{width:100%}.seg button{flex:1;min-height:44px}
+  .gr .hint{margin-left:0;width:100%}
+  .close,.addb,.confirm .go,.confirm .no,.pick button{min-height:48px}
+  .cards{grid-template-columns:minmax(0,1fr)}
+  .tile .v{font-size:26px}
+  .sr{grid-template-columns:56px 1fr auto;min-width:0;padding:8px 4px}
+  .sr.hdr{display:none}
+  .sn{grid-row:1/3}.tr4{grid-column:2}.meta{display:flex;gap:10px;align-items:center;grid-column:2}.sr .b{grid-column:3;grid-row:1/3}
+  .sr .b button{min-height:44px;padding:0 12px}
+  .stab{overflow:visible}
+  .qty{flex-wrap:wrap}.qty button{width:40px;height:40px}
+  .tr{grid-template-columns:46px 1fr auto}.tr>span:nth-child(3){display:none}
+  .sh button{width:40px;height:40px}
+}
+.main>section:first-child{grid-area:cards}.main>.rail{grid-area:rail;grid-row:1/3}.closedWrap{grid-area:tape}
+.main{grid-template-areas:"cards rail" "tape rail";grid-template-rows:auto 1fr}
+@media (max-width:980px){.main{grid-template-areas:"cards" "rail" "tape";grid-template-rows:none}.main>.rail{grid-row:auto}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<style>
+/* open-trade tabs, James's page only: one card at a time, a tab for each open trade (James 2026-11-30) */
+.card[hidden],.otabs[hidden]{display:none}
+.main>section:first-child{min-width:0}
+.otabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;padding:0 2px;margin-bottom:-1px;position:relative;z-index:1}
+@media (hover:hover) and (pointer:fine){.otabs{scrollbar-width:thin}}
+.otab{flex:1 0 auto;min-width:104px;max-width:220px;min-height:62px;text-align:left;cursor:pointer;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:10px 10px 0 0;padding:7px 10px 6px;display:flex;flex-direction:column;gap:2px}
+.otab .t1{display:flex;align-items:center;gap:6px;font:700 17px/1 var(--f-disp);letter-spacing:.04em;white-space:nowrap}
+.otab .k{font:600 9px var(--f-body);letter-spacing:.08em;padding:2px 5px;border-radius:4px}
+.otab .k.call{background:var(--upBg);color:var(--up)}.otab .k.put{background:var(--downBg);color:var(--down)}.otab .k.auto{border:1px solid var(--accent);color:var(--accent)}
+.otab .v{font:600 15px var(--f-mono);white-space:nowrap}.otab .v.up{color:var(--up)}.otab .v.dn{color:var(--down)}.otab .v.flat{color:var(--dim)}
+.otab .f{display:flex;align-items:center;gap:6px;min-height:14px;font:600 10px var(--f-body);color:var(--warn);white-space:nowrap}
+.otab.warn{border-color:var(--warn)}
+.otab[aria-selected=true]{background:var(--panel);border-bottom-color:var(--panel);box-shadow:inset 0 3px 0 var(--accent)}
+.otabs:not([hidden])+.cards>.card{border-top-left-radius:4px;border-top-right-radius:4px}
+.sr .b button.armed{outline:2px solid var(--accent);outline-offset:1px;font-weight:700}
+.orow{display:grid;grid-template-columns:54px 1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.orow:first-child{border-top:0}
+a.btn{color:var(--ink);align-items:center;justify-content:center;min-height:44px}
+.orow .lb{font:600 11px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.orow .m{font:600 13px var(--f-mono);min-width:64px;text-align:right}
+.orow button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 13px var(--f-body);cursor:pointer}
+.orow button.ask{border-color:var(--down);color:var(--down)}
+.note2{font-size:12px;color:var(--dim);margin:14px 0 0;line-height:1.5}
+.cal{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:18px}
+.cal .ch2{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin-bottom:10px}
+.cal .ch2 h2{margin:0;font:700 18px var(--f-disp);letter-spacing:.1em;text-transform:uppercase}
+.cal .mt{font:600 15px var(--f-mono)}.cal .ms{color:var(--dim);font-size:12px}
+.cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(64px,.9fr);gap:4px}
+.cg .dh{font:600 11px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:center;padding:2px 0}
+.cg .d{min-height:62px;border:1px solid var(--line);border-radius:8px;padding:4px 6px;display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--dim)}
+.cg .d.off{opacity:.35}.cg .d.today{outline:2px solid var(--accent)}
+.cg .d b{font:600 13px var(--f-mono)}.cg .d .n{font-size:10px}
+.cg .d.up{background:var(--upBg)}.cg .d.dn{background:var(--downBg)}
+.cg .w{min-height:62px;border:1px dashed var(--line);border-radius:8px;padding:4px 6px;display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--dim)}
+.cg .w b{font:600 13px var(--f-mono)}
+.up{color:var(--up)}.dn{color:var(--down)}
+@media (max-width:640px){.cg{gap:3px;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(50px,1.1fr)}.cg .d,.cg .w{padding:3px 2px;min-height:50px;overflow:hidden}.cg .d b,.cg .w b{font-size:10px;letter-spacing:-.03em;white-space:nowrap}.cg .usd{display:none}.cg .d .n{display:none}.cg .dh{font-size:9px;letter-spacing:0}}
+.histline{font-size:12px;color:var(--dim);margin:6px 2px 0}
+@media (max-width:640px){.orow{grid-template-columns:44px 1fr auto}.orow .m{display:none}}
+</style>
+<style>
+/* LIGHT DECK (James 2026-12-05: chose mockup 3, light only, "go push now"). Every rule here starts with body.v3. The page script adds that class only on James's deck (never /son or /gf) and not when the address has old=1, so the previous look stays reachable with &old=1 until James approves. Display only: no id, endpoint or behaviour changes. */
+body.v3{--bg:#f0f3f6;--panel:#ffffff;--panel2:#f5f7fa;--line:#dde5ec;--ink:#0f1c26;--text:#0f1c26;--dim:#566b7b;--up:#0b8f55;--down:#cc2d44;--warn:#a26200;--accent:#1c6fc4;--upBg:rgba(11,143,85,.10);--downBg:rgba(204,45,68,.09);--shadow:0 1px 2px rgba(15,28,38,.05);color-scheme:light}
+/* sentence-case labels, no tracked capitals, no pulsing status dot */
+body.v3 .brand{font:700 20px/1 var(--f-body);letter-spacing:-.01em;text-transform:none}
+body.v3 .pill{letter-spacing:0;text-transform:none;font-weight:500}
+body.v3 .pill.live::before{animation:none}
+body.v3 .clock{font-size:13px}
+body.v3 .btn,body.v3 .tgl,body.v3 .seg button,body.v3 .close,body.v3 .addb,body.v3 .confirm .go,body.v3 .confirm .no,body.v3 .pick button{letter-spacing:0;text-transform:none}
+body.v3 .btn{border-radius:6px;font:600 13px var(--f-body);padding:8px 12px;background:var(--panel2)}
+body.v3 .btn.on,body.v3 .lvb.near,body.v3 .seg button.on{color:#fff}
+body.v3 .tgl{border-radius:6px;padding:4px 12px 4px 6px;font:600 13px var(--f-body)}
+body.v3 .tgl i::after{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+body.v3 .banner,body.v3 .mockflag{border-radius:6px}
+body.v3 .hd h2,body.v3 .sh b,body.v3 .cal .ch2 h2{font:600 15px var(--f-body);letter-spacing:0;text-transform:none}
+body.v3 .t3head .k,body.v3 .tile .k,body.v3 .ascore .k,body.v3 .goals .gl,body.v3 .t3p h4,body.v3 .facts small,body.v3 .lvx summary,body.v3 .pick .lab,body.v3 .sr.hdr,body.v3 .sw,body.v3 .lvb,body.v3 .flh b,body.v3 .orow .lb,body.v3 .cg .dh{letter-spacing:0;text-transform:none}
+body.v3 .t3head .k{font:500 13px var(--f-body)}
+/* scoreboard: one panel, the headline on the left, the books in a grid on the right */
+body.v3 .t3{gap:0;grid-template-columns:minmax(280px,360px) minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
+body.v3 .t3head{grid-column:1;grid-row:1;flex-direction:column;align-items:flex-start;gap:6px;padding:16px 18px;border-right:1px solid var(--line)}
+body.v3 .t3head .v{font:500 44px/1 var(--f-mono)}
+body.v3 .t3al{grid-column:1;grid-row:2;margin:0 18px 16px;border:1px solid var(--warn);border-radius:6px;background:color-mix(in srgb,var(--warn) 12%,var(--panel));font:500 13px/1.4 var(--f-body);padding:8px 10px}
+body.v3 .t3g{grid-column:2;grid-row:1/3;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line)}
+body.v3 .t3c{border:0;border-radius:0;box-shadow:none}
+body.v3 .t3c.hit{box-shadow:inset 0 0 0 2px var(--warn)}
+body.v3 .t3c .hd b{letter-spacing:0;font-weight:600}
+body.v3 .t3c .pl{letter-spacing:0;font-weight:500}
+body.v3 .t3c .pn{font-weight:500;font-size:28px}
+body.v3 .t3c .br{height:4px}
+body.v3 .t3p{grid-column:1/-1;border:0;border-top:1px solid var(--line);border-radius:0}
+body.v3 .t3more{border-radius:8px;box-shadow:var(--shadow)}
+body.v3 .tile,body.v3 .ascore,body.v3 .goals{border-radius:8px;box-shadow:var(--shadow)}
+body.v3 .tile .v{font-weight:500}
+@media (max-width:980px){body.v3 .t3{grid-template-columns:minmax(0,1fr)}body.v3 .t3head,body.v3 .t3al,body.v3 .t3g{grid-column:1;grid-row:auto}body.v3 .t3head{border-right:0;border-bottom:1px solid var(--line)}body.v3 .t3g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){body.v3 .t3g{grid-template-columns:minmax(0,1fr)}body.v3 .t3head .v{font-size:38px}}
+/* panels and open-trade cards */
+body.v3 .gr,body.v3 .rail,body.v3 .tape,body.v3 .cal,body.v3 .empty,body.v3 .card{border-radius:8px}
+body.v3 .gr,body.v3 .rail,body.v3 .tape,body.v3 .cal,body.v3 .card{box-shadow:var(--shadow)}
+body.v3 .card.pos{background:var(--panel);border-left:3px solid var(--up)}
+body.v3 .card.neg{background:var(--panel);border-left:3px solid var(--down)}
+body.v3 .sym{font:700 26px/1 var(--f-body);letter-spacing:-.01em}
+body.v3 .side{letter-spacing:0;font-weight:600}
+body.v3 .pl .amt{font-weight:500;font-size:40px}
+body.v3 .empty b{font:600 18px var(--f-body);letter-spacing:0;text-transform:none}
+body.v3 .sn b{font:700 16px var(--f-body);letter-spacing:0}
+body.v3 .otab{border-radius:6px 6px 0 0}
+body.v3 .otab .t1{font:700 15px/1 var(--f-body);letter-spacing:0}
+body.v3 .otab .k{letter-spacing:0}
+body.v3 .cg .d,body.v3 .cg .w{border-radius:5px}
+</style>
+<!--WEB-->
+<div class="wrap">
+  <header class="top">
+    <div class="brand">Trade Deck <span class="pill paper" id="whoPill">Paper account</span><span class="pill live" id="livePill">Connecting</span></div>
+    <div class="clock"><b id="clk">--:--:--</b> ET<span id="mkt" hidden>Connecting</span></div>
+    <div class="acts">
+      <a class="btn neutral" id="guide" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:none">Trading guide</a>
+      <a class="btn neutral" id="classic" href="/city" style="text-decoration:none;display:none">Classic city</a>
+      <button class="tgl neutral" id="autoOn" type="button" role="switch" aria-checked="false" title="Auto trading (paper), for today only. Starts off every new day." style="display:none"><i></i><span id="autoState">Auto off</span></button>
+      <button class="tgl neutral" id="cskOn" type="button" role="switch" aria-checked="false" title="Automatic entries from the CSK strategy, for today only. Starts off every new day." style="display:none"><i></i><span id="cskState">CSK off</span></button>
+      <button class="btn warn" id="stopDay" type="button">Stop for the day</button>
+      <button class="btn danger" id="closeAll" type="button">Close all</button>
+    </div>
+  </header>
+  <div class="banner" id="banner"></div>
+  <div class="banner show" id="neterr" style="display:none">Cannot reach the server. The numbers below may be old.</div>
+
+  <section class="score" aria-label="Today">
+    <div class="t3" id="t3" style="display:none">
+      <div class="t3head"><div><div class="k">Manual + Auto + CSK today</div><div class="v num" id="t3All">$0</div></div><div class="sp" id="t3Sp"></div></div>
+      <div class="t3al" id="t3Al" role="status" aria-live="polite" style="display:none"></div>
+      <div class="t3g">
+      <div class="t3c" id="t3M"><div class="hd"><b>MANUAL</b><span class="pl" id="t3MSt"></span></div><div class="pn num" id="t3MP">$0</div><div class="br"><i id="t3MB" style="width:0"></i></div>
+        <div class="rw"><span id="t3MGL">Goal</span><b id="t3MG"></b></div><div class="rw"><span>Closed / open now</span><b id="t3MCo"></b></div><div class="rw"><span>Trades · win rate</span><b id="t3MTr"></b></div><div class="rw"><span id="t3MAL">Avg per day</span><b id="t3MAv"></b></div></div>
+      <div class="t3c" id="t3A"><div class="hd"><b>AUTO</b><span class="pl" id="t3ASt"></span></div><div class="pn num" id="t3AP">$0</div><div class="br"><i id="t3AB" style="width:0"></i></div>
+        <div class="rw"><span id="t3AGL">Goal</span><b id="t3AG"></b></div><div class="rw"><span>Closed / open now</span><b id="t3ACo"></b></div><div class="rw"><span>Trades · win rate</span><b id="t3ATr"></b></div><div class="rw"><span id="t3AAL">Avg per day</span><b id="t3AAv"></b></div></div>
+      <div class="t3c" id="t3C"><div class="hd"><b>CSK</b><span class="pl" id="t3CSt"></span></div><div class="pn num" id="t3CP">$0</div><div class="br"><i id="t3CB" style="width:0"></i></div>
+        <div class="rw"><span id="t3CGL">Goal</span><b id="t3CG"></b></div><div class="rw"><span>Closed / open now</span><b id="t3CCo"></b></div><div class="rw"><span>Trades · win rate</span><b id="t3CTr"></b></div><div class="rw"><span id="t3CAL">Avg per day</span><b id="t3CAv"></b></div></div>
+      <div class="t3c" id="t3D"><div class="hd"><b>IRON CONDOR</b><span class="pl" id="t3DSt"></span></div><div class="pn num" id="t3DP">$0</div>
+        <div class="rw"><span>Entry window (ET)</span><b id="t3DW"></b></div><div class="rw"><span>Closed / open now</span><b id="t3DCo"></b></div><div class="rw"><span>Trades · win rate</span><b id="t3DTr"></b></div><div class="rw"><span id="t3DAL">Avg per day</span><b id="t3DAv"></b></div></div>
+      <div class="t3c" id="t3S"><div class="hd"><b>SPY SCALPER</b><span class="pl" id="t3SSt"></span></div><div class="pn num" id="t3SP">$0</div>
+        <div class="rw"><span>Signal window (ET)</span><b id="t3SW"></b></div><div class="rw"><span>Closed / open now</span><b id="t3SCo"></b></div><div class="rw"><span>Trades · win rate</span><b id="t3STr"></b></div><div class="rw"><span>Signals · fills</span><b id="t3SSg"></b></div><div class="rw"><span id="t3SAL">Avg per day</span><b id="t3SAv"></b></div></div>
+      <div class="t3c" id="t3W"><div class="hd"><b>WHEEL (Moomoo paper)</b><span class="pl" id="t3WSt"></span></div><div class="pn num" id="t3WP">$0</div>
+        <div class="rw"><span>Account balance (virtual)</span><b id="t3WAc"></b></div><div class="rw"><span>Closed / open positions only</span><b id="t3WCo"></b></div><div class="rw"><span>Kept from puts already ended, net of mark gaps</span><b id="t3WEn"></b></div><div class="rw"><span>Cycles open · closed</span><b id="t3WCy"></b></div><div class="rw"><span>Premium collected</span><b id="t3WPr"></b></div><div class="rw"><span>Snapshot taken</span><b id="t3WUp"></b></div></div>
+      </div>
+      <div class="t3p"><h4 id="t3PH">Open positions</h4><div id="t3Pos"></div></div>
+    </div>
+    <details class="t3more guest" id="t3More" open><summary>More: running totals, manual goal ladder, Auto and CSK detail</summary><div class="score">
+    <div class="ascore r3" id="runTot" role="group" aria-label="Running totals" style="display:none">
+      <div class="ah"><span class="pill paper">Running totals</span><span class="s" id="rtS">closed trades on every day on record, plus today so far</span></div>
+      <div class="af"><div class="k">Manual</div><div class="v num" id="rtM">$0</div><div class="s" id="rtMS"></div></div>
+      <div class="af"><div class="k">Auto</div><div class="v num" id="rtA">$0</div><div class="s" id="rtAS"></div></div>
+      <div class="af"><div class="k">CSK</div><div class="v num" id="rtC">$0</div><div class="s" id="rtCS"></div></div>
+    </div>
+    <div class="tile big"><div class="k">Today total</div><div class="v num" id="tTotal">$0</div><div class="s" id="tTotalS">realized + open</div></div>
+    <div class="tile"><div class="k">Open now</div><div class="v num" id="tOpen">$0</div><div class="s" id="tOpenS">0 positions</div></div>
+    <div class="tile"><div class="k">Closed today</div><div class="v num" id="tReal">$0</div><div class="s" id="tRealS">0 trades</div></div>
+    <div class="tile"><div class="k">Win rate</div><div class="v num" id="tWin">--</div><div class="s" id="tWinS">of closed trades</div></div>
+    <div class="goals">
+      <span class="gl">Daily goal</span>
+      <div class="ladder" id="ladder"></div>
+      <div class="gbar"><i id="gfill" style="width:0"></i></div>
+      <span class="gtxt" id="gtxt"></span>
+    </div>
+    <div class="ascore" id="autoScore" role="group" aria-label="Auto scoreboard" style="display:none">
+      <div class="ah"><span class="pill paper">AUTO</span><span class="s" id="aState">Off today</span><span class="s gh" id="aGoal"></span></div>
+      <div class="af"><div class="k">Auto today</div><div class="v num" id="aTotal">$0</div><div class="s">realized + open</div></div>
+      <div class="af"><div class="k">Auto open now</div><div class="v num" id="aOpen">$0</div><div class="s" id="aOpenS">0 positions</div></div>
+      <div class="af"><div class="k">Auto closed today</div><div class="v num" id="aReal">$0</div><div class="s" id="aRealS">0 trades</div></div>
+      <div class="af"><div class="k">Auto win rate</div><div class="v num" id="aWin">--</div><div class="s" id="aWinS">of closed trades</div></div>
+    </div>
+    <div class="ascore" id="cskScore" role="group" aria-label="CSK scoreboard" style="display:none">
+      <div class="ah"><span class="pill paper">CSK</span><span class="s" id="cState">Off today</span><span class="s gh" id="cGoal"></span></div>
+      <div class="af"><div class="k">CSK today</div><div class="v num" id="cTotal">$0</div><div class="s">realized + open</div></div>
+      <div class="af"><div class="k">CSK open now</div><div class="v num" id="cOpen">$0</div><div class="s" id="cOpenS">0 positions</div></div>
+      <div class="af"><div class="k">CSK closed today</div><div class="v num" id="cReal">$0</div><div class="s" id="cRealS">0 trades</div></div>
+      <div class="af"><div class="k">CSK win rate</div><div class="v num" id="cWin">--</div><div class="s" id="cWinS">of closed trades</div></div>
+    </div>
+    <div class="ascore" id="orbScore" role="group" aria-label="ORB15 scoreboard" style="display:none">
+      <div class="ah"><span class="pill paper">ORB15</span><span class="s" id="oState">Off today</span></div>
+      <div class="af"><div class="k">ORB15 today</div><div class="v num" id="oTotal">$0</div><div class="s">realized + open</div></div>
+      <div class="af"><div class="k">ORB15 open now</div><div class="v num" id="oOpen">$0</div><div class="s" id="oOpenS">0 positions</div></div>
+      <div class="af"><div class="k">ORB15 closed today</div><div class="v num" id="oReal">$0</div><div class="s" id="oRealS">0 trades</div></div>
+      <div class="af"><div class="k">ORB15 win rate</div><div class="v num" id="oWin">--</div><div class="s" id="oWinS">of closed trades</div></div>
+      <div class="s" id="oSyms" style="grid-column:1/-1"></div>
+      <div class="s" id="oList" style="grid-column:1/-1"></div>
+    </div>
+    </div></details>
+  </section>
+  <div class="histline" id="hist"></div><div class="histline" id="allDay"></div><div class="histline" id="autoLine" style="display:none"></div>
+
+  <div class="main">
+    <section>
+      <div class="gr" id="gr">
+        <button class="tgl" id="grOn" type="button" role="switch" aria-checked="true"><i></i><span id="grState">Guardrails on</span></button>
+        <label>Sell if a trade is down <span class="inp">&minus;<input id="grStop" type="number" min="5" max="90" step="5" value="30" aria-label="Loss percent">%</span></label>
+        <span class="seg" role="group" aria-label="What happens at the gain"><button type="button" data-m="trail" class="on">Trail the gain</button><button type="button" data-m="close">Close all at gain</button></span>
+        <label><span id="grAtL">once up</span> <span class="inp">+<input id="grTarget" type="number" min="10" max="1000" step="10" value="100" aria-label="Gain percent">%</span></label>
+        <label id="grTrailL">then sell if it falls <span class="inp"><input id="grTrail" type="number" min="5" max="60" step="5" value="25" aria-label="Trail percent">%</span> from its best</label>
+        <span class="hint">Changes apply to every open trade right away.</span>
+      </div>
+      <div class="card pv" id="pv" hidden></div>
+      <style>
+.lb{margin:0 0 14px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:block}
+.lb summary{cursor:pointer;font-weight:800}.lb summary span{font-weight:500;color:var(--dim);font-size:12px;margin-left:8px}
+.lbg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;margin-top:8px}
+.lbh{display:flex;justify-content:space-between;font-size:15px}
+.lbm{text-align:center;font-weight:800;font-size:19px;border-radius:7px;padding:7px;margin:4px 0;background:var(--panel2)}
+.lbm small{display:block;font-weight:500;font-size:12px}.lb .up{background:var(--upBg);color:var(--up)}.lb .no{background:var(--panel2);color:var(--ink)}
+.lb table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}.lb td{padding:1px 4px;white-space:nowrap}
+.lb td:first-child{text-align:right;width:42%}.lb td.p{text-align:center;width:18%}.lb tr.w{background:var(--panel2);font-weight:700}
+.lb tr.now td{text-align:center;color:var(--accent);border-top:2px solid var(--accent);border-bottom:2px solid var(--accent)}
+.lb i{display:inline-block;height:9px;border-radius:2px;vertical-align:middle}.lb i.a{background:var(--down)}.lb i.b{background:var(--up)}
+.lb .note{margin-top:8px}</style>
+<style>
+.fp{margin:0 0 14px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.fp h3{margin:0 0 6px;font-size:14px}.fp h3 span{font-weight:500;color:var(--dim);font-size:12px;margin-left:8px}
+.fr{display:grid;grid-template-columns:44px auto 1fr;gap:4px 10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.fs{font-size:15px}.fb{font-weight:800;border-radius:6px;padding:4px 10px}.fb.up{background:var(--upBg);color:var(--up)}.fb.dn{background:var(--downBg);color:var(--down)}
+.ft{font-size:12px;color:var(--dim)}.ft b{color:var(--ink)}
+.fl{grid-column:1/-1;position:relative;height:10px;margin:4px 6px 0}.fl i{position:absolute;top:2px;height:6px}.fl i.lo{left:0;background:var(--down);opacity:.35}.fl i.hi{background:var(--up);opacity:.35}
+.fl em{position:absolute;top:0;width:10px;height:10px;margin-left:-5px;background:var(--warn);transform:rotate(45deg)}
+.fl u{position:absolute;top:-1px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--ink);border:2px solid var(--panel)}
+.fk{grid-column:1/-1;display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
+.lb tr.fx{background:rgba(162,98,0,.14);font-weight:700}</style>
+<div class="fp"><h3>Gamma flip (estimate)<span>PREVIEW, invented numbers &middot; yesterday's open interest &middot; untested theory</span></h3><div class="fr"><b class="fs">SPY</b><span class="fb up">&#9650; ABOVE FLIP</span><span class="ft">flip <b class="num">724.10</b> &middot; price 0.17 above it &middot; calmer: bounces and fades more likely</span><div class="fl"><i class="lo" style="width:45.5%"></i><i class="hi" style="left:45.5%;width:54.5%"></i><em style="left:45.5%" title="gamma flip"></em><u style="left:46.3%" title="price"></u></div><div class="fk"><span>put wall 715</span><span>&#9670; flip &nbsp; &#9679; price</span><span>call wall 735</span></div></div><div class="fr"><b class="fs">QQQ</b><span class="fb dn">&#9660; BELOW FLIP</span><span class="ft">flip <b class="num">647.50</b> &middot; price 1.48 below it &middot; faster: moves tend to run further</span><div class="fl"><i class="lo" style="width:68.2%"></i><i class="hi" style="left:68.2%;width:31.8%"></i><em style="left:68.2%" title="gamma flip"></em><u style="left:54.7%" title="price"></u></div><div class="fk"><span>put wall 640</span><span>&#9670; flip &nbsp; &#9679; price</span><span>call wall 651</span></div></div></div>
+<details class="lb" open><summary>Live book<span>PREVIEW, invented numbers &middot; from the panel on this PC &middot; untested ideas, your decision</span></summary>
+<div class="lbg"><div><div class="lbh"><b>SPY</b><span class="num">724.27</span></div><div class="lbm up">&#9650; BUY OPPORTUNITY 724.25<small>Support is holding. Wrong if price drops under this level.</small></div><table><tr class=""><td></td><td class="p">724.40</td><td><i class="a" style="width:16px"></i> 2,400</td></tr><tr class="w"><td></td><td class="p">724.35</td><td><i class="a" style="width:60px"></i> 18,500 CEILING</td></tr><tr class=""><td></td><td class="p">724.30</td><td><i class="a" style="width:16px"></i> 2,400</td></tr><tr class="now"><td colspan="3" style="text-align:center;width:auto">price 724.27</td></tr><tr class="w"><td>SUPPORT 16,900 <i class="b" style="width:60px"></i></td><td class="p">724.25</td><td><b class="up">&#9650; BUY</b></td></tr><tr class=""><td>2,100 <i class="b" style="width:16px"></i></td><td class="p">724.20</td><td></td></tr><tr class=""><td>2,100 <i class="b" style="width:16px"></i></td><td class="p">724.10</td><td><b style="color:var(--warn)">&#9670; GAMMA FLIP</b></td></tr></table></div><div><div class="lbh"><b>QQQ</b><span class="num">611.52</span></div><div class="lbm no">NOTHING TO DO<small>price is not at a wall</small></div><table><tr class=""><td></td><td class="p">611.65</td><td><i class="a" style="width:16px"></i> 2,400</td></tr><tr class="w"><td></td><td class="p">611.60</td><td><i class="a" style="width:60px"></i> 18,500 CEILING</td></tr><tr class=""><td></td><td class="p">611.55</td><td><i class="a" style="width:16px"></i> 2,400</td></tr><tr class="now"><td colspan="3" style="text-align:center;width:auto">price 611.52</td></tr><tr class=""><td>2,100 <i class="b" style="width:16px"></i></td><td class="p">611.50</td><td></td></tr><tr class=""><td>2,100 <i class="b" style="width:16px"></i></td><td class="p">611.45</td><td></td></tr><tr class="w"><td>SUPPORT 16,900 <i class="b" style="width:60px"></i></td><td class="p">611.40</td><td></td></tr></table></div></div><div class="note">Blank or &quot;refused to connect&quot;? Start the panel on this PC. Works only on this computer.</div></details>
+      <div class="hd"><h2>Open trades</h2><span id="openCount"></span></div>
+      <div class="otabs" id="otabs" role="tablist" aria-label="Open trades" hidden></div>
+      <div class="cards" id="cards"></div>
+      <div id="othersWrap" style="display:none;margin-top:18px"><div class="hd"><h2>Other books</h2><span>strategy trades, read and close only</span></div><div class="tape" id="others"></div></div>
+    </section>
+    <aside class="rail sbox" id="sbox" aria-label="Signals and entry">
+      <div class="sh"><b>Signals</b><span class="sum" id="sgSum"></span><button type="button" id="sgFold" aria-label="Fold the signal list" title="Fold or open the list">&#9662;</button></div>
+      <div class="qty">Contracts
+        <button type="button" id="qm" aria-label="Fewer">&minus;</button><output id="qv">1</output><button type="button" id="qp" aria-label="More">+</button>
+        <span style="margin-left:auto">tap CALL or PUT twice to buy</span>
+      </div>
+      <div class="pvn" id="pvHint" hidden>Tap a ticker name to see its chart before you buy.</div>
+      <div class="stab">
+        <div class="sr hdr"><span>Ticker</span><span title="VWAP, ORB, EMA, MACD. 3 of 4 the same way sets the trend. The arrow is the overall momentum: green up, red down, slash = neutral or mixed.">Trend</span><span title="First half hour (SPY and QQQ only)">H&frac12;</span><span title="Stretch: RSI or Bollinger says price already ran too far">&#9873;</span><span></span><span></span></div>
+        <div id="tickers"></div>
+      </div>
+      <div class="note">Pips: V = VWAP, O = opening range, E = EMA 9/21, M = MACD. Green = up, red = down, grey = flat. &#9873; = RSI or Bollinger stretched (&#9650; ran up, &#9660; ran down). LATE = trend agrees but is already stretched, WATCH = split trend but stretched. Display only, not advice or a tested edge (bt38: lit rows did not beat costs).</div>
+    </aside>
+    <section class="closedWrap"><div class="hd"><h2>Closed today</h2><span id="closedCount"></span></div>
+      <div class="tape" id="tape"></div></section>
+  </div>
+  <section class="cal" id="cal" aria-label="Calendar"><div class="ch2"><h2 id="calT">Calendar</h2><span class="mt" id="calM"></span><span class="ms" id="calS"></span><span class="ms" id="calX"></span></div><div class="cg" id="calG"></div><div class="ms" style="margin-top:8px" id="calN"></div></section>
+  <p class="note2">Paper trading only: simulated fills at the ask and the bid from Robinhood option quotes, no orders are sent to any broker. Prices refresh about every 20 seconds. Stops and guardrails run on the server only while it is running; there is no broker-held stop. Support and resistance lines are plain reference prices (prior-day, opening-range, VWAP, day high and low), not a tested edge.</p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+
+<body class="v3">
