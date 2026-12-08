@@ -7,6 +7,9 @@ This file is the "where are we right now" snapshot. For strategy specs see STRAT
 ## 2026-12-08 - Live book panel, deck box and gamma flip strip (James)
 Panel `python tools/book_panel.py` (this PC only). Deck box and flip strip push after the close. To check after deploy: James clicks Chrome's Allow once and the box loads (not verified); on 2026-12-09 about 08:05 ET a `gex_day` log line and kv `gex:2026-12-09` with `pre` (real option IV before the open is not verified). See `book-panel.md`. Exclude market holidays when the gamma record is studied.
 
+## 2026-12-08 - Deployed: deck live book, gamma flip, AUTO v2/v3 (James: "push now")
+Commit 6d358e2 live 11:42 ET; `BOOK_FEED_KEY` set by James; panel reported "feed to the server: ok"; first v3 trade 11:43 ET (-$16). Still unchecked: the deck boxes by eye, Chrome's Allow for the live book, a pre-open `gex_day` line (2026-12-09), a v2 entry.
+
 ## 2026-12-08 - Live book vs AUTO, watch-only (James "yes" to recording)
 Panel snapshots recording since 11:08 ET. `book-auto-shadow-spec.md` approved and frozen. AUTO v2 and v3 built (`auto-v2-v3-spec.md`); they trade only after James sets `BOOK_FEED_KEY` in Render and on this PC and turns Auto on, with the panel running. A day counts only if OpenD and the panel run through market hours.
 
