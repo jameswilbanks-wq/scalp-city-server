@@ -746,6 +746,21 @@ function orb15Sig(s) {
   const e = nowET(), today = bars.filter(b => b.day === e.day);
   return Orb15.find(today); // scans the whole day for the first breakout candle (orb15.js); a stale one is logged as a skip below, not lost silently
 }
+/* ORB-MID (James 2026-12-08: "the idea to offer midpoint is valid so let's give that a try"). Offers the midpoint for ORB_MID_MS on ORB entries, target exits and the 15:30 flat. Simulated fill only when the other side reaches the offer
+   (buy: ask <= limit; sell: bid >= limit) on a quote at most 15 s old; otherwise the price then showing is taken, so no trade is skipped. Stops and manual closes are immediate, as before. Never throws. */
+const ORB_MID_MS = 10000;
+async function orbMidFill(inst, side, limit, px) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ORB_MID_MS) {
+    await new Promise(res => setTimeout(res, 2000));
+    try {
+      const z = ((await rh('get_option_quotes', { instrument_ids: [inst] })).results || [])[0], q = z && z.quote; if (!q) continue;
+      const now = side === 'buy' ? +q.ask_price : +q.bid_price; if (!(now > 0)) continue; px = now;
+      if ((!q.updated_at || Date.now() - Date.parse(q.updated_at) <= 15000) && (side === 'buy' ? now <= limit + 1e-9 : now >= limit - 1e-9)) return { px: limit, via: 'mid', ms: Date.now() - t0 };
+    } catch (e) {}
+  }
+  return { px, via: 'market', ms: Date.now() - t0 };
+}
 async function orbLook() {
   const r = P.rec; if (!ORB_ON || !r || r.shut || !marketOpen(Date.now())) return;
   r.orbk = r.orbk || { open: [], trades: [], pnl: 0, done: {} };
@@ -767,8 +782,12 @@ async function orbLook() {
     if (pk.why) { logSignal(s, sig, inf.bar.c, 'skipped', 'orb5: ' + pk.why); continue; }
     { const corr = ORB_CAP_ON ? corrCapBlocks(r, s, (pk.ask || 0) * 100 * ORB_QTY) : null; if (corr) { logSignal(s, sig, inf.bar.c, 'skipped', 'orb5: would push ' + s + '-group open risk to $' + corr.next.toFixed(0) + ', over the $' + CORR_CAP_USD + ' correlation cap'); continue; } }
     const risk = Math.abs(inf.bar.c - sig.stopPx);
-    r.orbk.open.push({ sym: s, dir: sig.dir, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, t0: Date.now(), sigT: inf.bar.t, entryAsk: pk.ask, entryBid: pk.bid, entryU: inf.bar.c, qAge: pk.qAge, stopU: sig.stopPx, tgtU: inf.bar.c + sig.dir * ORB_R * risk, riskU: Math.round(risk * 100) / 100, trig: 'orb5', orbV: ORB_MODE, be: ORB_BE, peak: pk.bid, iv: pk.iv, delta: pk.delta, flatMin: ORB_MODE === '15' ? 930 : CFG.dte === 0 ? 935 : 950, qty: ORB_QTY, rngPct: inf.bar.c ? Math.round(risk / inf.bar.c * 100000) / 1000 : null });
-    logSignal(s, sig, inf.bar.c, 'entered', 'orb' + ORB_MODE + ' ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' x' + ORB_QTY + ' @ ask $' + pk.ask.toFixed(2) + ', stop ' + sig.stopPx.toFixed(2) + ', target ' + (inf.bar.c + sig.dir * ORB_R * risk).toFixed(2));
+    const pos = { sym: s, dir: sig.dir, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, t0: Date.now(), sigT: inf.bar.t, entryAsk: pk.ask, entryBid: pk.bid, entryU: inf.bar.c, qAge: pk.qAge, stopU: sig.stopPx, tgtU: inf.bar.c + sig.dir * ORB_R * risk, riskU: Math.round(risk * 100) / 100, trig: 'orb5', orbV: ORB_MODE, be: ORB_BE, peak: pk.bid, iv: pk.iv, delta: pk.delta, flatMin: ORB_MODE === '15' ? 930 : CFG.dte === 0 ? 935 : 950, qty: ORB_QTY, rngPct: inf.bar.c ? Math.round(risk / inf.bar.c * 100000) / 1000 : null };
+    const enter = f => { if (P.rec !== r) return; if (f) { pos.entryAsk = f.px; pos.fillIn = f.via; pos.fillInMs = f.ms; pos.t0 = Date.now(); } r.orbk.open.push(pos); logSignal(s, sig, pos.entryU, 'entered', 'orb' + ORB_MODE + ' ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' x' + ORB_QTY + ' @ $' + pos.entryAsk.toFixed(2) + (pos.fillIn ? ' (' + pos.fillIn + ')' : '') + ', stop ' + sig.stopPx.toFixed(2) + ', target ' + pos.tgtU.toFixed(2)); saveRec(); };
+    const mid = pk.bid > 0 && pk.ask > pk.bid ? Math.floor((pk.bid + pk.ask) * 50 + 1e-6) / 100 : null; // whole cents, rounded toward the bid
+    if (mid === null) { enter(null); continue; }
+    pos.signalAsk = pk.ask;
+    orbMidFill(pk.inst, 'buy', mid, pk.ask).then(enter).catch(e => { P.orbErr = String(e && e.message || e).slice(0, 120); }); // not awaited: the tick keeps managing the other books. shortcut: a restart inside the 10 s wait drops that day's entry
   }
   saveRec();
 }
@@ -784,13 +803,17 @@ async function manageOrb(fast) { // fast === true only from fastOrb (James 2026-
       p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {} // open-position price log, logging only (openlog.js)
       try { if (OFL) OFL.note(P.rec && P.rec.day, p, bid, +q.ask_price, q.updated_at); } catch (e) {} // ORB15 fast price log (every check, with the quote's own timestamp), logging only (orb_fastlog.js)
       if (p.be && !p.beT) { for (const x of (P.bars[p.sym] || [])) { if (x.t <= p.sigT) continue; if (p.dir > 0 ? x.l <= p.stopU : x.h >= p.stopU) break; if (p.dir * ((p.dir > 0 ? x.h : x.l) - p.entryU) >= p.be * p.riskU) { p.stopU = p.entryU; p.beT = x.t; changed = true; break; } } } // break-even: from the bar AFTER the one that reached +0.5R
-      const reason = p.manual ? 'manual' : exitReason(p, {}, bid, P.info[p.sym], P.bars[p.sym]);
+      if (p.closing && !p.fill && !p.manual && Date.now() - p.closingAt < 3 * ORB_MID_MS) continue; // waiting on the midpoint offer; after a restart the wait lapses and it sells at the bid
+      const reason = p.manual ? 'manual' : p.closing || exitReason(p, {}, bid, P.info[p.sym], P.bars[p.sym]);
       if (reason) {
-        const qty = p.qty || 1, pnl = Math.round((bid - p.entryAsk) * 10000 * qty) / 100;
+        const mid = bid > 0 && p.live.ask > bid ? Math.ceil((bid + p.live.ask) * 50 - 1e-6) / 100 : null; // whole cents, rounded toward the ask
+        if (!p.manual && !p.closing && (reason === 'orb target' || reason === 'eod') && mid !== null) { p.closing = reason; p.closingAt = Date.now(); p.trigBid = bid; changed = true; orbMidFill(p.inst, 'sell', mid, bid).then(f => { p.fill = f; }).catch(() => {}); continue; }
+        const px = p.fill && !p.manual ? p.fill.px : bid;
+        const qty = p.qty || 1, pnl = Math.round((px - p.entryAsk) * 10000 * qty) / 100;
         let exU = null, mfeU = null, maeU = null; try { const bb = (P.bars[p.sym] || []).filter(x => x.t > p.sigT); if (bb.length) { exU = bb[bb.length - 1].c; const hi = Math.max.apply(null, bb.map(x => x.h)), lo = Math.min.apply(null, bb.map(x => x.l)); mfeU = Math.round((p.dir > 0 ? hi - p.entryU : p.entryU - lo) * 100) / 100; maeU = Math.round((p.dir > 0 ? lo - p.entryU : p.entryU - hi) * 100) / 100; } } catch (e) {} // data for later exit work: underlying at exit, best and worst move since entry in the trade's favour (logging only)
-        ob.trades.push({ exitU: exU, mfeU, maeU, rngPct: p.rngPct, bidSz: q.bid_size === undefined ? null : +q.bid_size, sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, spreadIn: Math.round((p.entryAsk - p.entryBid) * 100) / 100, spreadOut: Math.round((p.live.ask - bid) * 100) / 100, delta: p.delta, iv: p.iv, pnl, peakBid: p.peak, reason: reason === 'stop' && p.beT ? 'breakeven' : reason, trig: 'orb5', inst: p.inst, orbV: p.orbV, qty, entryU: p.entryU, stopU: p.stopU, tgtU: p.tgtU, riskU: p.riskU, entryQAge: p.qAge, exitQAge: p.live.age, via: fast === true ? 'fast' : 'tick' });
+        ob.trades.push({ exitU: exU, mfeU, maeU, rngPct: p.rngPct, bidSz: q.bid_size === undefined ? null : +q.bid_size, sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: px, exitAsk: p.live.ask, fillIn: p.fillIn || null, fillInMs: p.fillInMs, signalAsk: p.signalAsk, fillOut: p.fill && !p.manual ? p.fill.via : null, trigBid: p.trigBid || bid, mktPnl: Math.round(((p.trigBid || bid) - (p.signalAsk || p.entryAsk)) * 10000 * qty) / 100, spreadIn: Math.round(((p.signalAsk || p.entryAsk) - p.entryBid) * 100) / 100, spreadOut: Math.round((p.live.ask - bid) * 100) / 100, delta: p.delta, iv: p.iv, pnl, peakBid: p.peak, reason: reason === 'stop' && p.beT ? 'breakeven' : reason, trig: 'orb5', inst: p.inst, orbV: p.orbV, qty, entryU: p.entryU, stopU: p.stopU, tgtU: p.tgtU, riskU: p.riskU, entryQAge: p.qAge, exitQAge: p.live.age, via: fast === true ? 'fast' : 'tick' });
         ob.pnl = Math.round((ob.pnl + pnl) * 100) / 100; ob.open = ob.open.filter(x => x !== p); changed = true;
-        try { if (OFL) OFL.exit(P.rec && P.rec.day, p, bid, reason, fast === true ? 'fast' : 'tick'); } catch (e) {} // exit marker in the fast price log, logging only
+        try { if (OFL) OFL.exit(P.rec && P.rec.day, p, px, reason, fast === true ? 'fast' : 'tick'); } catch (e) {} // exit marker in the fast price log, logging only
       }
     }
     if (fast !== true || changed) saveRec(); // the 20 s tick saves every time, as before; the fast loop only when a trade closed or break-even moved (live prices are kept in memory and saved by the next tick)

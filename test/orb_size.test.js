@@ -13,8 +13,9 @@ function build(o) {
     async () => ({ type: 'call', strike: 600, exp: '2026-12-07', inst: 'i1', ask: 2.0, bid: 1.95, qAge: 1000, iv: 0.2, delta: 0.5 }),
     (r, s, risk) => { calls.cap++; calls.capArg = risk; return o.block ? { cur: 500, next: 1500 } : null; },
     (s, sig, px, act, why) => P.rec.signals.push({ act, why }), () => {}, async () => ({ results: [{ quote: { instrument_id: 'i1', bid_price: o.bid === undefined ? 2.5 : o.bid, ask_price: 2.6, bid_size: 12, updated_at: new Date(Date.now()).toISOString() } }] }),
-    () => (o.exit === undefined ? 'target' : o.exit), { note() {} }, ms => new Date(ms).toISOString(), 800];
-  const names = ['P', 'CFG', 'ORB_ON', 'ORB_MODE', 'ORB_R', 'ORB_BE', 'ORB_QTY', 'ORB_CAP_ON', 'marketOpen', 'orb15Sig', 'pickContract', 'corrCapBlocks', 'logSignal', 'saveRec', 'rh', 'exitReason', 'OL', 'iso', 'CORR_CAP_USD'];
+    () => (o.exit === undefined ? 'target' : o.exit), { note() {} }, ms => new Date(ms).toISOString(), 800,
+    async (inst, side, limit, px) => ({ px, via: 'market', ms: 0 }), 10000];
+  const names = ['P', 'CFG', 'ORB_ON', 'ORB_MODE', 'ORB_R', 'ORB_BE', 'ORB_QTY', 'ORB_CAP_ON', 'marketOpen', 'orb15Sig', 'pickContract', 'corrCapBlocks', 'logSignal', 'saveRec', 'rh', 'exitReason', 'OL', 'iso', 'CORR_CAP_USD', 'orbMidFill', 'ORB_MID_MS'];
   const fns = new Function(...names, 'const nowET = () => ({ day: "d" }); ' + orbSrc + '\nreturn { orbLook, manageOrb };')(...vals);
   return { P, calls, fns };
 }

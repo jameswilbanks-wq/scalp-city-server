@@ -592,3 +592,6 @@ After he asked how to improve v3 entry and exit prices and heard the limit-order
 
 ## 2026-12-08 - ORB15 back to 1 contract (James)
 James, verbatim: "yes, let's go back to 1 contract on orb15." Render env `ORB_QTY=1` (was the code default 5) set after the close with no position open; code unchanged. The correlation cap stays off for ORB (`ORB_CAP` unset), as set on 2026-12-04.
+
+## 2026-12-08 - ORB15 offers the midpoint (James)
+James, verbatim: "the idea to offer midpoint is valid so lets give that a try. no need to build test cases." ORB15 entries, target exits and the 15:30 flat rest at the midpoint up to 10 s, then take the price showing (no trade skipped). Fills are simulated: the other side must reach the offer. Stops and manual closes unchanged. Trade rows add fillIn, fillOut, signalAsk, trigBid, mktPnl (old method). CSK needs no change: its Alpaca paper orders already start at the midpoint. The simulated CSK book stays at the natural price.

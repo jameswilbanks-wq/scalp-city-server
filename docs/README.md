@@ -59,3 +59,5 @@ Algo-lines notes and video summaries (`algo-levels.md`, `algo-lines-*`), CSK rev
 - Large local-only data (`harness_local/`, `gfb_data/`, `spy_quotes/`, `.venv-trsi/`, `.playwright-mcp/`) is gitignored and never deployed.
 
 Ordering: `DECISIONS.md` has the newest entry at the bottom; `PROJECT_STATE.md` has the newest at the top. Both are right; do not reorder.
+
+- `gamma-switch-proposal.md` - live-reacting paper book proposal (2026-12-08, not built). `goal-400-a-day-2026-12-08.md` - bot-book daily goal analysis.
