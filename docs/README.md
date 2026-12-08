@@ -9,6 +9,7 @@ Start with the core records, in order. Everything else is opened as the task nee
 | `DECISIONS.md` | Dated decisions, including James's yes/no on each change |
 | `book-panel.md` | Live order book panel, its messages, the deck box and the gamma flip strip |
 | `auto-v2-v3-spec.md` | AUTO v2 (book rules) and v3 (quick trades) paper books |
+| `profit-target-study-spec.md` | bt56: profit targets vs current ORB15 and AUTO exits (frozen 2026-12-08); brief in `profit-target-study-handoff.md` |
 | `book-auto-shadow-spec.md` | Frozen watch-only test: live book vs AUTO trades |
 | `STRATEGY_REGISTRY.md` | Every book and strategy: rules, status, run mode |
 | `RISK_POLICY.md` | Risk limits, caps, known gaps (no broker-resident option stops) |
