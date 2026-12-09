@@ -4,7 +4,7 @@ Run:  python tools/book_panel.py        then open http://127.0.0.1:8765
 Test: python tools/book_panel.py --selftest
 
 Moomoo OpenD on THIS computer, QUOTE connection only: no trade connection is ever opened and nothing here can place an order.
-Display and log only. With BOOK_FEED_KEY set it posts a small book summary to James's own server for the AUTO v2/v3 paper books; nothing else leaves this computer. The definitions below are our own choices and are NOT TESTED as a signal.
+Display and log only. With BOOK_FEED_KEY set it posts a small book summary (for the AUTO v2/v3 and Gamma switch paper books) and today's option volume by strike (for the chart lines) to James's own server; nothing else leaves this computer. The definitions below are our own choices and are NOT TESTED as a signal.
 """
 import datetime
 import json
