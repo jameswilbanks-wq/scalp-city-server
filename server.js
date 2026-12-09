@@ -1670,7 +1670,7 @@ async function manualEnterB(cfg, sym, side, qty, add) { // add (optional): t0 of
     if (total > MAN.maxTotal) return { ok: false, error: 'that would make ' + total + ' contracts open; the limit is ' + MAN.maxTotal + ' across all open trades' };
     const cost = Math.round(pk.ask * 100 * qty * 100) / 100;
     if (cost > MAN.maxCost) { const why = qty + 'x ' + sym + ' ' + pk.type + ' ' + pk.strike + ' costs $' + cost.toFixed(0) + ', over the $' + MAN.maxCost + ' per-order limit; try fewer contracts'; lg(sym, sig, px, 'skipped', 'on-demand ' + side + ': ' + why); saveRec(); return { ok: false, error: why }; }
-    const corr = cfg.guest ? null : corrCapBlocks(r, sym, cost); // a guest book is simulated and kept out of James's correlation cap
+    const corr = cfg.guest ? null : corrCapBlocks(r, sym, cost, !!same); // a guest book is simulated and kept out of James's correlation cap. Adding to a trade that is already open ignores the room held for unmade CSK entries (James 2026-12-09, option 3: the reserve refused his 1-contract add); the cap itself still applies
     if (corr) { const why = 'would push ' + sym + '-group open risk to $' + corr.next.toFixed(0) + ', over the $' + CORR_CAP_USD + ' correlation cap'; lg(sym, sig, px, 'skipped', 'on-demand ' + side + ': ' + why); saveRec(); return { ok: false, error: why }; }
     if (same) {
       mergeLot(same, pk, qty, now, px);

@@ -35,3 +35,4 @@ t('source guard: only the CSK entry check passes prio=true; every other book use
   const calls = SRC.split('\n').filter(l => /corrCapBlocks\(r, s,/.test(l)); assert.strictEqual(calls.length, 6, 'six call sites'); assert.strictEqual(calls.filter(l => /, true\)/.test(l)).length, 1); assert.ok(calls.find(l => /, true\)/.test(l)).includes("'call spread:"));
 });
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.error('FAIL ' + n + '\n' + (e && e.stack || e)); process.exitCode = 1; } } console.log(pass + '/' + tests.length + ' passed'); })();
+assert.ok(require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8').includes('corrCapBlocks(r, sym, cost, !!same)'), 'a manual add to an open trade ignores the CSK reserve (prio), a new manual trade still sees it');
