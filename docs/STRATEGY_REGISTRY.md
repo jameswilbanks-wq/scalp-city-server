@@ -313,3 +313,6 @@ Live-reacting book on the gamma side and the live order book. Rules and pause: d
 
 ## AUTO v1a (paper, forward only, from 2026-12-09)
 AUTO entries with +$50 take, -$10 cut and a +$150 daily shut-off. Journal `auto1ak`. See DECISIONS 2026-12-08.
+
+## 9AM sweep book `9am` (paper, forward only, from 2026-12-09 pushed after the close)
+First-hour (09:30-10:30 ET) range sweep then displacement, both directions, SPY and QQQ. Rules and entry/stop/target: docs/9am-spec-DRAFT.md. Journal `am9k`. Study bt58 (docs/am9-study-spec.md): NOT SUPPORTED on 2021-2026 underlying prices (see EXPERIMENT_LOG). Not in the correlation cap. Off switch `AM9=0`.

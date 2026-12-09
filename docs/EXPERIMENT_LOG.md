@@ -368,3 +368,12 @@ James: "if you notice several of the auto trades today have given back a good % 
 
 ## 2026-12-09 - Book stack forward log (forward paper, log only)
 Question: after 3+ big resting walls line up on one side of the SPY/QQQ book, does price lean the other way? Source: Moomoo book via tools/book_panel.py, saved as kv `stack:YYYY-MM-DD` (id, t0, side, n walls, peak shares, near level, p0, p_end, duration, pmin/pmax, outcome, m60/m300/m900 = price change after the stack ended). Nothing trades on it. Starts 2026-12-09 once the panel is restarted and the server is pushed; read after about 5 trading days. Caveats written down first: the book shows only displayed size (iceberg and spoofed orders look the same), stacks cluster in time so rows are not independent, and the panel only records while it runs. Variants tried: none yet.
+
+### bt58, 9AM sweep study (run 2026-12-09, spec docs/am9-study-spec.md frozen first; local, cached 1-minute bars SPY and QQQ 2021-01 to 2026-12-04, underlying prices only, no options)
+Dev 2021-2024 (998 sessions per symbol), holdout 2025-01 to 2026-12-04 (once, A1 and A6 only). Cost 2c a share, entry at the zone edge, same-bar stop and target counts as the stop. Mean net R per trade, all sessions counted for per-day figures:
+- Dev A1 (the rule): 321 trades, mean -0.216 R, win 23%, 242 stops, 39 targets, 40 time exits; -0.018 $/share per session. At 6c/12c: -0.314 / -0.463.
+- Dev A2 (candle 09:30-09:59 only): n 367, -0.074 R. A3 (always middle): n 311, -0.214. A4 (stop buffer 5c): n 317, -0.200. A5 (target 70%): n 321, -0.208. A6 (control, opposite side): n 321, 0.000 R.
+- A1 minus A6, dev, day-clustered bootstrap 95%: -0.54 to +0.11 (not above 0).
+- Holdout A1: n 168, -0.173 R, win 23%. Holdout A6: +0.239 R.
+- Verdict by the frozen rule: NOT SUPPORTED (6 of 6 tests failed). Nothing positive to hide behind: even dropping outliers did not help.
+Read: the reel's direction lost on both periods, and the opposite side was about flat in dev and positive in holdout. That is an observation from one variant list, not a rule: trading the opposite side would be a NEW study with its own frozen spec and its own holdout, since this holdout is now used. The forward paper book runs the reel's rule unchanged as written; judge it against bt58 after about 20 trading days. Variants tried: A1-A6 only. Limits: underlying prices not option fills; 1-minute bar order inside a bar unknown; entry assumed at the edge.

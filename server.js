@@ -16,6 +16,7 @@ const AiOverlay = require('./src/ai_overlay.js');
 const OrderFlow = require('./src/orderflow.js');
 const AutoLive = require('./src/auto_live.js');
 const GammaSwitch = require('./src/gamma_switch.js'); // James 2026-12-08, docs/gamma-switch-proposal.md
+const Am9 = require('./src/am9.js'); // 9AM book (James 2026-12-09), docs/9am-spec-DRAFT.md, study docs/am9-study-spec.md
 const BookAuto = require('./src/book_auto.js'); // AUTO v2 and v3 (James 2026-12-08), docs/auto-v2-v3-spec.md
 const MA = require('./src/man_alerts.js'); // James 2026-12-02: "1,2, and 3 can be implimented": display-only warnings on the manual page (late entry, give-back, size); never touches an order; docs/EXPERIMENT_LOG.md 2026-12-02
 const manAlertsSafe = mk => { try { return MA.alerts(mk, nowET().min, Engine.et); } catch (e) { return []; } };
@@ -477,7 +478,7 @@ function heartbeat() {
       bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '', gfb: (typeof GFBS !== 'undefined' && GFBS) ? GFBS.err() : '', ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.err() : '', ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.err() : '', ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.err() : '', ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.err() : '', autosh: (typeof AUTOSH !== 'undefined' && AUTOSH) ? AUTOSH.err() : '' },
       books: (typeof bookDiag === 'function') ? bookDiag() : null,
       scanBars, day: rec.day || null, trades: (rec.trades || []).length, shut: rec.shut || '',
-      open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok'), auto1ak: n('auto1ak'), auto2k: n('auto2k'), auto3k: n('auto3k'), gswk: n('gswk'), ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.open() : 0, ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.open() : 0, ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.open() : 0, ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.open() : 0 } });
+      open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok'), auto1ak: n('auto1ak'), auto2k: n('auto2k'), auto3k: n('auto3k'), gswk: n('gswk'), am9k: n('am9k'), ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.open() : 0, ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.open() : 0, ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.open() : 0, ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.open() : 0 } });
   } catch (e) { slog('heartbeat_error', { e: String((e && e.message) || e).slice(0, 100) }); }
 }
 
@@ -1765,7 +1766,7 @@ async function fastOrb() {
 }
 async function manageSon() { return manageManB(SONCFG); }
 async function manageGf() { return manageManB(GFCFG); }
-const MANUAL_BOOKS = { auto: ['autok', () => AUTO.manage()], auto1a: ['auto1ak', () => AUTO1A.manage()], auto2: ['auto2k', () => AUTO2.manage()], auto3: ['auto3k', () => BOOK.tick()], gsw: ['gswk', () => GSW.tick()], man: ['mank', manageMan], son: ['sonk', manageSon], gf: ['gfk', manageGf], orb: ['orbk', manageOrb], orbn: ['orbnk', manageOrbN], x9: ['x9k', x9Manage], fp: ['fpk', fpManage], csk: ['csk', cskManage], cdr: ['cdrk', cdrManage] };
+const MANUAL_BOOKS = { auto: ['autok', () => AUTO.manage()], auto1a: ['auto1ak', () => AUTO1A.manage()], auto2: ['auto2k', () => AUTO2.manage()], auto3: ['auto3k', () => BOOK.tick()], gsw: ['gswk', () => GSW.tick()], am9: ['am9k', () => AM9.tick()], man: ['mank', manageMan], son: ['sonk', manageSon], gf: ['gfk', manageGf], orb: ['orbk', manageOrb], orbn: ['orbnk', manageOrbN], x9: ['x9k', x9Manage], fp: ['fpk', fpManage], csk: ['csk', cskManage], cdr: ['cdrk', cdrManage] };
 /* AUTO BOOK (James 2026-11-28: "push this to live only on my page"). James only, paper, simulated fills, no broker order. Switch r.autoOn is a POSITIVE flag in today's record, so every new day (and a record made before this code) starts OFF. Rules in auto_live.js; they are NOT validated (bt39 failed). AUTO_ON=0 disables new entries on the server. */
 const AUTO_ON = process.env.AUTO_ON !== '0', AUTO_CLOSE = {};
 async function autoCloseMin(day) { // today's closing minute from the Alpaca calendar (early closes); null = unknown, and then there are no entries
@@ -1807,6 +1808,21 @@ const GSW = GammaSwitch.create({ now: () => Date.now(), rec: () => P.rec, save: 
   quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0), state: () => gswState, saveState: () => { kset('gswitch', gswState).catch(() => {}); } });
 const AUTO2 = AutoLive.create({ key: 'auto2k', name: 'auto2', regularOnly: true, master: BOOK_ON, now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), marketOpen: () => marketOpen(Date.now()), earlyOpen: () => false, minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, closeMin: autoCloseMin, levels: autoLevels, latest: autoLatest, quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0),
   corrBlocks: (r, sym, cost) => { const next = ((r.auto2k && r.auto2k.open) || []).reduce((a, p) => a + p.entryAsk * 100, cost); return next > 500 ? { next } : null; }, gate: BOOK.gate, extraExit: BOOK.wallExit });
+/* 9AM BOOK (James 2026-12-09: "build this strategy out for us to create a new book called 9am"; docs/9am-spec-DRAFT.md). PAPER, SIMULATED FILLS, journal r.am9k. Not in the correlation cap (James: no). AM9=0 turns it off. */
+const AM9_ON = process.env.AM9 !== '0';
+const AM9 = Am9.create({ now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), minOf: ms => Engine.et(ms).min,
+  on: r => !AM9_ON ? 'switched off on the server' : r.shut ? 'stopped for the day' : !marketOpen(Date.now()) || r.day !== nowET().day ? 'market closed' : null,
+  bars: sym => (P.bars[sym] || []).filter(b => b.day === nowET().day),
+  price: sym => { const now = Date.now(), bp = P.bookPx && P.bookPx[sym], a = P.am9Px && P.am9Px[sym]; return bp && now - bp.t <= 15000 ? bp : a && now - a.t <= 15000 ? a : null; }, // Moomoo book price first, else the latest IEX trade
+  quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0) });
+let am9Busy = false, am9PausedUntil = 0;
+async function am9Loop() { // 2 s
+  const now = Date.now(); if (am9Busy || !AM9_ON || !P.ctl.running || !S.connected || now < am9PausedUntil || now < AF.pausedUntil || !P.rec || P.rec.day !== nowET().day || !marketOpen(now)) return; am9Busy = true;
+  try {
+    if (AM9.wants()) { const need = ['SPY', 'QQQ'].filter(s => !(P.bookPx && P.bookPx[s] && now - P.bookPx[s].t <= 15000)); if (need.length) P.am9Px = Object.assign(P.am9Px || {}, await autoLatest(need)); }
+    await AM9.tick(); P.am9Err = '';
+  } catch (e) { P.am9Err = String(e && e.message || e).slice(0, 120); if (/429/.test(P.am9Err)) am9PausedUntil = Date.now() + 300000; } finally { am9Busy = false; }
+}
 let bookTicks = 0, bookBusy = false, bookPausedUntil = 0;
 async function bookLoop() { // 2 s: v3 order and exits; v2 exits every third pass (about 6 s)
   const now = Date.now(); // backs off on a quote rate limit, its own or AUTO's, so it cannot slow AUTO down
@@ -2512,7 +2528,7 @@ function orbOut(r) {
 function deckOthers(r) { // every open position of the OTHER books, so the deck can show and close them (read and close only)
   const o = []; if (!r) return o; const leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P');
   if (r.pos) o.push({ book: 'main', label: 'Sweep', sym: r.pos.sym, desc: leg(r.pos) + ' x' + (r.pos.qty || 1), qty: r.pos.qty || 1, t0: r.pos.t0, entry: r.pos.entryAsk, bid: r.pos.live && r.pos.live.bid });
-  [['auto1a', 'AUTO v1a', 'auto1ak'], ['auto2', 'AUTO v2', 'auto2k'], ['auto3', 'AUTO v3', 'auto3k'], ['gsw', 'Gamma switch', 'gswk'], ['orb', 'ORB15', 'orbk'], ['orbn', 'ORBN', 'orbnk'], ['x9', 'X9', 'x9k'], ['fp', 'FP', 'fpk']].forEach(([bk, lb, key]) => ((r[key] && r[key].open) || []).forEach(p => o.push({ book: bk, label: lb, sym: p.sym, desc: leg(p) + ((p.qty || 1) > 1 ? ' x' + p.qty : ''), qty: p.qty || 1, t0: p.t0, entry: p.entryAsk, bid: p.live && p.live.bid }))); // qty added 2026-12-05 (display only): ORB is 5 contracts since 2026-12-04, so the P&L shown must be times qty
+  [['auto1a', 'AUTO v1a', 'auto1ak'], ['auto2', 'AUTO v2', 'auto2k'], ['auto3', 'AUTO v3', 'auto3k'], ['gsw', 'Gamma switch', 'gswk'], ['am9', '9AM', 'am9k'], ['orb', 'ORB15', 'orbk'], ['orbn', 'ORBN', 'orbnk'], ['x9', 'X9', 'x9k'], ['fp', 'FP', 'fpk']].forEach(([bk, lb, key]) => ((r[key] && r[key].open) || []).forEach(p => o.push({ book: bk, label: lb, sym: p.sym, desc: leg(p) + ((p.qty || 1) > 1 ? ' x' + p.qty : ''), qty: p.qty || 1, t0: p.t0, entry: p.entryAsk, bid: p.live && p.live.bid }))); // qty added 2026-12-05 (display only): ORB is 5 contracts since 2026-12-04, so the P&L shown must be times qty
   ((r.csk && r.csk.open) || []).forEach(p => o.push({ book: 'csk', label: 'CSK', sym: p.sym, desc: p.sym + ' call spread ' + p.ks + '/' + p.kl, t0: p.t0, pl: p.live && Number.isFinite(p.live.closeNat) && Number.isFinite(p.creditNat) ? Math.round((p.creditNat - p.live.closeNat) * 10000) / 100 : null, plAt: (p.live && p.live.t) || null })); // pl: same sum cskClose journals if bought back now at the natural price
   ((r.cdrk && r.cdrk.open) || []).forEach(p => o.push({ book: 'cdr', label: 'CDR', sym: p.sym, desc: p.sym + ' condor', t0: p.t0 }));
   return o;
@@ -2643,6 +2659,7 @@ const SSCP3Q = SSC3_ON ? require('./src/spy_scalp_paper.js').create(Object.assig
   if (AUTO_FAST_MS > 0) setInterval(() => { fastAuto(); }, Math.max(2000, AUTO_FAST_MS));
   setInterval(() => { fast1a(); }, 2000);
 if (BOOK_ON) setInterval(() => { bookLoop(); }, 2000);
+if (AM9_ON) setInterval(() => { am9Loop(); }, 2000);
   if (ORB_FAST_MS > 0) setInterval(() => { fastOrb(); }, Math.max(2000, ORB_FAST_MS));
   setInterval(() => { if (!S.connected && !S.connecting && !S.needsLogin) connect(); }, 60000);
   server.listen(PORT, () => console.log('listening on ' + PORT + ' paper mode, running=' + P.ctl.running));
