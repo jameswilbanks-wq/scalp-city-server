@@ -1793,6 +1793,7 @@ async function fast1a() { // every 2 s while a v1a trade is open, so the $10 cut
   try { await AUTO1A.manage(); } catch (e) { if (/429/.test(String(e && e.message))) AF.pausedUntil = Date.now() + 60000; }
 }
 /* AUTO v2 and v3 (James 2026-12-08, "build both"; docs/auto-v2-v3-spec.md). PAPER, SIMULATED FILLS, no broker order. Both follow the AUTO switch; AUTO itself is unchanged. The live book comes from James's PC (POST /api/bookfeed). BOOKAUTO=0 turns both off. */
+const OV = require('./src/opt_vol.js'); // today's option volume by strike from James's PC, display only
 const BOOK_ON = AUTO_ON && process.env.BOOKAUTO !== '0', BOOK_FEED_KEY = process.env.BOOK_FEED_KEY || '';
 const BOOK = BookAuto.create({ now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), minOf: ms => Engine.et(ms).min,
   on: r => !BOOK_ON ? 'switched off on the server' : r.autoOn !== true ? 'off' : r.shut ? 'stopped for the day' : !marketOpen(Date.now()) || r.day !== nowET().day ? 'market closed' : null,
@@ -2387,6 +2388,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method !== 'POST' || BOOK_FEED_KEY.length < 24 || req.headers['x-feed-key'] !== BOOK_FEED_KEY) return send(res, 401, { ok: false });
       let body = ''; for await (const c of req) { body += c; if (body.length > 20000) return send(res, 413, { ok: false }); }
       let msg; try { msg = JSON.parse(body); } catch (e) { return send(res, 400, { ok: false }); }
+      P.optVol = OV.merge(P.optVol, msg && msg.vol, +(msg && msg.now), Date.now());
       BOOK.onFeed(msg).catch(e => { P.bookErr = String(e && e.message || e).slice(0, 120); }); return send(res, 200, { ok: true });
     }
     if (u.pathname === '/oauth/callback') {
@@ -2532,6 +2534,7 @@ function deckOut(cfg) { // one light payload per page poll (today only); history
   const r = P.rec, k = (r && r[cfg.key]) || { open: [], trades: [], pnl: 0 };
   const out = { now: Date.now(), who: cfg.guest ? cfg.who : 'james', market: marketOpen(Date.now()), day: r ? r.day : null, shut: (r && r[cfg.shut]) || '', tickAt: P.lastTick || null, pnl: k.pnl || 0, g: guardCfg(cfg), bounds: { loss: [5, 90], gain: [10, 1000], trail: [5, 60] }, syms: MAN.syms, idx: MAN.idx, maxQty: MAN.maxQty, maxCombined: MAN.maxCombined, maxTotal: MAN.maxTotal, maxOpen: MAN.maxOpen, open: k.open.map(openOut), closed: k.trades.map(closedOut), sg: sigOut(), lv: P.lv || {}, lvx: lvxOut() };
   if (!cfg.guest) { lpxPoll(); out.lpx = P.lpx || {}; }
+  if (!cfg.guest) out.ovol = OV.fresh(P.optVol, Date.now()); // James only, same data terms as lpx
   if (!cfg.guest) out.prePx = P.prePx || {}; // gamma strip before the open; James only, same data terms as lpx
   if (!cfg.guest) out.nextSess = P.nextSess || null; // the next trading day, for the "Hold overnight" label
   if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day

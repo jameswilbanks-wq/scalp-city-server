@@ -240,6 +240,52 @@ WATCH = {s.split(".")[1]: Watcher(s.split(".")[1]) for s in STOCKS}
 CALLS = []
 SNAPPED = {}  # sym -> time of the last saved snapshot
 SNAP_S = 5    # seconds between saved snapshots (docs/book-auto-shadow-spec.md)
+VOL = {}      # sym -> today's option volume by strike, for the lines on James's chart
+VOL_S = 30    # seconds between option chain reads
+VOL_BAND = 0.02
+
+
+def vol_rows(rows):
+    """(strike, 'CALL' or 'PUT', volume) -> [[strike, calls, puts]], strikes with no volume left out."""
+    out = {}
+    for strike, kind, volume in rows:
+        out.setdefault(float(strike), [0, 0])[0 if str(kind).upper() == "CALL" else 1] += int(volume or 0)
+    return [[k, c, p] for k, (c, p) in sorted(out.items()) if c + p > 0]
+
+
+def vol_loop(ctx, ok):
+    """Quote requests only: today's expiry, strikes within 2% of price."""
+    chains, said = {}, None
+    while True:
+        time.sleep(VOL_S)
+        now = time.time()
+        if not regular_hours(now):
+            continue
+        day = datetime.datetime.fromtimestamp(now, ET).date().isoformat()
+        for code in STOCKS:
+            sym = code.split(".")[1]
+            try:
+                mid = WATCH[sym].mid
+                if mid is None:
+                    continue
+                if (sym, day) not in chains:
+                    ret, ch = ctx.get_option_chain(code, start=day, end=day)
+                    if ret != ok or not len(ch):
+                        raise RuntimeError("no option chain: %s" % (ch if ret != ok else "empty"))
+                    chains[(sym, day)] = list(zip(ch["code"], ch["strike_price"]))
+                px = mid / 100
+                codes = [c for c, k in chains[(sym, day)] if abs(k - px) <= VOL_BAND * px][:400]
+                ret, d = ctx.get_market_snapshot(codes)
+                if ret != ok:
+                    raise RuntimeError("no option snapshot: %s" % d)
+                with LOCK:
+                    VOL[sym] = {"t": now, "rows": vol_rows(zip(d["option_strike_price"], d["option_type"], d["volume"]))}
+                state = "ok"
+            except Exception as e:  # the book feed must keep running whatever the chain does
+                state = "failed: %s" % str(e)[:120]
+            if state != said:
+                said = state
+                print("option volume:", sym, state)
 FEED_URL = "https://scalp-city-server.onrender.com/api/bookfeed"  # James's own server (docs/auto-v2-v3-spec.md)
 
 
@@ -262,7 +308,8 @@ def feed_message(now):
                     "walls": [{"side": side, "level": b / 100, "size": int(w.sizes[side].get(b, 0))} for side, b in w.walls]}
                 for s, w in WATCH.items() if w.last is not None and now - w.last <= 5}
         calls = [{k: c[k] for k in ("t", "sym", "kind", "side", "level", "peak")} for c in CALLS[-40:] if now - c["t"] <= 30]
-    return {"now": now, "syms": syms, "calls": calls}
+        vol = {s: v for s, v in VOL.items() if now - v["t"] <= 120}
+    return {"now": now, "syms": syms, "calls": calls, "vol": vol}
 
 
 def feed_loop(key):
@@ -404,6 +451,7 @@ def selftest():
     with open(os.path.join(LOG_DIR, "snaps-2030-01-02.jsonl"), encoding="utf-8") as f:
         rows = [json.loads(x) for x in f]
     assert len(rows) == 1 and rows[0]["sym"] == "SPY" and rows[0]["price"] == 499.9  # regular hours only, once per SNAP_S
+    assert vol_rows([(725.0, "CALL", 5), (725.0, "PUT", 2), (726.0, "PUT", 0)]) == [[725.0, 5, 2]]
     msg = feed_message(at(9, 30) + 4)
     assert msg["syms"]["SPY"]["price"] == 499.9 and msg["calls"] == [] and "key" not in json.dumps(msg)
     print("selftest passed")
@@ -435,6 +483,7 @@ def main():
         key = feed_key()
         if key:
             threading.Thread(target=feed_loop, args=(key,), daemon=True).start()
+            threading.Thread(target=vol_loop, args=(ctx, RET_OK), daemon=True).start()
         else:
             print("BOOK_FEED_KEY is not set: nothing is sent to the server")
         print("Panel: http://%s:%d   (Ctrl+C to stop)" % WEB)
