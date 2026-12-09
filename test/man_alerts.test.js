@@ -41,6 +41,18 @@ t('scan never writes; log writes only alertLog, once per key, and is capped', ()
   const big = { open: [], alertLog: Array.from({ length: 300 }, (_, i) => ({ key: 'k' + i })) }; MA.log(big, 700, et, 1); assert.strictEqual(big.alertLog.length, 200);
   assert.strictEqual(MA.log(null, 700, et, 1), 0); assert.deepStrictEqual(MA.alerts(null, 700, et), []);
 });
+t('longhold (James 2026-12-09, over two hours): fires at 120 minutes open with the time and P&L, flags only that position, not before 2h, not for held-overnight or carried positions, not after the close', () => {
+  const f = (o, nowMin) => MA.alerts({ open: [op(o)] }, nowMin, et).filter(x => x.id === 'longhold');
+  assert.strictEqual(f({ t0: at(9, 54) }, 11 * 60 + 53).length, 0, '1h59m');
+  const a = f({ t0: at(9, 54), qty: 3, entryAsk: 2.0, live: { bid: 1.5 } }, 12 * 60 + 7); assert.strictEqual(a.length, 1); assert.ok(/SPY 738C has been open 2h 13m and is -\$150\./.test(a[0].text) && /9 for -\$1,315/.test(a[0].text), a[0].text);
+  assert.strictEqual(f({ t0: at(10, 0) }, 12 * 60).length, 1, 'exactly 2h');
+  assert.ok(!/ and is /.test(f({ t0: at(9, 54), live: null }, 13 * 60)[0].text), 'no quote, no P&L claim');
+  assert.strictEqual(f({ t0: at(9, 54), hold: true }, 13 * 60).length, 0, 'overnight hold on purpose'); assert.strictEqual(f({ t0: at(9, 54), carriedTo: '2026-12-02' }, 13 * 60).length, 0);
+  assert.strictEqual(f({ t0: at(15, 0) }, 10 * 60).length, 0, 'opened an earlier day: negative minutes'); assert.strictEqual(f({ t0: at(9, 54) }, 960).length, 0, 'after the close');
+  const mk = { open: [op({ t0: at(9, 54) }), op({ t0: at(11, 30), sym: 'QQQ' })] }; assert.strictEqual(MA.alerts(mk, 12 * 60 + 5, et).filter(x => x.id === 'longhold').length, 1, 'only the old position');
+  assert.ok(MA.log(mk, 12 * 60 + 5, et, 5) >= 1 && mk.alertLog.some(x => x.id === 'longhold'), 'logged once for the later check'); const n = mk.alertLog.length; MA.log(mk, 12 * 60 + 6, et, 6); assert.strictEqual(mk.alertLog.length, n);
+  const D = fs.readFileSync(path.join(__dirname, '..', 'public', 'deck.html'), 'utf8'); assert.ok(/x\.id==='longhold'/.test(D) && /holdflash/.test(D) && /prefers-reduced-motion/.test(D) && /body\.v3 \.t3al \.hold/.test(D), 'deck flashes the line, scoped to body.v3, honours reduced motion');
+});
 t('wiring: server.js only calls it inside try/catch, never for guest books, and puts the result under od.al; city.html only paints text', () => {
   const S = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), H = fs.readFileSync(path.join(__dirname, '..', 'public', 'city.html'), 'utf8');
   assert.strictEqual((S.match(/man_alerts\.js/g) || []).length, 1); assert.ok(/if \(!cfg\.guest\) \{ try \{ MA\.log\(mk, e\.min, Engine\.et, now0\); \} catch/.test(S)); assert.ok(/al: manAlertsSafe\(r\.mank\)/.test(S));

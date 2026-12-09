@@ -58,6 +58,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .t3head .sp{font-size:13px;color:var(--dim)}
 .t3al{background:color-mix(in srgb,#ffb000 22%,var(--panel));border:2px solid #ffb000;border-radius:8px;padding:10px 14px;color:var(--ink);font:600 15px/1.4 var(--f-body)}
 .t3al div+div{margin-top:4px}
+@keyframes holdflash{0%,100%{background:color-mix(in srgb,var(--down) 55%,transparent)}50%{background:color-mix(in srgb,var(--down) 8%,transparent)}}
 .t3g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .t3c{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
 .t3c.hit{border-color:#ffb000}
@@ -360,6 +361,7 @@ body.v3 .t3head .k{font:500 13px var(--f-body)}
 body.v3 .t3{gap:0;grid-template-columns:minmax(280px,360px) minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
 body.v3 .t3head{grid-column:1;grid-row:1;flex-direction:column;align-items:flex-start;gap:6px;padding:16px 18px;border-right:1px solid var(--line)}
 body.v3 .t3head .v{font:500 44px/1 var(--f-mono)}
+body.v3 .t3al .hold{font-weight:700;color:#fff;border-radius:4px;padding:3px 6px;animation:holdflash 1.2s ease-in-out infinite}@media (prefers-reduced-motion:reduce){body.v3 .t3al .hold{animation:none;outline:2px solid var(--down)}}
 body.v3 .t3al{grid-column:1;grid-row:2;margin:0 18px 16px;border:1px solid var(--warn);border-radius:6px;background:color-mix(in srgb,var(--warn) 12%,var(--panel));font:500 13px/1.4 var(--f-body);padding:8px 10px}
 body.v3 .t3g{grid-column:2;grid-row:1/3;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line)}
 body.v3 .t3c{border:0;border-radius:0;box-shadow:none}
@@ -1120,8 +1122,8 @@ body.v3.b2 #bookBox .ft{flex:none}
       st.textContent=hit?'goal reached':(k==='M'?(S.shut?'stopped':'live'):(S.auto&&(k==='A'?S.auto:S.csk).master===false?'disabled':(on?'on today':'off today')));st.className='pl'+(hit?' hit':on?' on':'');
       parts.push(NM[k]+' '+money(t,true));if(hit&&k!=='M')al.push(NM[k]+' goal $'+b.g+' reached today: '+money(b.r,true)+' closed.')});
     var a=$('t3All');a.textContent=money(tot,true);a.className='v num '+(tot>0?'up':tot<0?'dn':'');$('t3Sp').textContent=parts.join(' · ');
-    var al2=(S.al||[]).map(function(x){return x.text}).concat(al),ab=$('t3Al');ab.style.display=al2.length?'':'none';ab.textContent='';
-    al2.forEach(function(t){var d=document.createElement('div');d.textContent='\u26A0 '+t;ab.appendChild(d)});
+    var al2=(S.al||[]).map(function(x){return{t:x.text,h:x.id==='longhold'}}).concat(al.map(function(t){return{t:t,h:false}})),ab=$('t3Al');ab.style.display=al2.length?'':'none';ab.textContent='';
+    al2.forEach(function(o){var d=document.createElement('div');d.textContent='\u26A0 '+o.t;if(o.h)d.className='hold';ab.appendChild(d)});
     var pos=$('t3Pos'),n=0;pos.textContent='';
     function row(book,what,val,cl){n++;var r=document.createElement('div');r.className='r';var a=document.createElement('b');a.textContent=book;var b=document.createElement('span');b.textContent=what;var c=document.createElement('span');c.className='n '+cl;c.textContent=val;r.appendChild(a);r.appendChild(b);r.appendChild(c);pos.appendChild(r)}
     pm.concat(pa).forEach(function(p){row(p.auto?'AUTO':'MANUAL',p.sym+' '+p.strike+(p.type==='put'?'P':'C')+' x'+p.qty+(p.hold?' · hold overnight':''),p.has?money(pnl(p),true):'waiting for a price',p.has?(pnl(p)>0?'up':pnl(p)<0?'dn':''):'dim')});

@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Long-hold warning on the manual page - mockup (made-up numbers)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* MOCKUP ONLY, NOT SERVED, MADE-UP NUMBERS. James 2026-12-09: "you could just give me a flashing warning to close the 4 hour trade out. i also need to keep the guards on." then "let's say over two hours."
+   DISPLAY ONLY: the warning is one more line in the existing alert list (src/man_alerts.js, same place as late entry, give-back, size, goal). It never closes anything and never touches the guards.
+   Rule: a manual position that has been open 2 hours or more (120 minutes) in the market day. Flashes slowly until the position is closed. Stops flashing if the browser asks for reduced motion. */
+:root{--bg:#0d141b;--panel:#101923;--line:#22323c;--ink:#e8f0f5;--dim:#8198a6;--up:#2fe08b;--down:#ff5a6e;--warn:#ffc247;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:#0a0f13;color:var(--ink);font:14px/1.4 system-ui,sans-serif;padding:16px}
+.col{max-width:520px;margin:0 auto;display:grid;gap:14px}h2{margin:0;font:600 13px system-ui;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.al{border:1px solid var(--warn);border-radius:6px;background:color-mix(in srgb,var(--warn) 12%,var(--panel));font:500 13px/1.4 system-ui;padding:8px 10px}
+.al div+div{margin-top:4px}
+/* NEW: the long-hold line */
+.al .hold{font-weight:700;color:#fff;background:color-mix(in srgb,var(--down) 35%,transparent);border-radius:4px;padding:3px 6px;margin:-2px -4px;animation:flash 1.2s ease-in-out infinite}
+@keyframes flash{0%,100%{background:color-mix(in srgb,var(--down) 55%,transparent)}50%{background:color-mix(in srgb,var(--down) 8%,transparent)}}
+@media (prefers-reduced-motion:reduce){.al .hold{animation:none;outline:2px solid var(--down)}}
+.r{display:grid;grid-template-columns:70px 1fr auto;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.r b{color:var(--dim)}.dn{color:var(--down)}.up{color:var(--up)}.n{font:600 14px ui-monospace,monospace}
+.note{color:var(--dim);font-size:12px}
+</style>
+<div class="col">
+<h2>Where it shows: the alert box at the top of the deck, and the box on the manual page</h2>
+<div class="card">
+  <div class="al" role="status"><div class="hold">&#9888; Long hold: SPY 724C has been open 2h 13m and is -$412. Over 2 hours your manual trades are 9 for -$1,315.</div></div>
+  <div class="r"><b>MANUAL</b><span>SPY 724C x3 &middot; open 2h 13m</span><span class="n dn">-$412</span></div>
+</div>
+<h2>Same box with your other alerts (the new line flashes, the old ones do not)</h2>
+<div class="card">
+  <div class="al" role="status"><div>&#9888; Give-back: SPY 724C was up $38, now -$4.</div><div class="hold">&#9888; Long hold: QQQ 652P has been open 2h 02m and is +$31. Over 2 hours your manual trades are 9 for -$1,315.</div></div>
+</div>
+<h2>Under 2 hours: nothing new shows</h2>
+<div class="card"><div class="r" style="border:0"><b>MANUAL</b><span>SPY 724C x1 &middot; open 1h 40m</span><span class="n up">+$22</span></div></div>
+<p class="note">What the line says: how long, current P&amp;L, and the record (9 manual trades held over 2 hours since 11-09, -$1,315, including one -$763). It is a record from the same days used to choose 2 hours, so it is a prompt, not proof. Shows once the position is 120 minutes old and stays, flashing, until it is closed. Does not touch orders, the guardrails switch or any exit. Each firing is logged in the existing alertLog so we can later check whether flagged trades did worse.</p>
+</div>

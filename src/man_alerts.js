@@ -3,9 +3,10 @@
    giveback: an open manual position that was up $30 or more at its peak is now at or below break-even (13 of the 28 guard stops had been up $30+ first, -$784).
    size: 2 or more contracts opened after 10:30 ET (2-contract trades averaged +$6 vs +$32 for 1; mixed with a choppier week).
    goal (James 2026-12-02, "this better be a A+ setup trade"): today's realized manual P&L is at or above $400 (his daily goal); stronger wording once a trade is opened after the goal was reached.
+   longhold (James 2026-12-09, "flashing warning to close the 4 hour trade out ... let's say over two hours"): an open manual position that has been open 2 hours or more today (record 11-09 to 12-09: 9 manual trades held over 2 hours, -$1,315, worst -$763 on 12-09). Positions held overnight on purpose are skipped. Never closes anything; the guards are untouched.
    Every firing is logged once in mk.alertLog (capped) so a later read-only study can check whether flagged trades did worse than unflagged ones. */
 'use strict';
-const LATE_MIN = 840, SIZE_MIN = 630, CLOSE_MIN = 960, GIVEBACK_USD = 30, GOAL_USD = 400, LOG_CAP = 200;
+const HOLD_MIN = 120, LATE_MIN = 840, SIZE_MIN = 630, CLOSE_MIN = 960, GIVEBACK_USD = 30, GOAL_USD = 400, LOG_CAP = 200;
 const usd = v => (v < 0 ? '-$' : '$') + Math.abs(Math.round(v));
 const tag = p => p.sym + ' ' + p.strike + (p.type === 'put' ? 'P' : 'C');
 // Returns [{ id, key, sym, text }] for the manual book mk at ET minute nowMin. et(ms) -> { min }. Pure: never writes to mk.
@@ -33,6 +34,8 @@ function scan(mk, nowMin, et) {
       const up = (p.peak - p.entryAsk) * 100 * q, now = (bid - p.entryAsk) * 100 * q;
       if (up >= GIVEBACK_USD && now <= 0) out.push({ id: 'giveback', key: 'giveback|' + p.t0, sym: p.sym, text: 'Give-back: ' + tag(p) + ' was up ' + usd(up) + ', now ' + usd(now) + '. 13 of your 28 guard stops had been up $30 or more first.' });
     }
+    { const m0 = entryMin(p.t0), held = m0 === null ? 0 : nowMin - m0; // minutes open today (ET clock); a negative value means it was opened on an earlier day
+      if (!p.hold && !p.carriedTo && held >= HOLD_MIN && nowMin < CLOSE_MIN) out.push({ id: 'longhold', key: 'longhold|' + p.t0, sym: p.sym, text: 'Long hold: ' + tag(p) + ' has been open ' + Math.floor(held / 60) + 'h ' + String(held % 60).padStart(2, '0') + 'm' + (bid !== null ? ' and is ' + usd((bid - p.entryAsk) * 100 * q) : '') + '. Over 2 hours your manual trades are 9 for -$1,315 (11-09 to 12-09, worst -$763). Close it or decide why not.' }); }
     const m = entryMin(p.t0);
     if (q >= 2 && m !== null && m >= SIZE_MIN) out.push({ id: 'size', key: 'size|' + p.t0, sym: p.sym, text: 'Size check: ' + q + ' contracts on ' + tag(p) + ' opened after 10:30. Your 2-contract trades averaged +$6 vs +$32 for 1 (11-24 to 12-02; small sample, mixed with a choppier week).' });
   });
@@ -46,4 +49,4 @@ function log(mk, nowMin, et, nowMs) {
   while (L.length > LOG_CAP) L.shift();
   return n;
 }
-module.exports = { scan, alerts, log, LATE_MIN, SIZE_MIN, GIVEBACK_USD };
+module.exports = { scan, alerts, log, LATE_MIN, SIZE_MIN, GIVEBACK_USD, HOLD_MIN };
