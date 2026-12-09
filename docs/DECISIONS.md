@@ -613,3 +613,6 @@ James wants level-to-level lines from live option volume, not day-old open inter
 
 ## 2026-12-08 - Trade Deck layout B live on James page (James: "ok, let's go with option b. push it live")
 Dark three-column Trade tab, Books and History tabs (mockups/deck-cleanup-mockup-b.html). Existing blocks are moved, not rebuilt. `&prev=1` shows the light layout, `&old=1` the older one. /son and /gf unchanged. Display only.
+
+## 2026-12-09 - EMA 9 / VWAP cross on the trade-card charts (display only)
+James asked for the reel's cross (EMA 9 vs VWAP, 3-minute bars, above = calls, below = puts) on the open-order and preview charts. `crossLine` in `src/orderflow.js` builds 3-minute bars from the 1-minute bars the Hull band already fetches (limit raised 120 to 500 so a whole session is covered), EMA 9 on closes, VWAP hlc3 restarting each New York day, IEX volume only. James page only (guests never get bars). Drawn as purple EMA, orange VWAP and a triangle at each flip. No order, stop or signal reads it. Nothing tested as an edge.

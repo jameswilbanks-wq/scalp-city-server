@@ -40,6 +40,27 @@ function hullBand(bars, from) {
   return out.length ? out : null;
 }
 
+/* EMA 9 / VWAP CROSS (James 2026-12-09, from the reel: EMA 9 above VWAP = calls, below = puts, 3-minute chart). James's page only, display only.
+   bars: [{ms,h,l,c,v}] 1-minute, oldest first, rebuilt here into clock-aligned 3-minute bars. EMA 9 on closes, seeded with the first close and carried across days like the TradingView default.
+   VWAP: TradingView default, source hlc3, restarts each New York day. Returns {pts:[[minute,ema,vwap]], x:[[minute,+1|-1,price]]} for the part inside the 30-minute window, or null.
+   shortcut: volume is IEX only (one exchange), so VWAP can sit a little off a consolidated chart; the newest 3-minute bar is still forming and a cross on it can disappear. */
+const EMA_LEN = 9, ET_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' });
+function crossLine(bars, from) {
+  const g = new Map();
+  for (const b of bars) { const k = Math.floor(b.ms / 180000), x = g.get(k); if (!x) g.set(k, { k, h: b.h, l: b.l, c: b.c, v: b.v, last: b.ms, day: ET_DAY.format(b.ms) }); else { x.h = Math.max(x.h, b.h); x.l = Math.min(x.l, b.l); x.c = b.c; x.v += b.v; x.last = b.ms; } }
+  const a = 2 / (EMA_LEN + 1), pts = [], x = []; let ema = null, day = '', pv = 0, vv = 0, sign = 0;
+  for (const b of [...g.values()].sort((p, q) => p.k - q.k)) {
+    ema = ema === null ? b.c : a * b.c + (1 - a) * ema;
+    const fresh = b.day !== day; if (fresh) { day = b.day; pv = 0; vv = 0; }
+    pv += (b.h + b.l + b.c) / 3 * b.v; vv += b.v; if (!(vv > 0)) continue;
+    const vw = pv / vv, s = ema > vw ? 1 : ema < vw ? -1 : 0, t = Math.min(30, (b.last + 60000 - from) / 60000);
+    if (!fresh && s && sign && s !== sign && t >= 0) x.push([r2(t), s, r2(ema)]); // a flip against the bar before it, never on the first bar of a day
+    if (s) sign = s; if (fresh && !s) sign = 0;
+    if (t >= 0) pts.push([r2(t), r2(ema), r2(vw)]);
+  }
+  return pts.length > 1 ? { pts, x } : null;
+}
+
 /* get(path, query) is the server's Alpaca data reader. clock() is injectable for the tests. */
 function create(get, clock) {
   const now = clock || Date.now, cache = {}, used = []; let pausedUntil = 0;
@@ -69,8 +90,8 @@ function create(get, clock) {
 
   async function hullRefresh(sym, c) { // one bars request a minute per symbol, counted in the same budget, never while paused
     if (now() < pausedUntil || !room()) return; used.push(now());
-    const d = await timed(get('/v2/stocks/bars', { symbols: sym, timeframe: '1Min', start: new Date(now() - 4 * 86400000).toISOString(), feed: 'iex', limit: 120, sort: 'desc' })); // newest 120 bars, reaching into the previous session when today has fewer than ~95 (the Hull needs ~63 bars before the first column)
-    c.hullBars = (((d.bars || {})[sym]) || []).slice().reverse().map(b => ({ ms: Date.parse(b.t), c: +b.c })).filter(b => b.ms > 0 && b.c > 0);
+    const d = await timed(get('/v2/stocks/bars', { symbols: sym, timeframe: '1Min', start: new Date(now() - 4 * 86400000).toISOString(), feed: 'iex', limit: 500, sort: 'desc' })); // newest 500 bars: all of today's session (390) plus a tail of the previous one, for the Hull's ~63-bar warm-up and the EMA's
+    c.hullBars = (((d.bars || {})[sym]) || []).slice().reverse().map(b => ({ ms: Date.parse(b.t), c: +b.c, h: +b.h || +b.c, l: +b.l || +b.c, v: +b.v || 0 })).filter(b => b.ms > 0 && b.c > 0);
   }
 
   function drop(c) { const floor = now() - WINDOW; let i = 0; while (i < c.trades.length && c.trades[i].ms < floor) i++; if (c.trades.length - i > MAX_TRADES) i = c.trades.length - MAX_TRADES; if (i) c.trades.splice(0, i); }
@@ -92,9 +113,9 @@ function create(get, clock) {
     if (!c.goodAt) return { state: 'unavailable', err: c.err };
     const stale = now() - c.goodAt > 90000, a = aggregate(c.trades, c.goodAt);
     const out = Object.assign({ state: a.n ? 'ok' : 'empty', stale }, a);
-    if (withHull && c.hullBars) out.hull = hullBand(c.hullBars, a.from);
+    if (withHull && c.hullBars) { out.hull = hullBand(c.hullBars, a.from); out.cross = crossLine(c.hullBars, a.from); }
     return out;
   }
   return { view, stats: () => ({ requestsLastMinute: (room(), used.length), pausedUntil }), cache };
 }
-module.exports = { aggregate, create, hullBand, WINDOW, TTL, MAX_PAGES, BUDGET, PAUSE, MAX_BUBBLES };
+module.exports = { aggregate, create, hullBand, crossLine, WINDOW, TTL, MAX_PAGES, BUDGET, PAUSE, MAX_BUBBLES };

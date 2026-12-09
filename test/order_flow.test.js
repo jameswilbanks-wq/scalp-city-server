@@ -108,4 +108,14 @@ t('the page: each deck calls only its own flow route, both languages are written
   assert.ok(HTML.includes('data-f="flow" hidden')); assert.ok(HTML.includes("r.state==='off'")); for (const w of ['Flujo de órdenes · acción', 'Solo una bolsa (IEX)', 'El precio subió (estimado)', 'No muestra las órdenes en espera']) assert.ok(HTML.includes(w), w);
 });
 
+t('EMA 9 / VWAP cross: flat gives no cross, a drop then a rise gives one cross up inside the window, a day change gives none', () => {
+  const B = Date.UTC(2026, 11, 9, 15, 0), mk = f => Array.from({ length: 120 }, (_, i) => { const p = f(i); return { ms: B + i * 60000, c: p, h: p + 0.2, l: p - 0.2, v: 1000 }; }), from = B + 119 * 60000 - 29 * 60000;
+  const flat = OF.crossLine(mk(() => 700), from); assert.ok(flat && flat.x.length === 0, 'flat price never crosses');
+  const up = OF.crossLine(mk(i => i < 40 ? 700 : i < 95 ? 695 : 706), from); assert.ok(up && up.x.length === 1 && up.x[0][1] === 1, 'one cross up: ' + JSON.stringify(up && up.x));
+  assert.ok(up.pts.every(r => r[0] >= 0 && r[0] <= 30), 'only points inside the 30 minutes'); assert.ok(up.x[0][0] >= 5 && up.x[0][0] <= 30);
+  const dn = OF.crossLine(mk(i => i < 40 ? 700 : i < 95 ? 705 : 694), from); assert.ok(dn && dn.x.length === 1 && dn.x[0][1] === -1, 'one cross down');
+  const days = mk(i => i < 60 ? 700 : 690).map((b, i) => i < 60 ? Object.assign(b, { ms: b.ms - 24 * 3600000 }) : b); assert.strictEqual(OF.crossLine(days, from).x.length, 0, 'the first bar of a new day is never a cross');
+  assert.strictEqual(OF.crossLine(mk(() => 700).slice(0, 1), from), null);
+});
+
 (async () => { let ok = 0; for (const [n, f] of tests) { try { await f(); ok++; console.log('ok - ' + n); } catch (e) { console.log('FAIL - ' + n + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } } console.log(ok + '/' + tests.length + ' passed'); })();
