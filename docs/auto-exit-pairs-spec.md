@@ -1,6 +1,6 @@
-# AUTO exits on matched entries (proposed `bt60`, forward, read-only): DRAFT for James's approval, 2026-12-09
+# AUTO exits on matched entries (`bt60`, forward, read-only): spec FROZEN 2026-12-09
 
-Status: DRAFT. Not frozen, nothing built. It becomes FROZEN only when James says so, and is never edited after a result is seen. No live rule, order, sizing or limit change. No new logging: it reads the saved books only. A live change would need its own spec and his yes.
+Status: FROZEN 2026-12-09. James, verbatim: "yes to all and push now" (freeze bt60 and bt61). Nobody looked at the data these read before freezing. Never edited after a result is seen (a correction is a dated note beside it, or a new study). No live rule, order, sizing or limit change; a live change needs its own spec and his yes. No new logging: it reads the saved books only.
 
 James, verbatim, 2026-12-09: "3. yes" (compare the AUTO exit rules) and "yes" (draft the specs). He also said the AUTO variations exist because "we're trying to find one auto trade that stands out", so the books stay separate and this study does not merge them.
 
