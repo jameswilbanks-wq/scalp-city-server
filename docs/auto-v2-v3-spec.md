@@ -38,3 +38,7 @@ A server restart forgets which walls broke, so B3 can miss one. Half days are no
 
 ## Reading the results
 Journal keys `auto2k`, `auto3k` in `rec:DATE`. Dollars per trading day over all days, with and without an assumed $0.05 fee per contract per fill, against AUTO on the same days; v3 holds and breaks separately. Simulated limit fills are optimistic: real orders queue. No rule change without James's yes. The watch-only test (`book-auto-shadow-spec.md`) is unchanged.
+
+## Change 3 (2026-12-08 evening, James: "yes on both fixes and push")
+- v2: only 3+ stacked walls (the v3 rule) refuse an entry; the single-wall refusal blocked every v2 entry on day one.
+- v3: new exit "level lost": sell at the bid when the live book price is 2c beyond the traded wall (or beyond the price at purchase if already further). The 6% stop, profit lock and time exit are unchanged. Trades carry v = 4 and cut.

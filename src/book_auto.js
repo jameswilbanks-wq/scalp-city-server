@@ -1,7 +1,7 @@
 /* AUTO v2 gate and exit, AUTO v3 book, and the live-book feed they read (docs/auto-v2-v3-spec.md, James 2026-12-08 "build both").
    PAPER ONLY, SIMULATED FILLS. No broker order of any kind. Deterministic code. Everything outside comes in through `d`. */
 'use strict';
-const K = Object.freeze({ FEED_MS: 8000, SIG_MS: 5000, PEAK: 3000, CTL: 0.55, FIRST: 585, LAST: 900, GAP_MS: 10000, MAX_DAY: 100, LOSS: -100, ITM: 1, SPREAD: 0.02, PREM: 400, FILL_MS: 10000, ARM: 0.07, FLOOR: 0.05, TRAIL: 0.03, LATE: 955, STOP: 0.06, HOLD_MS: 120000, FRESH_MS: 15000, STALE_MS: 180000, CONFIRM_MS: 5000, CONFIRM_MAX: 12000, PAST: 0.02, STACK_N: 3, STACK_GAP: 0.10, STACK_SHARES: 15000, STACK_AGAIN: 60000, VER: 3 });
+const K = Object.freeze({ FEED_MS: 8000, SIG_MS: 5000, PEAK: 3000, CTL: 0.55, FIRST: 585, LAST: 900, GAP_MS: 10000, MAX_DAY: 100, LOSS: -100, ITM: 1, SPREAD: 0.02, PREM: 400, FILL_MS: 10000, ARM: 0.07, FLOOR: 0.05, TRAIL: 0.03, LATE: 955, STOP: 0.06, HOLD_MS: 120000, FRESH_MS: 15000, STALE_MS: 180000, CONFIRM_MS: 5000, CONFIRM_MAX: 12000, PAST: 0.02, STACK_N: 3, STACK_GAP: 0.10, STACK_SHARES: 15000, STACK_AGAIN: 60000, VER: 4 });
 const SYMS = ['SPY', 'QQQ'];
 const r2 = v => Math.round(v * 100) / 100;
 const book = r => { const k = r.auto3k = r.auto3k || { open: [], trades: [], pnl: 0 }; k.missed = k.missed || []; k.notes = k.notes || []; return k; };
@@ -27,7 +27,7 @@ function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, latest(sy
   /* v2 rules B1 and B2: why an entry is refused, or null */
   function gate(sym, dir) {
     const x = fresh(sym); if (!x) return 'no live book';
-    if (x.walls.some(w => w.side === (dir === 1 ? 'sellers' : 'buyers'))) return 'a wall is in the way';
+    if (stack(x, dir === 1 ? 'sellers' : 'buyers')) return 'a stack of walls is in the way'; /* James 2026-12-08: only 3 stacked walls refuse; one wall anywhere refused every v2 entry */
     if (!agrees(x.control, dir)) return 'the book does not agree';
     return null;
   }
@@ -115,14 +115,17 @@ function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, latest(sy
         if (!stale) p.peak = Math.max(p.peak || 0, q.bid);
         /* James 2026-12-08: once up $7, never give back below $5, and follow $3 behind the best (dollars per contract). Sold at the bid then seen, so less is possible. */
         const armed = (p.peak || 0) >= p.entryAsk + K.ARM - 1e-9, floor = Math.max(p.entryAsk + K.FLOOR, (p.peak || 0) - K.TRAIL);
+        /* James 2026-12-08: sell once the reason for the trade is gone. The line is 2c beyond the traded wall (or beyond the price at purchase, if that was already further), read from the live book. */
+        const x = fresh(p.sym); if (x && p.cut === undefined && +p.level > 0) p.cut = r2((p.dir === 1 ? Math.min(p.level, x.price) : Math.max(p.level, x.price)) - p.dir * K.PAST);
         let reason = null; const px = q.bid;
         if (p.manual) reason = 'manual';
         else if (!stale && armed && q.bid <= floor + 1e-9) reason = 'locked';
+        else if (!stale && x && p.cut !== undefined && (x.price - p.cut) * p.dir <= 1e-9) reason = 'level lost';
         else if (!stale && q.bid <= p.entryAsk * (1 - K.STOP) + 1e-9) reason = 'stop';
         else if ((!armed && held >= K.HOLD_MS) || d.minOf(now) >= K.LATE) reason = 'time';
         if (!reason) continue;
         const pnl = r2((px - p.entryAsk) * 100);
-        k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, qty: 1, entryT: new Date(p.t0).toISOString(), entryAsk: p.entryAsk, exitT: new Date(now).toISOString(), exitBid: px, exitAsk: q.ask, pnl, mktPnl: r2((q.bid - p.signalAsk) * 100), peakBid: p.peak, reason, inst: p.inst, trig: 'auto3', v: K.VER, kind: p.kind, level: p.level, exitQAge: q.age });
+        k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, qty: 1, entryT: new Date(p.t0).toISOString(), entryAsk: p.entryAsk, exitT: new Date(now).toISOString(), exitBid: px, exitAsk: q.ask, pnl, mktPnl: r2((q.bid - p.signalAsk) * 100), peakBid: p.peak, reason, inst: p.inst, trig: 'auto3', v: K.VER, kind: p.kind, level: p.level, cut: p.cut, exitQAge: q.age });
         k.pnl = r2(k.pnl + pnl); k.open = k.open.filter(x => x !== p); lastDone = now;
       }
       for (const m of waiting) { const q = quote(m.inst); if (q && q.bid >= 0 && now - m.t >= K.HOLD_MS) m.mktPnl = r2((q.bid - m.signalAsk) * 100); else if (now - m.t > 600000) m.mktPnl = null; }

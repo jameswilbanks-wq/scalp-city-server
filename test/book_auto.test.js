@@ -12,7 +12,8 @@ async function main() {
 
   assert.strictEqual(x.gate('SPY', 1), 'no live book');
   await feed([], 0.6); assert.strictEqual(x.gate('SPY', 1), null); assert.strictEqual(x.gate('SPY', -1), 'the book does not agree');
-  await feed([], 0.6, [{ side: 'sellers', level: 700.2 }]); assert.strictEqual(x.gate('SPY', 1), 'a wall is in the way');
+  await feed([], 0.6, [{ side: 'sellers', level: 700.2 }]); assert.strictEqual(x.gate('SPY', 1), null, 'one wall no longer refuses');
+  await feed([], 0.6, [700.2, 700.25, 700.3].map(level => ({ side: 'sellers', level, size: 6000 }))); assert.strictEqual(x.gate('SPY', 1), 'a stack of walls is in the way');
 
   await feed([call(49, { peak: 100 })]); await feed([call(1)]); assert.strictEqual(x.pending(), null, 'small or old walls are ignored');
   await brk(49.5, {}, 0.4); assert.strictEqual(x.pending(), null, 'control must agree');
@@ -63,6 +64,10 @@ async function main() {
   const v2 = A.create({ key: 'auto2k', name: 'auto2', master: true, now: () => now, rec: () => r2, save: () => {}, extraExit: () => 'wall broke', quotes: async () => ({ i: { bid_price: '2.00', ask_price: '2.02' } }), latest: async () => ({}), minOf: () => 600 });
   r2.auto2k = { open: [{ sym: 'SPY', inst: 'i', t0: now, entryAsk: 2.02, peak: 2, flatMin: 974, dir: 1, tr: { side: 1, entry: 700, stop: 699, best: 700, S: 1, target: null, min0: 600 } }], trades: [], pnl: 0 };
   await v2.manage(); assert.strictEqual(r2.auto2k.trades[0].reason, 'wall broke'); assert.strictEqual(r2.autok.trades.length, 0);
+  // price back through the traded wall sells at once
+  now += 61000; q = { bid_price: '2.00', ask_price: '2.01' }; await brk(49.93); await x.tick(); assert.strictEqual(r.auto3k.open.length, 1);
+  await feed([]); now += 1000; await x.tick(); assert.strictEqual(r.auto3k.open.length, 1, 'still past the wall: hold');
+  await x.onFeed({ now: 50, syms: { SPY: { price: 699.87, control: 0.6, walls: [] } }, calls: [] }); now += 1000; await x.tick(); assert.strictEqual(r.auto3k.trades.slice(-1)[0].reason, 'level lost');
   console.log('book_auto: all checks passed');
 }
 main().catch(e => { console.error(e); process.exit(1); });

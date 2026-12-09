@@ -598,3 +598,6 @@ James, verbatim: "the idea to offer midpoint is valid so lets give that a try. n
 
 ## 2026-12-08 - Gamma switch paper book built (James)
 James, verbatim: "yes, build the gamma switch and keep looking for more strategies to build". Spec docs/gamma-switch-proposal.md. Paper, simulated fills, no broker order. AUTO, v2, v3 rules unchanged.
+
+## 2026-12-08 - AUTO v2 wall rule loosened, v3 "level lost" exit (James: "yes on both fixes and push")
+Details in docs/auto-v2-v3-spec.md Change 3. Paper only. AUTO and Gamma switch unchanged.
