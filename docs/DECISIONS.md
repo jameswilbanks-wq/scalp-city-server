@@ -610,3 +610,6 @@ James, verbatim: "wait 30 seconds before the -$10 rule kicks in. that gives it t
 
 ## 2026-12-08 - Option volume lines on the SPY/QQQ order-flow chart (James: "yes build and push")
 James wants level-to-level lines from live option volume, not day-old open interest. tools/book_panel.py reads today-expiry volume by strike (Moomoo, quote requests only, strikes within 2%) about every 30 s and sends it with the book feed; the deck draws the 3 busiest strikes above and below price, thickness by volume, and names the next one up and down. James page only. Display only: no signal, order or risk use. Not tested as a signal; real-time delivery to be confirmed in market hours.
+
+## 2026-12-08 - Trade Deck layout B live on James page (James: "ok, let's go with option b. push it live")
+Dark three-column Trade tab, Books and History tabs (mockups/deck-cleanup-mockup-b.html). Existing blocks are moved, not rebuilt. `&prev=1` shows the light layout, `&old=1` the older one. /son and /gf unchanged. Display only.

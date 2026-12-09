@@ -1,0 +1,102 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trade Deck cleanup mockup</title>
+<style>
+:root{--bg:#f4f6f9;--panel:#fff;--line:#dde3ea;--ink:#14212d;--dim:#5d6b79;--up:#0b8f55;--down:#c62840;--warn:#c98a1b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:12px}
+.mock{background:#fff4d6;border:1px solid #e6c878;border-radius:8px;padding:6px 10px;font-size:13px;margin-bottom:10px}
+header,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header b{font-size:20px}.sp{margin-left:auto}
+.pill{border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-size:12px;color:var(--dim);background:#fff}
+button{font:inherit;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer}
+button.on{background:#e3f4ec;color:var(--up);border-color:#a9dcc3}.red{background:var(--down);color:#fff;border-color:var(--down)}
+nav{display:flex;gap:4px;margin:12px 0;border-bottom:2px solid var(--line)}
+nav button{border:0;border-radius:0;background:none;color:var(--dim);border-bottom:3px solid transparent;margin-bottom:-2px}
+nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.tot{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.tot small{color:var(--dim);display:block;font-size:12px}.tot strong{font-size:26px;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:#e9edf2;border-radius:9px;margin-top:8px}.bar i{display:block;height:100%;width:21%;background:var(--up);border-radius:9px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}
+.up{color:var(--up)}.dn{color:var(--down)}.dim{color:var(--dim);font-size:13px}
+h2{margin:0 0 8px;font-size:15px}.big{font-size:30px;font-weight:800}
+.sig{display:grid;grid-template-columns:56px 1fr auto auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.sig button{padding:6px 10px}.pips{display:flex;gap:2px;margin-top:2px}.pips i{font:700 9px/13px system-ui;width:12px;text-align:center;border-radius:3px;color:#fff;background:#9aa6b2}.pips i.u{background:var(--up)}.pips i.d{background:var(--down)}.c{color:var(--up)}.p{color:var(--down)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th{color:var(--dim);font-size:12px}th:first-child,td:first-child{text-align:left}
+.gf{margin-bottom:12px}.badge{font-weight:800;font-size:13px;padding:2px 8px;border-radius:6px;background:#fbe7ea;color:var(--down)}.fl{position:relative;height:10px;margin:8px 8px 4px}.fl i{position:absolute;top:0;bottom:0}.fl .lo{left:0;background:#f3b7c0;border-radius:6px 0 0 6px}.fl .hi{right:0;background:#b5e2cb;border-radius:0 6px 6px 0}.fl em{position:absolute;top:-1px;width:12px;height:12px;margin-left:-6px;background:var(--warn);transform:rotate(45deg)}.fl u{position:absolute;top:-3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--ink);border:3px solid #fff}.fk{display:flex;justify-content:space-between;font-size:12px;color:var(--dim)}details summary{cursor:pointer;font-weight:700}svg{width:100%;height:auto;display:block}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.tot{grid-template-columns:1fr 1fr}.hide{display:none}}
+</style>
+<div class="wrap">
+<div class="mock">Mockup only. All numbers are made up and no button does anything except the three tabs. Your live page is unchanged.</div>
+<header><b>Trade Deck</b><span class="pill">Paper</span><span class="pill">10:42 ET · market open</span><span class="sp"></span>
+<button class="on">● Auto on</button><button>○ CSK off</button><button>Stop for the day</button><button class="red">Close all</button></header>
+
+<nav role="tablist"><button data-t="trade" aria-selected="true">Trade</button><button data-t="books" aria-selected="false">Books</button><button data-t="history" aria-selected="false">History</button></nav>
+
+<section id="trade">
+ <div class="card"><div class="tot">
+  <div><small>Today, everything</small><strong class="up">+$86</strong></div><div><small>My trades</small><strong class="up">+$84</strong></div>
+  <div><small>All bots</small><strong class="up">+$2</strong></div><div><small>Open right now</small><strong class="up">+$18</strong></div></div>
+  <div class="bar"><i></i></div><div class="dim">My goal: $84 of $400</div></div>
+ <div class="grid">
+  <div>
+   <div class="card"><div class="row"><div><b>SPY 724 call</b> <span class="dim">1 contract · 4 min</span><div class="big up">+$18</div></div><span class="sp"></span><button class="red">Sell now</button></div>
+    <svg viewBox="0 0 640 220" role="img" aria-label="Price with option volume lines">
+     <g stroke-width="1.5" stroke-dasharray="6 4" fill="none"><path d="M0 52H560" stroke="#c62840"/><path d="M0 166H560" stroke="#0b8f55"/></g>
+     <g font-size="12" font-weight="700"><text x="4" y="47" fill="#c62840">Resistance 726.00</text><text x="4" y="180" fill="#0b8f55">Support 723.40</text></g>
+     <g fill-opacity=".3" stroke-width="1"><circle cx="60" cy="150" r="9" fill="#0b8f55" stroke="#0b8f55"/><circle cx="170" cy="138" r="14" fill="#0b8f55" stroke="#0b8f55"/><circle cx="230" cy="146" r="7" fill="#c62840" stroke="#c62840"/><circle cx="360" cy="131" r="11" fill="#c62840" stroke="#c62840"/><circle cx="470" cy="112" r="16" fill="#0b8f55" stroke="#0b8f55"/></g>
+     <g fill="#3b7dd8" fill-opacity=".45"><path d="M610 88h30v8h-30zM588 104h52v8h-52zM575 120h65v8h-65zM560 136h80v8h-80zM595 152h45v8h-45zM618 168h22v8h-22z"/></g>
+     <g stroke="#c98a1b" opacity=".8"><path d="M0 28H640" stroke-width="2"/><path d="M0 76H640" stroke-width="4"/><path d="M0 142H640" stroke-width="3.5"/><path d="M0 190H640" stroke-width="2.5"/></g>
+     <g font-size="12" font-weight="700" fill="#14212d" text-anchor="end"><text x="636" y="22">730 · calls</text><text x="636" y="68">725 · calls</text><text x="636" y="134">724 · both</text><text x="636" y="182">723 · puts</text></g>
+     <polyline fill="none" stroke="#14212d" stroke-width="2.5" points="0,178 60,150 110,166 170,138 230,146 300,118 360,131 420,104 470,112 520,96"/><circle cx="520" cy="96" r="5" fill="#14212d"/>
+    </svg>
+    <div class="row dim"><span class="c">▲ next line 725, $0.60 up</span><span class="p">▼ next line 724, $0.40 down</span></div>
+    <div class="dim">Safety: sells if down 30% · trails after up 100% · <u>change</u></div></div>
+   <div class="card"><h2>Gamma flip <span class="dim">estimate · from open interest, usually a day or more old · untested theory</span></h2>
+    <div class="gf"><div class="row"><b>SPY</b><span class="badge">▼ BELOW FLIP</span><span class="pill c">▲ Buyers in control 61%</span><span class="dim">flip <b>737.98</b> · price 724.40, 13.58 below · faster: moves tend to run further</span></div>
+     <div class="fl"><i class="lo" style="width:74.0%"></i><i class="hi" style="left:74.0%"></i><em style="left:74.0%"></em><u style="left:23.7%"></u></div>
+     <div class="fk"><span>put wall 718</span><span>◆ flip &nbsp; ● price</span><span>call wall 745</span></div></div>
+    <div class="gf"><div class="row"><b>QQQ</b><span class="badge">▼ BELOW FLIP</span><span class="pill">Even</span><span class="dim">flip <b>665.00</b> · price 649.70, 15.30 below · faster: moves tend to run further</span></div>
+     <div class="fl"><i class="lo" style="width:83.3%"></i><i class="hi" style="left:83.3%"></i><em style="left:83.3%"></em><u style="left:32.3%"></u></div>
+     <div class="fk"><span>put wall 640</span><span>◆ flip &nbsp; ● price</span><span>call wall 670</span></div></div>
+    <div class="dim"><u>Show the full order book</u></div></div>
+   <details class="card"><summary>Closed today (5) · +$68</summary><div class="dim">Your closed trades list goes here.</div></details>
+  </div>
+  <div>
+   <div class="card"><h2>Buy</h2><div class="row"><span class="dim">Contracts</span><button>−</button><b>1</b><button>+</button><span class="sp"></span><span class="dim">tap twice to buy</span></div>
+    <div class="sig"><b>SPY<span class="pips"><i class="u">V</i><i class="u">O</i><i class="u">E</i><i class="u">M</i></span></b><span class="c">▲ Up</span><button class="c">Call</button><button class="p">Put</button></div>
+    <div class="sig"><b>QQQ<span class="pips"><i class="u">V</i><i class="d">O</i><i class="f">E</i><i class="u">M</i></span></b><span class="dim">Mixed</span><button class="c">Call</button><button class="p">Put</button></div>
+    <div class="sig"><b>TSLA<span class="pips"><i class="d">V</i><i class="d">O</i><i class="d">E</i><i class="d">M</i></span></b><span class="p">▼ Down</span><button class="c">Call</button><button class="p">Put</button></div>
+    <div class="sig"><b>NVDA<span class="pips"><i class="u">V</i><i class="u">O</i><i class="u">E</i><i class="u">M</i></span></b><span class="c">▲ Up <span class="dim">(late)</span></span><button class="c">Call</button><button class="p">Put</button></div>
+    <div class="sig"><b>META<span class="pips"><i class="f">V</i><i class="u">O</i><i class="d">E</i><i class="f">M</i></span></b><span class="dim">Mixed</span><button class="c">Call</button><button class="p">Put</button></div>
+    <div class="dim">Tap a ticker for its chart. <u>What do these mean?</u></div></div>
+  </div>
+ </div>
+</section>
+
+<section id="books" hidden>
+ <div class="card"><h2>All books, one line each</h2><div style="overflow-x:auto"><table>
+  <tr><th>Book</th><th>Status</th><th>Today</th><th>Open</th><th>Trades</th><th class="hide">Win rate</th><th class="hide">Avg per day</th><th>All time</th></tr>
+  <tr><td><b>Manual</b></td><td>Ready</td><td class="up">+$84</td><td>1</td><td>5</td><td class="hide">60%</td><td class="hide">+$41</td><td class="up">+$610</td></tr>
+  <tr><td><b>Auto</b></td><td class="up">On</td><td class="up">+$12</td><td>0</td><td>3</td><td class="hide">67%</td><td class="hide">+$8</td><td class="up">+$140</td></tr>
+  <tr><td><b>Auto v1a</b></td><td class="up">On</td><td class="dn">−$22</td><td>0</td><td>4</td><td class="hide">25%</td><td class="hide">—</td><td class="dn">−$22</td></tr>
+  <tr><td><b>Auto v2</b></td><td class="up">On</td><td>$0</td><td>0</td><td>0</td><td class="hide">—</td><td class="hide">—</td><td>$0</td></tr>
+  <tr><td><b>Auto v3</b></td><td class="up">On</td><td class="dn">−$18</td><td>1</td><td>9</td><td class="hide">44%</td><td class="hide">—</td><td class="dn">−$120</td></tr>
+  <tr><td><b>Gamma switch</b></td><td class="up">On</td><td class="up">+$14</td><td>0</td><td>2</td><td class="hide">50%</td><td class="hide">—</td><td class="up">+$14</td></tr>
+  <tr><td><b>CSK</b></td><td>Off</td><td>$0</td><td>0</td><td>0</td><td class="hide">—</td><td class="hide">+$5</td><td class="up">+$90</td></tr>
+  <tr><td><b>ORB15</b></td><td>Waiting</td><td class="up">+$16</td><td>0</td><td>1</td><td class="hide">100%</td><td class="hide">+$16</td><td class="up">+$300</td></tr>
+  <tr><td><b>ORBN</b></td><td>Watching</td><td>$0</td><td>0</td><td>0</td><td class="hide">—</td><td class="hide">$0</td><td>$0</td></tr>
+  <tr><td><b>X9</b></td><td>Watching</td><td>$0</td><td>0</td><td>0</td><td class="hide">—</td><td class="hide">$0</td><td>$0</td></tr>
+  <tr><td><b>FP</b></td><td>Watching</td><td>$0</td><td>0</td><td>0</td><td class="hide">—</td><td class="hide">$0</td><td>$0</td></tr>
+  <tr><td><b>CDR</b></td><td>Watching</td><td>$0</td><td>0</td><td>0</td><td class="hide">—</td><td class="hide">$0</td><td>$0</td></tr>
+  <tr><td><b>Iron condor</b></td><td>No trade today</td><td>$0</td><td>0</td><td>0</td><td class="hide">—</td><td class="hide">$0</td><td>$0</td></tr>
+  <tr><td><b>SPY scalper</b></td><td>Watching</td><td>$0</td><td>0</td><td>0</td><td class="hide">—</td><td class="hide">$0</td><td>$0</td></tr>
+  <tr><td><b>Wheel</b> <span class="dim">Moomoo</span></td><td>2 open</td><td>$0</td><td>2</td><td>0</td><td class="hide">—</td><td class="hide">—</td><td class="up">+$220</td></tr>
+ </table></div><div class="dim">Tap a book to see its trades and close an open one.</div></div>
+</section>
+
+<section id="history" hidden>
+ <div class="card"><h2>Calendar</h2><div class="dim">Your calendar goes here, unchanged.</div></div>
+ <div class="card"><h2>Daily goal ladder and running totals</h2><div class="dim">Moved here from the top of the page.</div></div>
+ <details class="card"><summary>How this page works</summary><div class="dim">The long notes and fine print live here.</div></details>
+</section>
+</div>
+<script>document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){document.querySelectorAll('nav button').forEach(function(x){var on=x===b;x.setAttribute('aria-selected',on);document.getElementById(x.dataset.t).hidden=!on})}})</script>
+</html>

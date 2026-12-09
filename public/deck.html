@@ -389,6 +389,44 @@ body.v3 .otab .t1{font:700 15px/1 var(--f-body);letter-spacing:0}
 body.v3 .otab .k{letter-spacing:0}
 body.v3 .cg .d,body.v3 .cg .w{border-radius:5px}
 </style>
+<style>
+/* LAYOUT B (James 2026-12-08, "let's go with option b. push it live"): dark, three columns, Trade / Books / History tabs. James's page only; &prev=1 shows the light layout, &old=1 the older one. */
+body.v3.b2{--bg:#0d1218;--panel:#151c25;--panel2:#1c2530;--line:#2a3542;--ink:#e9eef4;--text:#e9eef4;--dim:#93a4b5;--up:#3ddc97;--down:#ff6b7d;--warn:#f0b445;--accent:#5b9dff;--upBg:rgba(61,220,151,.13);--downBg:rgba(255,107,125,.13);--shadow:none;color-scheme:dark}
+body.v3.b2 .wrap{max-width:1560px;gap:10px}
+body.v3.b2 .tgl i::after{background:#e9eef4}
+body.v3.b2 .btn.on,body.v3.b2 .seg button.on{color:#06111f}
+body.v3.b2 .bnav{display:flex;background:var(--panel2);border-radius:8px;padding:3px}
+body.v3.b2 .bnav button{border:0;background:none;color:var(--dim);font-weight:700;border-radius:6px;padding:7px 16px;min-height:38px}
+body.v3.b2 .bnav button[aria-selected=true]{background:var(--accent);color:#06111f}
+body.v3.b2 .bmoney{display:flex;gap:18px;flex-wrap:wrap}
+body.v3.b2 .bmoney small{display:block;color:var(--dim);font-size:11px}
+body.v3.b2 .bmoney b{font:600 20px var(--f-mono)}
+body.v3.b2 .bcols{display:grid;grid-template-columns:320px minmax(0,1fr) 370px;gap:10px;align-items:start}
+body.v3.b2 .bcols>div,body.v3.b2 .bpage{display:flex;flex-direction:column;gap:10px;min-width:0}
+body.v3.b2 .bpage[hidden],body.v3.b2 .bcols[hidden]{display:none}
+body.v3.b2 .bcols .fp,body.v3.b2 .bcols .lb,body.v3.b2 .bcols .pv{margin:0}
+body.v3.b2 .bsafe>summary{cursor:pointer;color:var(--dim);font-size:13px;padding:4px 2px}
+body.v3.b2 .lb iframe{filter:invert(1) hue-rotate(180deg)}
+body.v3.b2 .stab{overflow:visible}
+body.v3.b2 .sr{grid-template-columns:56px minmax(0,1fr) auto;min-width:0;padding:8px 4px}
+body.v3.b2 .sr.hdr{display:none}
+body.v3.b2 .sn{grid-column:1}body.v3.b2 .tr4{grid-column:2}body.v3.b2 .meta{display:flex;gap:10px;align-items:center;grid-column:3}
+body.v3.b2 .sr .b{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+body.v3.b2 .sr .b button{min-height:40px;width:100%}
+body.v3.b2 .meta .fl{display:inline;position:static;flex:0 0 auto;height:auto;margin:0;width:auto}
+body.v3.b2 .t3{display:flex;flex-direction:column;background:none;border:0;overflow:visible;gap:10px}
+body.v3.b2 .t3head{border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+body.v3.b2 .t3g{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));background:none;gap:10px}
+body.v3.b2 .t3c{border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+body.v3.b2 .t3al{margin:0}
+body.v3.b2 #bookBox{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;background:none;border:0;padding:0;margin:0}
+body.v3.b2 #bookBox[hidden]{display:none}
+body.v3.b2 #bookBox h3{grid-column:1/-1}
+body.v3.b2 #bookBox .fr{flex-direction:column;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0}
+body.v3.b2 #bookBox .ft{flex:none}
+@media (max-width:1250px){body.v3.b2 .bcols{grid-template-columns:310px minmax(0,1fr)}body.v3.b2 .bright{grid-column:2}}
+@media (max-width:980px){body.v3.b2 .bcols{grid-template-columns:minmax(0,1fr)}body.v3.b2 .bmid{order:-1}body.v3.b2 .bright{grid-column:auto}}
+</style>
 <!--WEB-->
 <div class="wrap">
   <header class="top">
@@ -521,6 +559,43 @@ body.v3 .cg .d,body.v3 .cg .w{border-radius:5px}
   if(lb){lb.hidden=false;try{lb.open=localStorage.getItem('lbShut')!=='1';lb.addEventListener('toggle',function(){localStorage.setItem('lbShut',lb.open?'0':'1')});}catch(e){}
     document.getElementById('lbFrame').src='http://127.0.0.1:8765/?mini';}
   function L(en,es){return GF?es:en}
+  /* LAYOUT B: moves the existing blocks into tabs and columns. Nothing is rebuilt, so every id, button and handler is the same one as before. */
+  var B2=!GUEST&&document.body.classList.contains('v3')&&!/[?&]prev=1/.test(location.search);
+  if(B2)layoutB();
+  function layoutB(){
+    document.body.classList.add('b2');
+    var el=function(tag,cls,html){var e=document.createElement(tag);if(cls)e.className=cls;if(html)e.innerHTML=html;return e},by=function(id){return document.getElementById(id)},q=function(s){return document.querySelector(s)};
+    var put=function(to,list){list.forEach(function(n){if(n)to.appendChild(n)});return to};
+    var wrap=q('.wrap'),head=q('header.top'),main=q('.main'),score=q('section.score'),first=main.querySelector('section');
+    var nav=el('div','bnav','<button type="button" data-t="bTrade" aria-selected="true">Trade</button><button type="button" data-t="bBooks" aria-selected="false">Books</button><button type="button" data-t="bHist" aria-selected="false">History</button>');
+    var money=el('div','bmoney',[['bmAll','Today, all books'],['bmMine','Mine \u00b7 goal $400'],['bmBots','Bots'],['bmOpen','Open now']].map(function(m){return '<div><small>'+m[1]+'</small><b id="'+m[0]+'">$0</b></div>'}).join(''));
+    head.insertBefore(nav,head.children[1]);head.insertBefore(money,head.children[2]);
+    var trade=el('div','bcols'),left=el('div'),mid=el('div','bmid'),right=el('div','bright'),books=el('div','bpage'),hist=el('div','bpage');
+    trade.id='bTrade';books.id='bBooks';hist.id='bHist';books.hidden=hist.hidden=true;
+    var safe=el('details','bsafe','<summary id="bSafe">Safety settings</summary>');put(safe,[by('gr')]);
+    var openHead=by('openCount').parentNode;
+    put(left,[by('sbox')]);
+    put(mid,[by('t3Al'),by('pv'),openHead,by('otabs'),by('cards'),safe,by('othersWrap'),q('.closedWrap')]);
+    put(right,[by('flipBox'),by('liveBook'),q('.t3p')]);
+    put(trade,[left,mid,right]);
+    put(books,[by('t3'),by('bookBox')]);
+    var more=by('t3More');more.className='t3more';more.open=true;
+    put(hist,[by('cal'),score,by('hist'),by('allDay'),by('autoLine'),q('p.note2')]);
+    put(wrap,[trade,books,hist]);
+    main.hidden=true;main.style.display='none';
+    nav.addEventListener('click',function(e){var t=e.target.getAttribute&&e.target.getAttribute('data-t');if(!t)return;
+      [].forEach.call(nav.children,function(b){var on=b.getAttribute('data-t')===t;b.setAttribute('aria-selected',on);by(b.getAttribute('data-t')).hidden=!on})});
+  }
+  /* header money for layout B: realized today plus open, every book; the Moomoo wheel (virtual account) is not included */
+  function bTotals(s,mineOpen,autoOpen){
+    var sum=function(a,k){return (a||[]).reduce(function(t,x){return t+(+x[k]||0)},0)},B=s.books||{};
+    var mine=(+s.pnl||0)+mineOpen,botOpen=autoOpen+sum((s.ssc||{}).open,'pl')+sum((s.cdr||{}).open,'pl')+(s.others||[]).reduce(function(t,x){if(x.book==='cdr')return t;if(x.book==='csk')return t+(+x.pl||0);return t+(x.entry&&x.bid!=null?(x.bid-x.entry)*100*(x.qty||1):0)},0);
+    var bots=(+s.dayAll||0)-(+s.pnl||0)+['v1a','v2','v3','gsw'].reduce(function(t,k){return t+(B[k]?+B[k].pnl||0:0)},0)+sum((s.ssc||{}).closed,'pnl')+botOpen;
+    return{all:mine+bots,mine:mine,bots:bots,open:mineOpen+botOpen}}
+  function bPaint(){if(!B2||!S)return;var ps=list(),add=function(a){return a.reduce(function(t,p){return t+pnl(p)},0)};
+    var T=bTotals(S,add(ps.filter(function(p){return !p.auto})),add(ps.filter(function(p){return p.auto})));
+    [['bmAll',T.all],['bmMine',T.mine],['bmBots',T.bots],['bmOpen',T.open]].forEach(function(x){var e=$(x[0]);e.textContent=money(x[1],true);e.className=cls(x[1])});
+    $('bSafe').textContent='Safety settings: '+(S.g.on?'sells if down '+S.g.loss+'% \u00b7 '+(S.g.mode==='trail'?'trails after up ':'closes at up ')+S.g.gain+'%':'guardrails OFF')+' (change)'}
   var KEY=new URLSearchParams(location.search).get('key')||'';
   function url(p){return p+(p.indexOf('?')<0?'?':'&')+'key='+encodeURIComponent(KEY)}
   function call(p,m){return fetch(url(p),{method:m||'GET',cache:'no-store'}).then(function(r){return r.json().catch(function(){return{ok:false,error:'Bad reply from the server ('+r.status+')'}})})}
@@ -1154,7 +1229,7 @@ body.v3 .cg .d,body.v3 .cg .w{border-radius:5px}
     stopLabel();if(!$('closeAll').dataset.ask)$('closeAll').textContent=closeAllLabel()}
   var polling=false;
   function poll(){if(polling)return;polling=true;
-    call(EP.state).then(function(d){polling=false;if(!d||d.error||!d.g){throw new Error(d&&d.error||'bad data')}S=d;netBad=0;$('neterr').style.display='none';apply();renderCal();flipPaint();bookPaint()}).catch(function(e){polling=false;netBad++;if(netBad>=2)$('neterr').style.display='block'})}
+    call(EP.state).then(function(d){polling=false;if(!d||d.error||!d.g){throw new Error(d&&d.error||'bad data')}S=d;netBad=0;$('neterr').style.display='none';apply();renderCal();flipPaint();bookPaint();bPaint()}).catch(function(e){polling=false;netBad++;if(netBad>=2)$('neterr').style.display='block'})}
   function loadHist(){call(EP.hist).then(function(h){if(!h||h.error)return;H=h;renderCal();if(!GUEST&&S&&S.auto&&S.csk){cskScore();runTotals();try{top3()}catch(e){}try{top5()}catch(e){}}$('hist').textContent=h.nDays?L('This deck so far: '+h.nDays+' trading day'+(h.nDays===1?'':'s')+', total '+money(h.total,true)+', average '+money(h.avgPerDay,true)+' per trading day. '+h.note+'.','Hasta ahora: '+h.nDays+(h.nDays===1?' día con operaciones':' días con operaciones')+', total '+money(h.total,true)+', promedio '+money(h.avgPerDay,true)+' por día con operaciones. Dinero de práctica con compras y ventas simuladas; el promedio cuenta solo los días en que operaste.'):L('No closed trades on earlier days yet.','Todavía no hay operaciones cerradas de días anteriores.')}).catch(function(){})}
   /* ---- month calendar: this deck's book only, realized P&L per day, weekly totals, month total ---- */
   /* GAMMA FLIP strip (James 2026-12-08). Display only, an estimate: reads the same lvx.gex numbers as the level line. Also tells the live book which price to tag. */
@@ -1173,7 +1248,7 @@ body.v3 .cg .d,body.v3 .cg .w{border-radius:5px}
   function bookPaint(){var box=$('bookBox'),B=S&&S.books;if(!box||GUEST||!document.body.classList.contains('v3')||!B)return;
     var feed=!B.on?'switched off on the server':!B.key?'not set up: BOOK_FEED_KEY is missing':B.feedAge!=null&&B.feedAge<8000?'book feed live':'no book feed from your PC: no new trades';
     var row=function(n,x){return '<div class="fr"><b>'+n+'</b><span class="fb '+(x.pnl<0?'u':'a')+'">'+money(x.pnl,true)+'</span><span class="ft">'+x.n+' closed, '+x.wins+' won, '+x.open+' open'+(x.note?' &middot; '+esc(x.note):'')+'</span></div>'};
-    box.hidden=false;box.innerHTML='<h3>AUTO v1a, v2, v3 and Gamma switch (paper)<span>follow the Auto switch &middot; '+feed+(B.err?' &middot; error: '+esc(B.err):'')+'</span></h3>'+(B.v1a?row('v1a: +$50 / -$10'+(B.v1a.pnl>=150?' (done for today)':''),B.v1a):'')+row('v2 book rules',B.v2)+row('v3 quick',B.v3)+(B.gsw?row('Gamma switch'+(B.gsw.paused?' (paused)':''),B.gsw):'')}
+    box.hidden=false;box.innerHTML='<h3>More books (paper)<span>Auto v1a, v2, v3 and Gamma switch follow the Auto switch &middot; '+feed+(B.err?' &middot; error: '+esc(B.err):'')+'</span></h3>'+(B.v1a?row('v1a: +$50 / -$10'+(B.v1a.pnl>=150?' (done for today)':''),B.v1a):'')+row('v2 book rules',B.v2)+row('v3 quick',B.v3)+(B.gsw?row('Gamma switch'+(B.gsw.paused?' (paused)':''),B.gsw):'')+[['orb','ORB15'],['orbn','ORBN'],['x9','X9'],['fp','FP']].map(function(o){return B[o[0]]?row(o[1],B[o[0]]):''}).join('')}
   function renderCal(){
     var day=(S&&S.day)||'';if(day.length!==10)return;
     var y=+day.slice(0,4),mo=+day.slice(5,7),pre=day.slice(0,7),by={};
