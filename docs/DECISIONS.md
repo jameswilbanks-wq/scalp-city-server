@@ -604,3 +604,6 @@ Details in docs/auto-v2-v3-spec.md Change 3. Paper only. AUTO and Gamma switch u
 
 ## 2026-12-08 - AUTO v1a paper book (James)
 James, verbatim: "on v.1a i want you to sell any order that reaches $50 no matter what. and I want you to sell any order that hits a loss of $10 immediately. i want to see how this does. and if it reaches $150 shut it off." Same signals, hours and other exits as AUTO; added: sell at +$50, sell at -$10 (bid against price paid, checked about every 2 s). $150 read as the closed total for the day: no new entries until the next day. Journal `auto1ak`, own $800 open-risk limit, follows the Auto switch. Code src/auto_1a.js.
+
+## 2026-12-08 - AUTO v1a: the $10 cut waits 30 seconds (James)
+James, verbatim: "wait 30 seconds before the -$10 rule kicks in. that gives it time from purchase to dip a little". The +$50 sell does not wait; AUTO other exits unchanged.
