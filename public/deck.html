@@ -1163,7 +1163,7 @@ body.v3 .cg .d,body.v3 .cg .w{border-radius:5px}
   function bookPaint(){var box=$('bookBox'),B=S&&S.books;if(!box||GUEST||!document.body.classList.contains('v3')||!B)return;
     var feed=!B.on?'switched off on the server':!B.key?'not set up: BOOK_FEED_KEY is missing':B.feedAge!=null&&B.feedAge<8000?'book feed live':'no book feed from your PC: no new trades';
     var row=function(n,x){return '<div class="fr"><b>'+n+'</b><span class="fb '+(x.pnl<0?'u':'a')+'">'+money(x.pnl,true)+'</span><span class="ft">'+x.n+' closed, '+x.wins+' won, '+x.open+' open'+(x.note?' &middot; '+esc(x.note):'')+'</span></div>'};
-    box.hidden=false;box.innerHTML='<h3>AUTO v2 and v3 (paper)<span>follow the Auto switch &middot; '+feed+(B.err?' &middot; error: '+esc(B.err):'')+'</span></h3>'+row('v2 book rules',B.v2)+row('v3 quick',B.v3)}
+    box.hidden=false;box.innerHTML='<h3>AUTO v2, v3 and Gamma switch (paper)<span>follow the Auto switch &middot; '+feed+(B.err?' &middot; error: '+esc(B.err):'')+'</span></h3>'+row('v2 book rules',B.v2)+row('v3 quick',B.v3)+(B.gsw?row('Gamma switch'+(B.gsw.paused?' (paused)':''),B.gsw):'')}
   function renderCal(){
     var day=(S&&S.day)||'';if(day.length!==10)return;
     var y=+day.slice(0,4),mo=+day.slice(5,7),pre=day.slice(0,7),by={};

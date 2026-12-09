@@ -58,7 +58,9 @@ function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, latest(sy
       const x = syms[s], st = x && stack(x, side); if (!st || Math.abs(x.price - st.near) > K.STACK_GAP + 1e-9 || now - (stacked[s + side] || 0) < K.STACK_AGAIN) continue;
       stacked[s + side] = now; news.push({ sym: s, kind: 'STACK', side, level: st.near, peak: st.total });
     }
-    return news.length ? consider(news[news.length - 1]) : Promise.resolve();
+    const other = d.onFeed ? Promise.resolve(d.onFeed(syms, news.slice())) : null; // the gamma switch book listens to the same signals
+    const mine = news.length ? consider(news[news.length - 1]) : Promise.resolve();
+    return other ? Promise.all([other, mine]) : mine;
   }
 
   function why3(r, k, now) {

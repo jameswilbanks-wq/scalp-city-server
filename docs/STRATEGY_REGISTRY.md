@@ -307,3 +307,6 @@ Render env `ORB_ON=1` set after the close (was off since the 2026-11-24 pause; O
 
 ## 2026-12-08 - AUTO v2 (`auto2k`) and AUTO v3 (`auto3k`): forward paper, simulated fills, NOT VALIDATED
 Live-book rules, built on James's "build both"; AUTO unchanged. Rules: `auto-v2-v3-spec.md`. Need the panel on James's PC and `BOOK_FEED_KEY`. Switch: the AUTO switch; `BOOKAUTO=0` kills both.
+
+## Gamma switch (paper, forward only, from 2026-12-09)
+Live-reacting book on the gamma side and the live order book. Rules and pause: docs/gamma-switch-proposal.md. No backtest exists (the live book has no history). Journal `gswk`, kv `gswitch`.

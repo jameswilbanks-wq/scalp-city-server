@@ -595,3 +595,6 @@ James, verbatim: "yes, let's go back to 1 contract on orb15." Render env `ORB_QT
 
 ## 2026-12-08 - ORB15 offers the midpoint (James)
 James, verbatim: "the idea to offer midpoint is valid so lets give that a try. no need to build test cases." ORB15 entries, target exits and the 15:30 flat rest at the midpoint up to 10 s, then take the price showing (no trade skipped). Fills are simulated: the other side must reach the offer. Stops and manual closes unchanged. Trade rows add fillIn, fillOut, signalAsk, trigBid, mktPnl (old method). CSK needs no change: its Alpaca paper orders already start at the midpoint. The simulated CSK book stays at the natural price.
+
+## 2026-12-08 - Gamma switch paper book built (James)
+James, verbatim: "yes, build the gamma switch and keep looking for more strategies to build". Spec docs/gamma-switch-proposal.md. Paper, simulated fills, no broker order. AUTO, v2, v3 rules unchanged.
