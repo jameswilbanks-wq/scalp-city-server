@@ -619,3 +619,6 @@ James asked for the reel's cross (EMA 9 vs VWAP, 3-minute bars, above = calls, b
 
 ## 2026-12-09 - Manual adds ignore the CSK reserve in the correlation cap (James: "let's go option 3")
 A 1-contract add to his open SPY call was refused twice ($1336, $1813 vs the $1200 cap): the cap counted $640 held for the four CSK spreads not yet entered (11:00 and 12:30 slots, SPY and QQQ). Buying more of a trade that is already open now passes prio=true, so the reserve is not counted; the $1200 cap itself still applies, and a NEW manual trade still sees the reserve. CSK priority for every other book is unchanged. Pushed after the close (open positions).
+
+## 2026-12-09 - Books page: own cards for AUTO v1a and ORB15, AUTO card named v1 (James: "v.1 needs its own card ... the new orb needs its own card")
+AUTO v1 (autok) and AUTO v1a (auto1ak) both run today on the same signals and hours; the existing AUTO card is v1 and is now titled "AUTO v1". New cards: AUTO v1a (stops for the day at +$150) and ORB15 (the ORB book, orbk; its open trades were labelled "ORB", now "ORB15"). Same card shape as AUTO; closed P&L, open count, win rate and all-days average only (history reply now carries auto1a). Display only.
