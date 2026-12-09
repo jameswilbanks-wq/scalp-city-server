@@ -644,3 +644,6 @@ Frozen docs/orb-forward-reconcile-spec.md (renamed from the draft; a later study
 
 ### 2026-12-09, bt60 and bt61 specs FROZEN (James: "yes to all and push now")
 docs/auto-exit-pairs-spec.md (bt60, AUTO v1/v1a/v2 exits on matched entries) and docs/auto3-chop-filter-spec.md (bt61, AUTO v3 flip/cooldown/same-level filters) renamed from the drafts and frozen, window from 2026-12-10, no data read before freezing. Not built yet: each needs its study module and test; nothing live changes. bt59 (ORB15 reconciliation) was frozen earlier the same day.
+
+### 2026-12-09, bt59 built and launched (James: "yes to all and push now")
+studies/study_orb_reconcile.js runs once on Render about 12 minutes after the restart and saves kv `bt59` (error goes to `bt59e`; delete `bt59` to rerun as days accumulate). Built: Part A (chance check, per contract, 10,000 draws, seed 59595, all history and train-only), Part B2 (-50% stop on the live bid path vs closed 1-minute prints, only trades with a saved path), Part C (friction). NOT built yet: Part B (day-by-day replay with fetched prints); the result says so and Part B stays in the frozen spec. Read-only: no order path, no book changed. Test test/orb_reconcile.test.js.
