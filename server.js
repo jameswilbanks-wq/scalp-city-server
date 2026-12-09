@@ -53,7 +53,17 @@ async function kset(k, v) {
 OL.init(kget, kset); if (OFL) OFL.init(kget, kset);
 async function kscan(prefix, limit) {
   if (!pool) return [...mem.keys()].filter(k => k.startsWith(prefix)).sort().reverse().slice(0, limit).map(k => ({ key: k, value: JSON.parse(mem.get(k)) }));
-  const r = await pool.query('select key, value from scalp.kv where key like $1 order by key desc limit $2', [prefix + '%', limit]); return r.rows;
+  /* EGRESS FIX (James 2026-12-09, Supabase showed 15 GB of 5 GB): every deck/city/history call used to re-read up to 200 whole day rows (about 250 kB) from the database, 49,000 times. Past days never change, so the rec: scan is kept in memory for 15 min, and today's row is swapped for the live in-memory one (same data, no database read). Other prefixes keep the plain read. */
+  const c = SCAN[prefix + '|' + limit], now = Date.now();
+  if (prefix === 'rec:' && c && now - c.at < 900000) return withLive(c.rows);
+  const r = await pool.query('select key, value from scalp.kv where key like $1 order by key desc limit $2', [prefix + '%', limit]);
+  if (prefix === 'rec:') { SCAN[prefix + '|' + limit] = { at: now, rows: r.rows }; return withLive(r.rows); }
+  return r.rows;
+}
+const SCAN = {}; // cache for kscan('rec:', n)
+function withLive(rows) { // today's row comes from memory (the server saves P.rec to the database anyway)
+  let rec = null; try { rec = P.rec; } catch (e) { /* P not built yet at boot */ } if (!rec || !rec.day) return rows;
+  const key = 'rec:' + rec.day, out = rows.filter(x => x.key !== key); out.push({ key, value: rec }); out.sort((a, b) => a.key < b.key ? 1 : -1); return out;
 }
 async function kdel(k) { if (!pool) mem.delete(k); else await pool.query('delete from scalp.kv where key=$1', [k]); }
 
