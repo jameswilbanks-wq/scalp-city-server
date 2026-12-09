@@ -575,7 +575,8 @@ body.v3.b2 #bookBox .ft{flex:none}
     var safe=el('details','bsafe','<summary id="bSafe">Safety settings</summary>');put(safe,[by('gr')]);
     var openHead=by('openCount').parentNode;
     put(left,[by('sbox')]);
-    put(mid,[by('t3Al'),by('pv'),openHead,by('otabs'),by('cards'),safe,by('othersWrap'),q('.closedWrap')]);
+    safe.open=true; /* James 2026-12-09: the guardrails were folded away and looked missing; open, above the trades */
+    put(mid,[by('t3Al'),by('pv'),safe,openHead,by('otabs'),by('cards'),by('othersWrap'),q('.closedWrap')]);
     put(right,[by('liveBook'),by('flipBox'),q('.t3p')]);
     put(trade,[left,mid,right]);
     put(books,[by('t3'),by('bookBox')]);
