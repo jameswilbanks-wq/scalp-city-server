@@ -1793,6 +1793,7 @@ async function fast1a() { // every 2 s while a v1a trade is open, so the $10 cut
   try { await AUTO1A.manage(); } catch (e) { if (/429/.test(String(e && e.message))) AF.pausedUntil = Date.now() + 60000; }
 }
 /* AUTO v2 and v3 (James 2026-12-08, "build both"; docs/auto-v2-v3-spec.md). PAPER, SIMULATED FILLS, no broker order. Both follow the AUTO switch; AUTO itself is unchanged. The live book comes from James's PC (POST /api/bookfeed). BOOKAUTO=0 turns both off. */
+const SL = require('./src/stack_log.js'); // finished book stacks from James's PC, log only (docs/EXPERIMENT_LOG.md)
 const OV = require('./src/opt_vol.js'); // today's option volume by strike from James's PC, display only
 const BOOK_ON = AUTO_ON && process.env.BOOKAUTO !== '0', BOOK_FEED_KEY = process.env.BOOK_FEED_KEY || '';
 const BOOK = BookAuto.create({ now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), minOf: ms => Engine.et(ms).min,
@@ -2390,6 +2391,8 @@ const server = http.createServer(async (req, res) => {
       let msg; try { msg = JSON.parse(body); } catch (e) { return send(res, 400, { ok: false }); }
       P.optVol = OV.merge(P.optVol, msg && msg.vol, +(msg && msg.now), Date.now());
       P.bookPx = P.bookPx || {}; ['SPY', 'QQQ'].forEach(k => { const pr = +(msg && msg.syms && msg.syms[k] && msg.syms[k].price); if (pr > 0) P.bookPx[k] = { p: pr, t: Date.now() }; }); // live mid from the panel, shown on the SPY/QQQ order-flow chart (James 2026-12-09), display only
+      P.stackSeen = P.stackSeen || new Set(); const sr = SL.clean(msg && msg.stacks).filter(r => !P.stackSeen.has(r.id)); // finished stacks, log only
+      if (sr.length) { const day = nowET().day; kget('stack:' + day).then(cur => { const m = SL.merge(cur && cur.rows, sr); return m ? kset('stack:' + day, { rows: m }) : null; }).then(() => sr.forEach(r => P.stackSeen.add(r.id))).catch(e => { P.bookErr = String(e && e.message || e).slice(0, 120); }); }
       BOOK.onFeed(msg).catch(e => { P.bookErr = String(e && e.message || e).slice(0, 120); }); return send(res, 200, { ok: true });
     }
     if (u.pathname === '/oauth/callback') {

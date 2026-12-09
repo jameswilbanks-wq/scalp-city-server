@@ -365,3 +365,6 @@ James, verbatim: "Run docs/profit-target-study-handoff.md. Read-only study, don'
 
 ## 2026-12-08 - bt57 AUTO trailing exits (spec FROZEN, built, NOT yet run)
 James: "if you notice several of the auto trades today have given back a good % of gains" then "yes, add that to tonights". Four trails added to the AUTO control exits, same trades and option bars as bt56, run by the same command. The four were first tried on 5 AUTO trades of 2026-12-08 (best looked: keep 70% from +15%, $68 to $132, in-sample). No rule changed.
+
+## 2026-12-09 - Book stack forward log (forward paper, log only)
+Question: after 3+ big resting walls line up on one side of the SPY/QQQ book, does price lean the other way? Source: Moomoo book via tools/book_panel.py, saved as kv `stack:YYYY-MM-DD` (id, t0, side, n walls, peak shares, near level, p0, p_end, duration, pmin/pmax, outcome, m60/m300/m900 = price change after the stack ended). Nothing trades on it. Starts 2026-12-09 once the panel is restarted and the server is pushed; read after about 5 trading days. Caveats written down first: the book shows only displayed size (iceberg and spoofed orders look the same), stacks cluster in time so rows are not independent, and the panel only records while it runs. Variants tried: none yet.

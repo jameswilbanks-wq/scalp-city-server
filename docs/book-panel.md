@@ -28,3 +28,6 @@ On James's deck page, above the Live book: SPY and QQQ above or below the estima
 
 ## Recording (2026-12-08)
 During 09:30-16:00 ET the panel saves `snaps-DATE.jsonl` every 5 s per stock, used only by the watch-only test in `book-auto-shadow-spec.md`.
+
+## Stacks (James approved 2026-12-09, log only)
+3+ walls on one side, neighbours at most 10c apart, 15,000+ shares together (same as AUTO v2/v3). The panel labels it on the book and logs how it ended and where price went 1, 5 and 15 minutes later: file stacks-DATE.jsonl here, and kv `stack:DATE` on the server. Nothing reads it for trading. Needs a panel restart to start.

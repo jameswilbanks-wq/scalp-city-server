@@ -37,6 +37,10 @@ HOLD_LEFT = 0.5
 FLICKER_S = 1     # PULLED and EATEN must last this long, so one odd update makes no call
 GAP_S = 5         # a silence this long forgets every wall
 CONTROL_S = 10    # "side in control" is averaged over this long, over shares within NEAR of price
+# A STACK is the server's own definition (src/book_auto.js K.STACK_*): 3+ walls on one side, neighbours at most 10c apart, 15,000+ shares together.
+STACK_N, STACK_GAP, STACK_SHARES = 3, 10, 15000
+STACK_END_S = 3   # a stack must be gone this long before it counts as ended
+FOLLOW_S = (60, 300, 900)  # price is read this long after a stack ends
 
 
 def regular_hours(now):
@@ -53,6 +57,7 @@ class Watcher:
         self.sym, self.last, self.mid = sym, None, None
         self.walls, self.pending, self.sizes = {}, {}, {"buyers": {}, "sellers": {}}
         self.shares = []  # (time, buyers' share of the resting shares near price)
+        self.live, self.follow = {}, []  # stacks on the book now (per side), and ended stacks waiting for their price follow-ups
 
     @staticmethod
     def bands(levels, side):
@@ -101,6 +106,64 @@ class Watcher:
             self.shares = [x for x in self.shares if t - x[0] <= CONTROL_S] + [(t, near["buyers"] / sum(near.values()))]
         return calls
 
+    def stack_of(self, side):
+        """The stack closest to price on this side, or None: {side, near, far, n, total, bands} (prices in whole cents)."""
+        runs, run = [], []
+        for b in sorted(b for (s, b) in self.walls if s == side):
+            if run and b - run[-1] > STACK_GAP:
+                runs.append(run)
+                run = []
+            run.append(b)
+        runs.append(run)
+        found = []
+        for r in runs:
+            total = sum(self.sizes[side].get(b, 0) for b in r)
+            if len(r) >= STACK_N and total >= STACK_SHARES:
+                near, far = (r[-1], r[0]) if side == "buyers" else (r[0], r[-1])
+                found.append({"side": side, "near": near, "far": far, "n": len(r), "total": int(total), "bands": r})
+        return min(found, key=lambda x: self.dist(side, x["near"])) if found else None
+
+    def track(self, t, calls):
+        """Follows each stack from the moment it forms until it has been gone STACK_END_S, then watches the price for FOLLOW_S more.
+        Returns the finished rows (all follow-ups read). Log only: nothing here changes a call or a trade."""
+        done = []
+        if self.last == t:
+            for side in ("buyers", "sellers"):
+                st, lv = self.stack_of(side), self.live.get(side)
+                if st and not lv:
+                    lv = self.live[side] = {"t0": t, "p0": self.mid, "peak": 0, "n": 0, "near": st["near"], "pmin": self.mid, "pmax": self.mid, "gone": None, "calls": set()}
+                if not lv:
+                    continue
+                lv["pmin"], lv["pmax"] = min(lv["pmin"], self.mid), max(lv["pmax"], self.mid)
+                lv["calls"] |= {c["kind"] for c in calls if c["side"] == side}
+                if st:
+                    lv.update(gone=None, peak=max(lv["peak"], st["total"]), n=max(lv["n"], st["n"]), near=st["near"])
+                    continue
+                lv["gone"] = t if lv["gone"] is None else lv["gone"]
+                if t - lv["gone"] >= STACK_END_S:
+                    del self.live[side]
+                    k = lv["calls"]
+                    outcome = "EATEN" if "EATEN" in k else "PULLED" if "PULLED" in k else "HELD" if "HOLDING" in k else "FADED"
+                    self.follow.append({"t_end": t, "p_end": self.mid, "row": {
+                        "id": "%s|%s|%d" % (self.sym, side, lv["t0"]), "t0": round(lv["t0"], 1), "sym": self.sym, "side": side, "n": lv["n"],
+                        "peak": int(lv["peak"]), "near": lv["near"] / 100, "p0": round(lv["p0"] / 100, 3), "p_end": round(self.mid / 100, 3),
+                        "dur_s": round(t - STACK_END_S - lv["t0"]), "pmin": round(lv["pmin"] / 100, 3), "pmax": round(lv["pmax"] / 100, 3), "outcome": outcome}})
+        for f in list(self.follow):
+            for h in FOLLOW_S:
+                key = "m%d" % h
+                if key not in f["row"] and self.last == t and t - f["t_end"] >= h:
+                    f["row"][key] = round((self.mid - f["p_end"]) / 100, 3)  # dollars, + = price went up
+            if all(("m%d" % h) in f["row"] for h in FOLLOW_S):
+                self.follow.remove(f)
+                done.append(f["row"])
+        return done
+
+    def flush(self):
+        """Market closed: finish what is waiting, with the follow-ups it did not get left empty."""
+        rows = [dict({"m%d" % h: None for h in FOLLOW_S}, **f["row"]) for f in self.follow]
+        self.live, self.follow = {}, []
+        return rows
+
     def control(self):
         return round(sum(s for _, s in self.shares) / len(self.shares), 2) if self.shares else None
 
@@ -148,13 +211,17 @@ class Watcher:
             return None
 
         def rows(side, near_first):
-            return [{"level": b / 100, "size": int(v), "large": (side, b) in self.walls}
+            st = self.stack_of(side)
+            lo, hi = (min(st["bands"]), max(st["bands"])) if st else (1, 0)  # every row from the first to the last wall of the stack, gaps included
+            return [{"level": b / 100, "size": int(v), "large": (side, b) in self.walls, "stack": lo <= b <= hi}
                     for b, v in sorted(self.sizes[side].items(), reverse=near_first)[:7]]
 
         testing = [{"side": s, "level": b / 100, "left": round(self.sizes[s].get(b, 0) / w["peak"], 2)}
                    for (s, b), w in self.walls.items() if self.dist(s, b) <= PULL_AWAY]
+        stacks = [{"side": x["side"], "near": x["near"] / 100, "far": x["far"] / 100, "n": x["n"], "total": x["total"]}
+                  for x in (self.stack_of("buyers"), self.stack_of("sellers")) if x]
         return {"price": round(self.mid / 100, 3), "buyers": rows("buyers", True), "sellers": rows("sellers", False),
-                "testing": testing, "control": self.control()}
+                "testing": testing, "control": self.control(), "stacks": stacks}
 
 
 PAGE = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -181,13 +248,14 @@ body.mini{background:#fff;color:#0f1c26;padding:2px;font-size:13px}.mini p,.mini
 .mini tr.wall{background:#f0f3f6}.mini tr.now td{color:#1c6fc4}
 .mini table{table-layout:fixed;font-size:12px}.mini td{padding:1px 2px;overflow:hidden}.mini td:first-child{width:42%}.mini td.p{width:56px}
 .mini .bar{max-width:48px}.mini .tag{padding:1px 2px;font-size:11px}body.mini{overflow-x:hidden}
-.tag.flip{color:#c98a1b}</style>
+.tag.flip{color:#c98a1b}tr.stk td{background:#3a2330}tr.stk.b td{background:#16382b}.tag.stk{background:#6a2a3c;color:#ffd0d8}.tag.stk.b{background:#1d6b49;color:#d3ffe9}
+.mini tr.stk td{background:#fbe7ea}.mini tr.stk.b td{background:#e3f4ec}.mini .tag.stk{background:#cc2d44;color:#fff}.mini .tag.stk.b{background:#0b8f55}</style>
 <p>Live book from Moomoo. Not tested as a signal. Places no orders.</p>
 <details class="card" style="margin-bottom:12px"><summary style="cursor:pointer">What the six messages mean</summary><div class="grid" id="six" style="margin-top:8px"></div></details>
 <div class="grid" id="g"></div>
 <section class="card" id="logbox" style="margin-top:12px"><h2>Calls today</h2><table class="log" id="log"></table></section>
 <script>
-const SYMS=['SPY','QQQ'],$=id=>document.getElementById(id),n=v=>v.toLocaleString('en-US');
+const SYMS=['SPY','QQQ'],$=id=>document.getElementById(id),n=v=>v.toLocaleString('en-US');let STK=[];
 for(const s of SYMS){$('g').insertAdjacentHTML('beforeend',`<section class="card"><h2><span>${s}</span><span id="${s}p">-</span></h2>
 <p style="margin:0 0 6px"><label>My level &#9733; <input id="${s}l" size="7"></label></p><div class="ctl" id="${s}k"></div><div class="call" id="${s}c" aria-live="polite">waiting</div><table id="${s}t"></table></section>`);
  const i=$(s+'l');i.value=localStorage.getItem(s)||'';i.oninput=()=>localStorage.setItem(s,i.value);}
@@ -203,9 +271,10 @@ function row(s,side,r,max,hit){const lv=parseFloat($(s+'l').value),c=Math.round(
  const bar=`<span class="bar ${side==='buyers'?'b':'a'}" style="width:${Math.round(45*r.size/max)}%"></span>`,tag=r.large?(side==='buyers'?'SUPPORT ':'CEILING '):'';
  const act=hit&&hit.show===side&&hit.level===r.level?ACT[hit.kind+' '+hit.side]:null,flip=parseFloat(new URLSearchParams(location.hash.slice(1)).get(s)),fc=Math.round(flip*100),
  atFlip=(side==='buyers'?Math.floor(fc/5)*5:Math.ceil(fc/5)*5)===Math.round(r.level*100),
- mark=act?`<span class="tag ${act[0]}">${act[1]}</span>`:atFlip?'<span class="tag flip">◆ GAMMA FLIP</span>':'';
+ sk=STK.find(k=>k.side===side&&k.near===r.level),sw=side==='buyers'?'b':'',
+ mark=act?`<span class="tag ${act[0]}">${act[1]}</span>`:sk?`<span class="tag stk ${sw}">${side==='buyers'?'▲ BUY':'▼ SELL'} STACK ×${sk.n} · ${n(sk.total)}</span>`:atFlip?'<span class="tag flip">◆ GAMMA FLIP</span>':'';
  const mid=`<td class="p">${r.level.toFixed(2)}${star}</td>`;
- return `<tr class="${r.large?'wall':''}">`+(side==='buyers'?`<td class="l">${tag}${n(r.size)} ${bar}</td>${mid}<td>${mark}</td>`:`<td class="l">${mark}</td>${mid}<td>${bar} ${n(r.size)} ${tag}</td>`)+'</tr>';}
+ return `<tr class="${r.large?'wall':''}${r.stack?' stk '+(side==='buyers'?'b':''):''}">`+(side==='buyers'?`<td class="l">${tag}${n(r.size)} ${bar}</td>${mid}<td>${mark}</td>`:`<td class="l">${mark}</td>${mid}<td>${bar} ${n(r.size)} ${tag}</td>`)+'</tr>';}
 const MINI=location.search==='?mini',DEEP=MINI?5:7;if(MINI)document.body.className='mini';
 // darker = more lopsided; the words and the arrow say it too, not only the colour
 function control(el,p){el.style.background=el.style.color='';
@@ -217,7 +286,7 @@ function control(el,p){el.style.background=el.style.color='';
  el.textContent=p>0.5?`▲ BUYERS IN CONTROL ${pct}%`:`▼ SELLERS IN CONTROL ${100-pct}%`}
 function draw(d){for(const s of SYMS){const x=d.syms[s],c=$(s+'c');
  if(!x||!x.view){c.className='call STALE';c.textContent='NO BOOK YET';continue}
- const v=x.view,last=d.calls.filter(k=>k.sym===s).pop(),max=Math.max(1,...v.buyers.concat(v.sellers).map(r=>r.size));
+ const v=x.view;STK=v.stacks||[];const last=d.calls.filter(k=>k.sym===s).pop(),max=Math.max(1,...v.buyers.concat(v.sellers).map(r=>r.size));
  $(s+'p').textContent=v.price.toFixed(2);
  control($(s+'k'),x.age>2?null:v.control);
  if(x.age>2){c.className='call STALE';c.innerHTML=`STALE<small>no book update for ${Math.round(x.age)} s</small>`}
@@ -240,6 +309,7 @@ WATCH = {s.split(".")[1]: Watcher(s.split(".")[1]) for s in STOCKS}
 CALLS = []
 SNAPPED = {}  # sym -> time of the last saved snapshot
 SNAP_S = 5    # seconds between saved snapshots (docs/book-auto-shadow-spec.md)
+STACK_DONE = []  # finished stack rows, sent with every feed message for 2 minutes (the server skips repeats)
 VOL = {}      # sym -> today's option volume by strike, for the lines on James's chart
 VOL_S = 30    # seconds between option chain reads
 VOL_BAND = 0.02
@@ -309,7 +379,8 @@ def feed_message(now):
                 for s, w in WATCH.items() if w.last is not None and now - w.last <= 5}
         calls = [{k: c[k] for k in ("t", "sym", "kind", "side", "level", "peak")} for c in CALLS[-40:] if now - c["t"] <= 30]
         vol = {s: v for s, v in VOL.items() if now - v["t"] <= 120}
-    return {"now": now, "syms": syms, "calls": calls, "vol": vol}
+        stacks = [r for r, t in STACK_DONE if now - t <= 120][-20:]
+    return {"now": now, "syms": syms, "calls": calls, "vol": vol, "stacks": stacks}
 
 
 def feed_loop(key):
@@ -352,6 +423,11 @@ def on_book(code, bids, asks, now=None):
             c.update(control=WATCH[sym].control(), t=now, at=datetime.datetime.fromtimestamp(now, ET).isoformat(timespec="seconds"))
             CALLS.append(c)
         w, snap = WATCH[sym], None
+        fin = w.track(now, new) if regular_hours(now) else w.flush()
+        for r in fin:
+            r["at"] = datetime.datetime.fromtimestamp(r["t0"], ET).isoformat(timespec="seconds")
+            STACK_DONE.append((r, now))
+        del STACK_DONE[:-200]
         if w.last == now and regular_hours(now) and now - SNAPPED.get(sym, 0) >= SNAP_S:
             SNAPPED[sym] = now
             snap = {"t": round(now, 1), "at": datetime.datetime.fromtimestamp(now, ET).isoformat(timespec="seconds"), "sym": sym,
@@ -360,6 +436,10 @@ def on_book(code, bids, asks, now=None):
                               for (side, b), x in w.walls.items()]}
     if snap:
         save("snaps", [snap])
+    if fin:
+        save("stacks", fin)
+        for r in fin:
+            print(r["at"][11:19], r["sym"], "STACK ended", r["side"], r["outcome"], r["near"])
     if new:
         save("calls", new)
         for c in new:
@@ -376,8 +456,9 @@ def state():
                 if x["view"]:
                     x["view"]["testing"] = []
                     x["view"]["control"] = None
+                    x["view"]["stacks"] = []
                     for r in x["view"]["buyers"] + x["view"]["sellers"]:
-                        r["large"] = False
+                        r["large"] = r["stack"] = False
         return {"now": now, "open": is_open, "syms": syms, "calls": CALLS[-200:]}
 
 
@@ -454,6 +535,42 @@ def selftest():
     assert vol_rows([(725.0, "CALL", 5), (725.0, "PUT", 2), (726.0, "PUT", 0)]) == [[725.0, 5, 2]]
     msg = feed_message(at(9, 30) + 4)
     assert msg["syms"]["SPY"]["price"] == 499.9 and msg["calls"] == [] and "key" not in json.dumps(msg)
+    # stacks (log only): three big neighbouring bands on the sell side form one, it ends, and the price is read 1, 5 and 15 minutes later
+    def sbook(price, walls=()):
+        asks = [((price + 1 + i) / 100, 4000 if any(wb - 4 <= price + 1 + i <= wb for wb in walls) else 1000) for i in range(60)]  # a wall is a 5-cent band, 4x the normal shares per level
+        return [((price - 1 - i) / 100, 1000) for i in range(60)], asks
+
+    def go(w, start, seconds, price, walls=()):
+        out = []
+        for i in range(int(seconds * 2) + 1):
+            t = start + i / 2
+            out += w.track(t, w.update(t, *sbook(price, walls))) or []
+        return out
+    STACK = (50005, 50010, 50020)  # neighbours 5c and 10c apart
+    w = Watcher("SPY")
+    assert go(w, 0, 11, 50000, walls=(50005,)) == [] and w.stack_of("sellers") is None, "one wall is not a stack"
+    w = Watcher("SPY")
+    go(w, 0, 11, 50000, walls=(50005, 50020, 50035))
+    assert w.stack_of("sellers") is None, "neighbours more than 10c apart are not a stack"
+    w = Watcher("SPY")
+    go(w, 0, 11, 50000, walls=STACK)
+    st = w.stack_of("sellers")
+    assert st and st["n"] == 3 and st["near"] == 50005 and st["far"] == 50020 and st["total"] >= STACK_SHARES and w.stack_of("buyers") is None
+    v = w.view()
+    assert [r["stack"] for r in v["sellers"]][:5] == [True, True, True, True, False] and v["stacks"][0]["n"] == 3 and v["stacks"][0]["side"] == "sellers"
+    assert go(w, 11.5, 4, 49950) == []  # price left (more than 30c away): nothing finishes until the price follow-ups are in
+    assert len(w.follow) == 1 and w.follow[0]["row"]["outcome"] == "FADED" and w.follow[0]["row"]["n"] == 3
+    rows = go(w, 20, 1, 49950) + go(w, 80, 1, 50010) + go(w, 400, 1, 49900) + go(w, 1000, 1, 50000)
+    assert len(rows) == 1 and (rows[0]["m60"], rows[0]["m300"], rows[0]["m900"]) == (0.6, -0.5, 0.5) and not w.follow
+    w = Watcher("SPY")
+    go(w, 0, 11, 50000, walls=STACK)
+    go(w, 11.5, 4, 50060)  # price runs through where the stack was
+    assert w.follow and w.follow[0]["row"]["outcome"] == "EATEN"
+    w = Watcher("SPY")
+    go(w, 0, 11, 50000, walls=STACK)
+    go(w, 11.5, 4, 50000)  # the sellers take the orders away while price waits
+    assert w.follow and w.follow[0]["row"]["outcome"] == "PULLED"
+    assert w.flush()[0]["m900"] is None and not w.follow  # the market closed first
     print("selftest passed")
 
 
