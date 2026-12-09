@@ -2389,6 +2389,7 @@ const server = http.createServer(async (req, res) => {
       let body = ''; for await (const c of req) { body += c; if (body.length > 20000) return send(res, 413, { ok: false }); }
       let msg; try { msg = JSON.parse(body); } catch (e) { return send(res, 400, { ok: false }); }
       P.optVol = OV.merge(P.optVol, msg && msg.vol, +(msg && msg.now), Date.now());
+      P.bookPx = P.bookPx || {}; ['SPY', 'QQQ'].forEach(k => { const pr = +(msg && msg.syms && msg.syms[k] && msg.syms[k].price); if (pr > 0) P.bookPx[k] = { p: pr, t: Date.now() }; }); // live mid from the panel, shown on the SPY/QQQ order-flow chart (James 2026-12-09), display only
       BOOK.onFeed(msg).catch(e => { P.bookErr = String(e && e.message || e).slice(0, 120); }); return send(res, 200, { ok: true });
     }
     if (u.pathname === '/oauth/callback') {
@@ -2535,6 +2536,7 @@ function deckOut(cfg) { // one light payload per page poll (today only); history
   const out = { now: Date.now(), who: cfg.guest ? cfg.who : 'james', market: marketOpen(Date.now()), day: r ? r.day : null, shut: (r && r[cfg.shut]) || '', tickAt: P.lastTick || null, pnl: k.pnl || 0, g: guardCfg(cfg), bounds: { loss: [5, 90], gain: [10, 1000], trail: [5, 60] }, syms: MAN.syms, idx: MAN.idx, maxQty: MAN.maxQty, maxCombined: MAN.maxCombined, maxTotal: MAN.maxTotal, maxOpen: MAN.maxOpen, open: k.open.map(openOut), closed: k.trades.map(closedOut), sg: sigOut(), lv: P.lv || {}, lvx: lvxOut() };
   if (!cfg.guest) { lpxPoll(); out.lpx = P.lpx || {}; }
   if (!cfg.guest) out.ovol = OV.fresh(P.optVol, Date.now()); // James only, same data terms as lpx
+  if (!cfg.guest) out.bpx = Object.fromEntries(Object.entries(P.bookPx || {}).filter(([, v]) => Date.now() - v.t < 15000)); // live-book mid, James only
   if (!cfg.guest) out.prePx = P.prePx || {}; // gamma strip before the open; James only, same data terms as lpx
   if (!cfg.guest) out.nextSess = P.nextSess || null; // the next trading day, for the "Hold overnight" label
   if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day

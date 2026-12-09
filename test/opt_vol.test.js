@@ -20,4 +20,10 @@ paint({ sym: 'SPY' });
 assert.ok(els.flchart.innerHTML.includes('725 · 65k calls') === false && els.flchart.innerHTML.includes('725 · 65 calls'), 'line label');
 assert.strictEqual(els.flvol.textContent, 'Option volume today: ▲ next up 725 (+0.60, 65 calls) · ▼ next down 724 (-0.40, 50 both)');
 env.S.now = 400000; paint({ sym: 'SPY' }); assert.ok(els.flvol.textContent.includes('waiting for your PC'), 'old volume is not drawn');
+// live Moomoo price on the chart (SPY and QQQ only, fresh under 15 s)
+env.S.now = 5000; env.S.bpx = { SPY: { p: 724.45, t: 1000 } }; const keyBefore = els.flchart.innerHTML; paint({ sym: 'SPY' });
+assert.ok(els.flchart.innerHTML.includes('Live 724.45'), 'live price tag drawn'); assert.ok(els.flst.textContent.includes('Moomoo'), 'status says where it comes from');
+env.S.bpx = { SPY: { p: 724.45, t: 1 } }; env.S.now = 20000; paint({ sym: 'SPY' }); assert.ok(!els.flchart.innerHTML.includes('Live 724.45'), 'a price older than 15 s is not drawn');
+env.S.bpx = { SPY: { p: 724.45, t: 19000 } }; env.FL.TSLA = { d }; paint({ sym: 'TSLA' }); assert.ok(!els.flchart.innerHTML.includes('Live 724.45'), 'other tickers never get it');
+assert.ok(/P\.bookPx\[k\] = \{ p: pr/.test(fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8')) && /out\.bpx = /.test(fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8')), 'server stores and sends it');
 console.log('option volume lines: all passed');
