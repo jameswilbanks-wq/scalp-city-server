@@ -310,3 +310,6 @@ Live-book rules, built on James's "build both"; AUTO unchanged. Rules: `auto-v2-
 
 ## Gamma switch (paper, forward only, from 2026-12-09)
 Live-reacting book on the gamma side and the live order book. Rules and pause: docs/gamma-switch-proposal.md. No backtest exists (the live book has no history). Journal `gswk`, kv `gswitch`.
+
+## AUTO v1a (paper, forward only, from 2026-12-09)
+AUTO entries with +$50 take, -$10 cut and a +$150 daily shut-off. Journal `auto1ak`. See DECISIONS 2026-12-08.
