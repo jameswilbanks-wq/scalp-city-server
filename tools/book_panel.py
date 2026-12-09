@@ -206,7 +206,7 @@ function row(s,side,r,max,hit){const lv=parseFloat($(s+'l').value),c=Math.round(
  mark=act?`<span class="tag ${act[0]}">${act[1]}</span>`:atFlip?'<span class="tag flip">◆ GAMMA FLIP</span>':'';
  const mid=`<td class="p">${r.level.toFixed(2)}${star}</td>`;
  return `<tr class="${r.large?'wall':''}">`+(side==='buyers'?`<td class="l">${tag}${n(r.size)} ${bar}</td>${mid}<td>${mark}</td>`:`<td class="l">${mark}</td>${mid}<td>${bar} ${n(r.size)} ${tag}</td>`)+'</tr>';}
-const MINI=location.search==='?mini',DEEP=MINI?3:7;if(MINI)document.body.className='mini';
+const MINI=location.search==='?mini',DEEP=MINI?5:7;if(MINI)document.body.className='mini';
 // darker = more lopsided; the words and the arrow say it too, not only the colour
 function control(el,p){el.style.background=el.style.color='';
  if(p==null){el.textContent='side in control: -';return}
