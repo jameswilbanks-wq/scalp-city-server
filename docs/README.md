@@ -9,6 +9,7 @@ Start with the core records, in order. Everything else is opened as the task nee
 | `DECISIONS.md` | Dated decisions, including James's yes/no on each change |
 | `book-panel.md` | Live order book panel, its messages, the deck box and the gamma flip strip |
 | `auto-v2-v3-spec.md` | AUTO v2 (book rules) and v3 (quick trades) paper books |
+| `manual-limit-orders-spec.md` | DRAFT: limit orders James prices himself in the manual book (simulated, Alpaca paper fill rule); not approved, not built |
 | `exit-research-2026-12-10.md` | Web research and own-data audit on how to close out trades (Kaminski-Lo stop-loss theory, published 0DTE ORB, 0DTE retail cost evidence); feeds bt66 and later exit studies |
 | `orb-exit-grid-study-spec.md` | bt66: ORB15 option-exit grid (arm x give-back trails, fixed takes, half-sales) and momentum-fade exits vs the live exits (frozen 2026-12-10); runner `tools/run_orb_exit_grid_local.js` |
 | `profit-target-study-spec.md` | bt56: profit targets vs current ORB15 and AUTO exits (frozen 2026-12-08); brief in `profit-target-study-handoff.md` |
