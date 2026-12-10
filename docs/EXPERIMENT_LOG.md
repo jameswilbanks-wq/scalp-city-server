@@ -386,3 +386,11 @@ James: "we need to find an orb strategy that works...", "freeze", "yes". Control
 - H3 value-migration bias: dev -0.030, seen -0.046 R/day vs C0. H4 chop filter: dev -0.029, seen -0.023. H5 trailing exit: dev -0.044 (win 60% but smaller wins), seen -0.016.
 - Bootstrap (day-clustered, 10,000 draws): chance that each was no better than C0: 0.65 to 0.9999. Bonferroni threshold 0.01. Verdict by the frozen rule: NO HYPOTHESIS PASSES (0 of 5).
 Read: on the underlying, ORB15 is slightly positive in both periods (+0.06 to +0.07 R per day, before option costs); nothing tested improved it. The live book's losses are therefore more likely option-side (premium stop, spread, qty) than signal-side; bt59 Part B and the option expression are the next places to look. Not tested: real order-book absorption (no depth data).
+
+## 2026-12-09 - bt64 ORB absorption, looser flag (spec docs/orb-absorption-v2-spec.md FROZEN first; dev run on Render, seen run local; underlying only)
+James: "freeze bt64 and build it". Flag: volume >= 1.5x and range <= 1.0x the prior-20-bar median (bt62 used 0.5x). Cost 1c a share, R units. Saved: kv `bt64d` (dev), `bt64` (combined).
+- DATA PROBLEM: the planned development set was 2018-2020, but Alpaca IEX 1-minute history returned only 111 days per symbol, all in 2020 (SPY 41,694 bars, QQQ 37,344). 2018-2019: 0 days. After the 15-day warm-up the dev set is 94 days (about 5 months of 2020), far smaller than the frozen spec assumed. Not edited after the fact; stated here.
+- Dev (94 days): C0 +0.034 R/day. H1' 147 trades, +0.045 R/day, +0.011 vs C0, chance no better 0.32. H2' 2 trades (too few to judge).
+- Seen (2021-2026, 1,469 days): C0 +0.062. H1' 2,739 trades, +0.058, -0.004 vs C0, chance no better 0.86. H2' 19 trades (too few).
+- Frozen verdict: NO PASS (H1': dev p 0.32 is not under 0.025 and the seen sign is negative; H2': too few trades in both periods). A pass would only have earned a forward paper test.
+Read: the looser flag still does not improve ORB15 on the underlying, and a fade on absorbed breaks almost never triggers on 1-minute volume and range. Order-book data would be needed to test absorption properly. Closing this line of the video ideas unless depth data becomes available.

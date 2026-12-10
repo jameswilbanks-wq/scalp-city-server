@@ -665,3 +665,6 @@ bt63: docs/orb-option-side-spec.md renamed from the draft and frozen, text uncha
 
 ### 2026-12-09, bt64 FROZEN and built (James: "freeze bt64 and build it")
 docs/orb-absorption-v2-spec.md frozen. Built studies/study_orb_absorption_v2.js, tools/run_orb_absorption_v2_local.js, test/orb_absorption_v2.test.js; studies/study_orb_discovery.js gained an optional range-limit parameter (default 0.5, bt62 reproduces exactly). No Alpaca keys exist locally, so the 2018-2020 development fetch runs once on Render about 15 minutes after the restart, never in market hours, GET only, saved to kv `bt64d` (error to `bt64e`). Seen set (2021-2026) was run locally. Read-only; ORB15 book unchanged.
+
+### 2026-12-09, bt64 result: no pass (James: "freeze bt64 and build it")
+Dev run on Render got only 111 days (all 2020; Alpaca IEX 1-minute history does not reach 2018-2019), so the development set was 94 days, much smaller than the frozen spec assumed. By the frozen rule neither H1' nor H2' passes (H1' dev p 0.32, seen sign negative; H2' 2 and 19 trades). Recorded in docs/EXPERIMENT_LOG.md and kv `bt64`. No live change; ORB15 book unchanged. Absorption ideas stay closed until order-book depth data exists.
