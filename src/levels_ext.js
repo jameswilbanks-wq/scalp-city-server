@@ -134,8 +134,24 @@ function gexDay(rec, sym, st, spot, now) {
   s[slot] = { min: etOf(g.asOf).min, spot, flip: g.flip, callWall: g.callWall, putWall: g.putWall, netUSD: g.netUSD, n: g.n, oiDate: g.oiDate };
   return true;
 }
+/* Daily open-interest record (James 2026-12-10: "log the open interest pin and walls each morning"), LOG ONLY, so "does the close pin near max pain or the walls" can be judged later (docs/DECISIONS.md 2026-12-10).
+   Max pain (pin) of an expiration = the strike K that minimizes the total payout at settlement: sum over calls of oi*max(0,K-strike) plus over puts of oi*max(0,strike-K); first minimum. Computed only over the strikes the loader holds (within 8% of the price at load), so it is approximate. OI is the previous day's. */
+function maxPain(rows) {
+  const ks = [...new Set((rows || []).filter(r => r.oi > 0 && r.strike > 0).map(r => r.strike))].sort((a, b) => a - b); if (!ks.length) return null;
+  let best = null, bv = Infinity; ks.forEach(K => { let v = 0; rows.forEach(r => { if (!(r.oi > 0)) return; v += r.type === 'call' ? r.oi * Math.max(0, K - r.strike) : r.oi * Math.max(0, r.strike - K); }); if (v < bv) { bv = v; best = K; } });
+  return best;
+}
+/* First reading of the day for one symbol (before the open or after), once. Needs today's contracts loaded (st.oiRef = today). Returns true when rec gained the symbol. */
+function oiDay(rec, sym, st, spot, now) {
+  const t = etOf(now); if (!st || !st.oiRows || !(spot > 0) || st.oiRef !== t.day || t.min < 480 || t.min >= 960 || rec[sym]) return false;
+  const rows = st.oiRows.filter(r => r.oi > 0), exps = [...new Set(rows.map(r => r.exp))].sort().slice(0, 3); if (!rows.length) return false;
+  const lv = oiLevels(rows, spot), sum = (rr, ty) => rr.filter(r => r.type === ty).reduce((a, r) => a + r.oi, 0), dates = rows.map(r => r.oiDate).filter(Boolean).sort();
+  rec[sym] = { min: t.min, spot, oiDate: dates.length ? dates[dates.length - 1] : null, bandPct: 8, n: rows.length, all: { callWall: lv.callWall, putWall: lv.putWall, top: lv.max },
+    exps: exps.map(e => { const rr = rows.filter(r => r.exp === e), l = oiLevels(rr, spot); return { exp: e, pin: maxPain(rr), callWall: l.callWall, putWall: l.putWall, top: l.max, callOI: sum(rr, 'call'), putOI: sum(rr, 'put'), n: rr.length }; }) };
+  return true;
+}
 function compact(st) {
   if (!st) return null; const e = [st.htfErr, st.oiErr, st.gexErr, st.calcErr].filter(Boolean);
   return { htf: st.htf || null, fib: st.fib || null, h4: st.h4 || null, vp: st.vp || null, oi: st.oi || null, gex: st.gex || null, feed: st.feed || null, err: e.length ? e.join(' | ') : null };
 }
-module.exports = { etOf, refDay, weekStart, monthStart, priorBar, htf, fib, sessionBars, fourHour, volProfile, oiLevels, bsGamma, gexLevels, refreshSym, gexDay, compact };
+module.exports = { etOf, refDay, weekStart, monthStart, priorBar, htf, fib, sessionBars, fourHour, volProfile, oiLevels, bsGamma, gexLevels, refreshSym, gexDay, maxPain, oiDay, compact };

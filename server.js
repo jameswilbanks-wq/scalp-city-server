@@ -2007,6 +2007,9 @@ async function lvxTick() {
     if (weekday) { /* daily gamma record for SPY and QQQ: kv gex:YYYY-MM-DD, logging only */
       if (!P.gex || P.gex.day !== t.day) { const old = await kget('gex:' + t.day); P.gex = { day: t.day, rec: old || {} }; }
       for (const sym of ['SPY', 'QQQ']) { const st = P.lvxSt[sym], px = pre ? freshPx(sym, now) : o.spot(sym); if (LX.gexDay(P.gex.rec, sym, st, px, now)) { await kset('gex:' + t.day, P.gex.rec); console.log('gex_day ' + JSON.stringify({ sym, day: t.day, rec: P.gex.rec[sym] })); } }
+      /* daily open-interest pin and walls (James 2026-12-10), kv oid:YYYY-MM-DD, logging only: nothing reads it for an order */
+      if (!P.oid || P.oid.day !== t.day) { const old = await kget('oid:' + t.day); P.oid = { day: t.day, rec: old || {} }; }
+      for (const sym of ['SPY', 'QQQ']) { const st = P.lvxSt[sym], px = pre ? freshPx(sym, now) : o.spot(sym); if ((pre || o.open) && LX.oiDay(P.oid.rec, sym, st, px, now)) { await kset('oid:' + t.day, P.oid.rec); console.log('oi_day ' + JSON.stringify({ sym, day: t.day, pin: P.oid.rec[sym].exps.map(e => [e.exp, e.pin]) })); } }
     }
   } catch (err) { P.lvxErr = String((err && err.message) || err).slice(0, 120); } finally { P.lvxBusy = false; }
 }

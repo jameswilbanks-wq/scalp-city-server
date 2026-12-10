@@ -90,4 +90,17 @@ t('gamma before the open, and one record per slot per day', async () => {
   assert.deepStrictEqual(Object.keys(rec.SPY), ['pre', 'open']);
   assert.strictEqual(L.gexDay({}, 'SPY', st, 729, at('2026-12-01T14:32:00Z')), false, "yesterday's reading is not today's");
 });
+t('maxPain: the strike that minimizes settlement payout; oiDay records once, only with today\'s contracts', () => {
+  const rows = [{ type: 'call', strike: 100, oi: 10, exp: '2026-12-10', oiDate: '2026-12-09' }, { type: 'call', strike: 101, oi: 100, exp: '2026-12-10', oiDate: '2026-12-09' }, { type: 'put', strike: 100, oi: 100, exp: '2026-12-10', oiDate: '2026-12-09' }, { type: 'put', strike: 99, oi: 10, exp: '2026-12-10', oiDate: '2026-12-09' }, { type: 'call', strike: 102, oi: 5, exp: '2026-12-11', oiDate: '2026-12-09' }];
+  assert.strictEqual(L.maxPain(rows.slice(0, 4)), 100); assert.strictEqual(L.maxPain([]), null);
+  const st = { oiRef: '2026-12-10', oiRows: rows }, rec = {}, now = at('2026-12-10T13:45:00Z');
+  assert.strictEqual(L.oiDay(rec, 'SPY', st, 100.2, now), true); assert.strictEqual(L.oiDay(rec, 'SPY', st, 100.2, now), false, 'once a day');
+  assert.deepStrictEqual([rec.SPY.exps.length, rec.SPY.exps[0].exp, rec.SPY.exps[0].pin, rec.SPY.exps[0].putWall.strike, rec.SPY.exps[0].callWall.strike, rec.SPY.oiDate, rec.SPY.min], [2, '2026-12-10', 100, 100, 101, '2026-12-09', 525]);
+  assert.strictEqual(L.oiDay({}, 'SPY', { oiRef: '2026-12-09', oiRows: rows }, 100.2, now), false, "yesterday's contracts are not today's");
+  assert.strictEqual(L.oiDay({}, 'SPY', st, 100.2, at('2026-12-10T21:30:00Z')), false, 'not after the close');
+});
+t('server logs the open-interest record once a day to oid:, from the same tick as the gamma record', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8');
+  assert.ok(/LX\.oiDay\(P\.oid\.rec, sym, st, px, now\)/.test(src) && /kset\('oid:' \+ t\.day, P\.oid\.rec\)/.test(src) && /kget\('oid:' \+ t\.day\)/.test(src), 'oid wiring present');
+});
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.log('FAIL ' + n + '\n' + (e && e.stack || e)); } } console.log(pass + '/' + tests.length + ' passed'); process.exit(pass === tests.length ? 0 : 1); })();
