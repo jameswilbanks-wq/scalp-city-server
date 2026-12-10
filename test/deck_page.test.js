@@ -37,6 +37,6 @@ t('honesty and safety: paper-only line, no broker-held stop line, no secret or b
   assert.ok(SCR.includes('key=') && !/localStorage\.setItem\('key|sessionStorage/.test(SCR), 'the key is read from the address only and is never stored');
 });
 t('the page script parses and has a poll no faster than the server tick (5 s state, 60 s history)', () => {
-  new Function(SCR.replace(/^<script>/, '').replace(/<\/script>\s*$/, '')); assert.ok(/setInterval\(poll,5000\)/.test(SCR) && /setInterval\(loadHist,60000\)/.test(SCR));
+  new Function(SCR.replace(/^<script>/, '').replace(/<\/script>\s*$/, '')); assert.ok(/setInterval\(function\(\)\{if\(document\.hidden&&Date\.now\(\)-lastPollAt<30000\)return;poll\(\)\},5000\)/.test(SCR) && /setInterval\(function\(\)\{if\(!document\.hidden\)loadHist\(\)\},60000\)/.test(SCR) && /lastPollAt=Date\.now\(\)/.test(SCR), 'visible tab polls every 5 s, a hidden tab at most every 30 s, history only when visible');
 });
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.log('FAIL ' + n + '\n' + (e && e.stack || e)); } } console.log(pass + '/' + tests.length + ' passed'); process.exit(pass === tests.length ? 0 : 1); })();

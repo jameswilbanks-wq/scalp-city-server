@@ -1262,8 +1262,8 @@ body.v3.b2 #bookBox .ft{flex:none}
     if(!GUEST){var KL={tTotal:'Manual book today',tOpen:'Manual open now',tReal:'Manual closed today'};Object.keys(KL).forEach(function(i){$(i).parentNode.querySelector('.k').textContent=KL[i]});document.querySelector('.goals .gl').textContent='Manual goal';$('allDay').textContent='All books today, realized: '+money(S.dayAll||0,true)+' (Sweep, ORB, ORBN, X9, FP, CSK, CDR, auto and manual). The tiles above are the manual book only.'}
     if(qty>(S.maxQty||3)){qty=S.maxQty||3;$('qv').textContent=qty}
     stopLabel();if(!$('closeAll').dataset.ask)$('closeAll').textContent=closeAllLabel()}
-  var polling=false;
-  function poll(){if(polling)return;polling=true;
+  var polling=false,lastPollAt=0; /* James 2026-12-10 (Render bandwidth, option 1): a hidden tab polls at most every 30 s instead of every 5 s; a visible tab is unchanged */
+  function poll(){if(polling)return;polling=true;lastPollAt=Date.now();
     call(EP.state).then(function(d){polling=false;if(!d||d.error||!d.g){throw new Error(d&&d.error||'bad data')}S=d;netBad=0;$('neterr').style.display='none';apply();renderCal();flipPaint();bookPaint();bPaint()}).catch(function(e){polling=false;netBad++;if(netBad>=2)$('neterr').style.display='block'})}
   function loadHist(){call(EP.hist).then(function(h){if(!h||h.error)return;H=h;renderCal();if(!GUEST&&S&&S.auto&&S.csk){cskScore();runTotals();try{top3()}catch(e){}try{top5()}catch(e){}}$('hist').textContent=h.nDays?L('This deck so far: '+h.nDays+' trading day'+(h.nDays===1?'':'s')+', total '+money(h.total,true)+', average '+money(h.avgPerDay,true)+' per trading day. '+h.note+'.','Hasta ahora: '+h.nDays+(h.nDays===1?' día con operaciones':' días con operaciones')+', total '+money(h.total,true)+', promedio '+money(h.avgPerDay,true)+' por día con operaciones. Dinero de práctica con compras y ventas simuladas; el promedio cuenta solo los días en que operaste.'):L('No closed trades on earlier days yet.','Todavía no hay operaciones cerradas de días anteriores.')}).catch(function(){})}
   /* ---- month calendar: this deck's book only, realized P&L per day, weekly totals, month total ---- */
@@ -1352,8 +1352,8 @@ body.v3.b2 #bookBox .ft{flex:none}
   if(GUEST){var gd=$('guide');gd.textContent=L('Trading guide','Guía de trading');gd.href=url('/'+(GF?'gf':'son')+'/guide');gd.style.display='flex'}
   try{if(localStorage.getItem('sgFold')==='1'){$('sbox').classList.add('fold')}}catch(e){}
   $('sgFold').addEventListener('click',function(){var on=$('sbox').classList.toggle('fold');$('sgFold').innerHTML=on?'&#9656;':'&#9662;';try{localStorage.setItem('sgFold',on?'1':'0')}catch(e){}});
-  document.addEventListener('visibilitychange',function(){if(!document.hidden)poll()});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){poll();loadHist()}});
   if(!GUEST){var n2=document.querySelector('.note2');n2.textContent=n2.textContent.replace('Prices refresh about every 20 seconds.','Your manual trades are rechecked about every 5 seconds, longer while the server is busy; other trades about every 20.')}
-  clock();setInterval(clock,1000);poll();setInterval(poll,5000);loadHist();setInterval(loadHist,60000);setInterval(flowPoll,20000);document.addEventListener('visibilitychange',function(){if(!document.hidden)flowPoll()});
+  clock();setInterval(clock,1000);poll();setInterval(function(){if(document.hidden&&Date.now()-lastPollAt<30000)return;poll()},5000);loadHist();setInterval(function(){if(!document.hidden)loadHist()},60000);setInterval(flowPoll,20000);document.addEventListener('visibilitychange',function(){if(!document.hidden)flowPoll()});
 })();
 </script>
