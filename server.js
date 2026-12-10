@@ -2653,6 +2653,14 @@ function gfdOut(r) {
     open: op.map(p => { const b = p.live && Number.isFinite(p.live.bid) ? p.live.bid : null; return { sym: p.sym, level: p.level, desc: leg(p) + ' x1', entry: p.entryAsk, bid: b, pl: b === null ? null : Math.round((b - p.entryAsk) * 10000) / 100, wall: p.wall, t0: p.t0 }; }),
     closed: tr.map(t => ({ sym: t.sym, level: t.level, desc: t.sym + ' ' + t.strike + (t.type === 'call' ? 'C' : 'P'), pnl: +t.pnl || 0, reason: t.reason || '', exitT: t.exitT || null })) };
 }
+/* AUTO v2 scoreboard payload (James 2026-12-10: "i noticed we don't have a scoreboard card for auto v2. build and push"). DISPLAY ONLY: reads r.auto2k, never writes. Same numbers as the journal row: P&L is (bid - entry ask) x 100 per contract. */
+function auto2Out(r) {
+  const k = (r && r.auto2k) || { open: [], trades: [], pnl: 0 }, e = nowET(), op = k.open || [], tr = k.trades || [], leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P');
+  const state = !BOOK_ON ? 'off on the server' : !(r && r.autoOn === true) ? 'off today (follows the Auto switch)' : (r && r.shut) ? 'stopped for today (' + r.shut + ')' : op.length ? 'in a trade' : !marketOpen(Date.now()) ? 'market closed' : 'watching the book';
+  return { on: BOOK_ON, state, pnl: k.pnl || 0, note: String(((k.notes || []).slice(-1)[0] || {}).text || '').slice(0, 140),
+    open: op.map(p => { const b = p.live && Number.isFinite(p.live.bid) ? p.live.bid : null; return { sym: p.sym, desc: leg(p) + ' x' + (p.qty || 1), qty: p.qty || 1, entry: p.entryAsk, bid: b, pl: b === null ? null : Math.round((b - p.entryAsk) * 10000) / 100 * (p.qty || 1), t0: p.t0 }; }),
+    closed: tr.map(t => ({ sym: t.sym, desc: leg(t), pnl: +t.pnl || 0, reason: t.reason || '', exitT: t.exitT || null })) };
+}
 function deckOthers(r) { // every open position of the OTHER books, so the deck can show and close them (read and close only)
   const o = []; if (!r) return o; const leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P');
   if (r.pos) o.push({ book: 'main', label: 'Sweep', sym: r.pos.sym, desc: leg(r.pos) + ' x' + (r.pos.qty || 1), qty: r.pos.qty || 1, t0: r.pos.t0, entry: r.pos.entryAsk, bid: r.pos.live && r.pos.live.bid });
@@ -2686,7 +2694,7 @@ function deckOut(cfg) { // one light payload per page poll (today only); history
   if (!cfg.guest) out.bpx = Object.fromEntries(Object.entries(P.bookPx || {}).filter(([, v]) => Date.now() - v.t < 15000)); // live-book mid, James only
   if (!cfg.guest) out.prePx = P.prePx || {}; // gamma strip before the open; James only, same data terms as lpx
   if (!cfg.guest) out.nextSess = P.nextSess || null; // the next trading day, for the "Hold overnight" label
-  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.orb2 = orb2Out(r); out.gfd = gfdOut(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'orb2k', 'gfdk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
+  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.orb2 = orb2Out(r); out.gfd = gfdOut(r); out.auto2 = auto2Out(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'orb2k', 'gfdk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
   if (!cfg.guest) { out.al = manAlertsSafe(r && r.mank); } // display only: the manual-trade alerts for the top board
   return out;
 }
