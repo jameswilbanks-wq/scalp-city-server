@@ -406,3 +406,15 @@ Run by James locally 2026-12-10 21:23Z (`node tools/run_orb_exit_grid_local.js r
 - Oracle ceiling (selling at each trade's best close, hypothetical, unattainable): SPY dev +$78.98, SPY conf +$95.92, QQQ dev +$100.65, QQQ conf +$144.96 per trade gross. The gap to L0 is large, but no tested rule captures any of it on average.
 - Not produced: the forward-paper listing (spec section 8.10); the forward trades are covered by the live-path audit draft (bt69). kv `bt66` not yet saved (spec: by James's say-so).
 - Read: no change to ORB15 exits. Full table in `harness_local/orb_exit_grid/bt66.json` (local).
+
+## 2026-12-10 - bt67 RESULT: no premium-stop level beats the live -50%; keep -50%
+Spec `docs/orb-premium-stop-study-spec.md` (FROZEN 2026-12-10 before any bt67 data; James added -20% and -30% at the freeze). Run 2026-12-10 21:30Z by Claude from the bt66 cache, no new download (`node tools/run_orb_exit_grid_local.js bt67`); sha256 spec 4c8e23b9..., study b5eace10..., runner 46cbb047.... Same 1,330 trades and skips as bt66. Control gate PASSED (reproduced bt27 exactly).
+Per trade at $0.01 / $0.03 per leg (dev | conf at $0.01; per trading day at $0.01; worst trade; worst day):
+- L0 -50% (live): +$8.99 / +$4.99 (dev +$9.09 | conf +$8.78; +$17.85/day; worst trade -$289; worst day -$426); 33% winners.
+- S20 -20%: +$6.66 / +$2.66 (+$3.95 | +$12.33; +$13.21/day; -$151; -$264); 21% winners. NOT SUPPORTED.
+- S30 -30%: +$5.39 / +$1.39 (+$5.68 | +$4.79; +$10.71/day; -$207; -$334). NOT SUPPORTED.
+- S40 -40%: +$9.30 / +$5.30 (+$9.41 | +$9.05; +$18.45/day; -$253; -$334). NOT SUPPORTED: +$0.31 per trade over L0, difference interval -$2.33 to +$2.60 (no real difference), short of the $5 in every cell.
+- S60 -60%: +$6.78 / +$2.78 (+$7.49 | +$5.31; +$13.46/day; -$340; -$481). NOT SUPPORTED, difference interval wholly below zero (-$3.59 to -$0.76): significantly worse.
+- S70 -70%: +$7.64 / +$3.64. S80 -80%: +$7.01 / +$3.01. Both NOT SUPPORTED.
+- References (bt27, reproduced): no stop +$8.66 / +$4.66 (worst trade -$502, worst day -$767); -35% +$6.59 / +$2.59.
+- Read: the stop level barely matters between -40% and none; -50% is at or near the top. Tighter stops (-20/-30%) cut the worst losses about in half but cost $2-4 per trade. No change.
