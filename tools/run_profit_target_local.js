@@ -1,5 +1,6 @@
 /* Local runner for bt56, the profit-target study (docs/profit-target-study-spec.md). RESEARCH ONLY: GET requests to Alpaca market data (data.alpaca.markets). No server, Supabase, orders or trading endpoints.
    node tools/run_profit_target_local.js check   # no network: builds the AUTO signals from the cached bars and counts triggers. No option price, no result.
+   node tools/run_profit_target_local.js bt68    # bt68 AUTO fade exits + removals (docs/auto-exit-grid-study-spec.md, FROZEN 2026-12-10): bt56's cache only, after bt56 ran.
    node tools/run_profit_target_local.js run     # after 16:15 ET. Needs env ALPACA_KEY_ID and ALPACA_SECRET (never printed or saved). Cached, so a stopped run resumes. */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
@@ -68,7 +69,7 @@ async function orbRows(sym, rows, skip, sessions) {
     if (++n % 100 === 0) log(sym + ' ORB15 ' + n + ' of ' + list.length);
   }
 }
-async function autoRows(sym, rows, skip, rows57) {
+async function autoRows(sym, rows, skip, rows57, dayFn) {
   log(sym + ': building AUTO signals (a few minutes)');
   const data = loadAuto(sym), list = Object.keys(data).sort().filter(d => d >= FROM && d <= TO);
   /* the cached bars are dividend-adjusted; option strikes are not. First minute raw / adjusted gives each day's factor. */
@@ -77,7 +78,7 @@ async function autoRows(sym, rows, skip, rows57) {
   for (const D of list) {
     const o = data[D], f = raw[D] / o.bars[0].o;
     if (o.bars[0].min !== 570 || !(f > 0.9 && f < 1.15)) { skip('auto: no price factor for the day'); continue; }
-    const trades = await S.autoDay(o, (price, side) => optBars(occOf(sym, D, side, price * f)), why => skip('auto: ' + why));
+    const trades = await (dayFn || S.autoDay)(o, (price, side) => optBars(occOf(sym, D, side, price * f)), why => skip('auto: ' + why));
     trades.forEach(t => { rows.push({ book: 'auto', sym, day: D, pin: t.pin, g: t.g }); rows57.push({ book: 'auto', sym, day: D, pin: t.pin, g: t.tr }); });
     if (++n % 100 === 0) log(sym + ' AUTO ' + n + ' of ' + list.length);
   }
@@ -92,7 +93,22 @@ async function main(cmd) {
     }
     return;
   }
-  if (cmd !== 'run') throw new Error('usage: node tools/run_profit_target_local.js check|run');
+  if (cmd === 'bt68') {
+    const T = require('../studies/study_auto_exit_grid.js'), f56 = path.join(DIR, 'bt56.json');
+    if (!fs.existsSync(f56)) throw new Error('Run bt56 first (node tools/run_profit_target_local.js run).');
+    const rows = [], skipped = {}, skip = k => { skipped[k] = (skipped[k] || 0) + 1; }, sessions = new Set();
+    for (const sym of ['SPY', 'QQQ']) { await orbRows(sym, [], () => {}, sessions); await autoRows(sym, rows, skip, [], T.autoDay68); }
+    const days = [...sessions].sort(), bySplit = { dev: days.filter(d => d < '2026-01-01'), conf: days.filter(d => d >= '2026-01-01') };
+    log('analysing ' + rows.length + ' AUTO trades');
+    const analysis = T.analyze(rows, bySplit, 2000), control = T.gate(analysis.results, JSON.parse(fs.readFileSync(f56, 'utf8')).analysis.auto);
+    const out = { key: 'bt68', ranAt: new Date().toISOString(), sha256: { spec: sha('docs/auto-exit-grid-study-spec.md'), study: sha('studies/study_auto_exit_grid.js'), runner: sha('tools/run_profit_target_local.js') }, sessions: { dev: bySplit.dev.length, conf: bySplit.conf.length }, skipped, control, analysis };
+    fs.writeFileSync(path.join(DIR, 'bt68.json'), JSON.stringify(out));
+    console.log('control gate (L0 matches bt56 AUTO control): ' + (control.ok ? 'OK' : 'FAILED, treat results as unverified'));
+    for (const name of T.NAMES) { const a = analysis.results[name]; console.log(name.padEnd(24) + a.verdict.padEnd(15) + 'pooled $' + a.pooled.avg01 + ' / $' + a.pooled.avg03 + '  dev $' + a.periods.dev.avg01 + '  conf $' + a.periods.conf.avg01 + '  per day $' + a.pooled.perDay01 + ' ' + JSON.stringify(a.pooled.ci95avg) + '  win ' + a.pooled.winPct + '%'); }
+    console.log('done: ' + path.join(DIR, 'bt68.json'));
+    return;
+  }
+  if (cmd !== 'run') throw new Error('usage: node tools/run_profit_target_local.js check|run|bt68');
   if (!process.env.ALPACA_KEY_ID || !process.env.ALPACA_SECRET) throw new Error('Set ALPACA_KEY_ID and ALPACA_SECRET in this window first.');
   if (busy(Date.now())) throw new Error('Run this after 16:15 ET (3:15 PM Central).');
   fs.mkdirSync(CACHE, { recursive: true });
