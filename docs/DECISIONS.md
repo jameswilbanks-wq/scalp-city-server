@@ -656,3 +656,6 @@ docs/orb-discovery-spec.md (renamed from the draft, text of the five hypotheses,
 
 ### 2026-12-09, bt62 ORB discovery run (James: "yes")
 Built studies/study_orb_discovery.js, tools/run_orb_discovery_local.js, test/orb_discovery.test.js; ran once locally on cached 2021-2026 data. 0 of 5 hypotheses pass; H2 had 0 trades because the frozen absorption flag is very rare (not loosened). Result in kv `bt62` and docs/EXPERIMENT_LOG.md. No live change; ORB15 book unchanged.
+
+### 2026-12-09, bt63 ORB15 option-side study drafted, not frozen (James: "yes")
+docs/orb-option-side-spec-DRAFT.md: five descriptive questions (premium stop source, what the premium stop costs or saves on saved bid paths, friction, size, historical premium stop value from bt27p). Review at 30 saved paths or 2027-01-31. A looser absorption flag (bt62 H1/H2 were near-empty) is a separate future spec, not part of this. Awaiting James's freeze; nothing built; ORB15 book unchanged.
