@@ -863,30 +863,34 @@ async function manageOrbN(key = 'orbnk', tag = 'orbn') { // also manages ORB15-2
       const reason = p.manual ? 'manual' : exitReason(p, {}, bid, P.info[p.sym], P.bars[p.sym]);
       if (reason) {
         const pnl = Math.round((bid - p.entryAsk) * 10000) / 100;
-        ob.trades.push({ book: tag, sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, spreadIn: Math.round((p.entryAsk - p.entryBid) * 100) / 100, spreadOut: Math.round((p.live.ask - bid) * 100) / 100, delta: p.delta, iv: p.iv, pnl, peakBid: p.peak, reason: reason === 'stop' && p.beT ? 'breakeven' : reason, trig: tag, vwap: p.vwap, brkVol: p.brkVol, orVol: p.orVol, inst: p.inst, orbV: p.orbV, qty: 1, entryU: p.entryU, stopU: p.stopU, tgtU: p.tgtU, riskU: p.riskU, entryQAge: p.qAge, exitQAge: p.live.age });
+        ob.trades.push({ book: tag, sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, spreadIn: Math.round((p.entryAsk - p.entryBid) * 100) / 100, spreadOut: Math.round((p.live.ask - bid) * 100) / 100, delta: p.delta, iv: p.iv, pnl, peakBid: p.peak, reason: reason === 'stop' && p.beT ? 'breakeven' : reason, trig: tag, model: p.model, vwap: p.vwap, brkVol: p.brkVol, orVol: p.orVol, inst: p.inst, orbV: p.orbV, qty: 1, entryU: p.entryU, stopU: p.stopU, tgtU: p.tgtU, riskU: p.riskU, entryQAge: p.qAge, exitQAge: p.live.age });
         ob.pnl = Math.round((ob.pnl + pnl) * 100) / 100; ob.open = ob.open.filter(x => x !== p);
       }
     }
     saveRec();
   } catch (e) { /* never disturb any other book */ }
 }
-/* ORB15-2 (James 2026-12-10: "let's skip and just add this as ORB15-2 for live paper book today", after the TsugiTrades 15Min ORB slides; the bt65 study was skipped at his request, so this is UNTESTED, forward paper only; spec docs/orb-slides-spec.md S7). The same ORB15 first-break signal as ORB15, taken only when the break candle is on the right side of session VWAP, closes by 10:30 ET and has at least the opening range's volume (src/orb15b.js). Entry, stop, 1.25R target, +0.5R break-even and 15:30 flat are ORB15's. Same-day option, 1 contract, SIMULATED fills (buy at the ask, sell at the bid, no midpoint offer). Own journal list r.orb2k; not counted in or blocked by the correlation cap; never touches another book. ORB2_ON=0 turns it off. */
+/* ORB15-2 (James 2026-12-10: "let's skip and just add this as ORB15-2 for live paper book today", then "i want all the slides rules in it, retest, no matter what"; TsugiTrades 15Min ORB slides). UNTESTED, forward paper only: the bt65 study was skipped at his request. Six entry models from the slides, each at most once per symbol per day (taken or skipped): MOMENTUM (ORB15 15-minute first break) and MOMENTUM5 (first 5-minute break), each only on the right side of session VWAP, by 10:30 ET, with volume; RETEST_AM and RETEST_PM (after lunch, over-extended) of the broken edge; SWEEP flip (sweep one side, recover with a reversal candle, break the other); REJECTION wick at an edge. Definitions and numbers are in src/orb15b.js (the slides have none, the numbers are Claude's). Exits are ORB15's (stop per model, 1.25R target, +0.5R break-even, 15:30 flat). Same-day option, 1 contract per entry, SIMULATED fills (buy ask, sell bid, no midpoint offer). Own journal list r.orb2k (trades carry model); not counted in or blocked by the correlation cap; never touches another book. ORB2_ON=0 turns it off. */
 const ORB2_ON = process.env.ORB2_ON !== '0';
 async function orb2Look() {
   const r = P.rec; if (!ORB2_ON || !r || r.shut || !marketOpen(Date.now())) return;
   r.orb2k = r.orb2k || { open: [], trades: [], pnl: 0, done: {} };
   for (const s of CFG.syms) {
-    const o = orb15Sig(s); if (!o || o.incomplete || !o.sig || r.orb2k.done[s]) continue;
-    const sig = o.sig, inf = Object.assign({}, P.info[s], { bar: o.bar }), lsig = Object.assign({}, sig, { trig: 'orb2' });
-    r.orb2k.done[s] = true; // one per symbol per day, taken or skipped
-    const f = Orb15B.check((P.bars[s] || []).filter(b => b.day === nowET().day), o);
-    if (!f.ok) { logSignal(s, lsig, inf.bar.c, 'skipped', 'orb15-2: ' + f.why); continue; }
-    if (Date.now() - (inf.bar.t + 60000) > 150000) { logSignal(s, lsig, inf.bar.c, 'skipped', 'orb15-2 signal was more than 2 minutes old when seen'); continue; }
-    let pk; try { pk = await pickContract(s, sig.dir, inf.bar.c, 0); } catch (e) { pk = { why: 'could not load option data (' + ((e && e.code) || 'error') + ')' }; }
-    if (pk.why) { logSignal(s, lsig, inf.bar.c, 'skipped', 'orb15-2: ' + pk.why); continue; }
-    const risk = Math.abs(inf.bar.c - sig.stopPx);
-    r.orb2k.open.push({ book: 'orb2', sym: s, dir: sig.dir, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, t0: Date.now(), sigT: inf.bar.t, entryAsk: pk.ask, entryBid: pk.bid, entryU: inf.bar.c, qAge: pk.qAge, stopU: sig.stopPx, tgtU: inf.bar.c + sig.dir * ORB_R * risk, riskU: Math.round(risk * 100) / 100, trig: 'orb5', orbV: '15', be: ORB_BE, peak: pk.bid, iv: pk.iv, delta: pk.delta, flatMin: 930, vwap: f.vwap, brkVol: f.brkVol, orVol: f.orVol }); // trig 'orb5' only so exitReason() applies the identical, already validated ORB exit rules
-    logSignal(s, lsig, inf.bar.c, 'entered', 'orb15-2 ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2) + ', stop ' + sig.stopPx.toFixed(2) + ', target ' + (inf.bar.c + sig.dir * ORB_R * risk).toFixed(2) + ', vwap ' + f.vwap);
+    const today = (P.bars[s] || []).filter(b => b.day === nowET().day), o = Orb15.find(today), list = [];
+    if (o && !o.incomplete && o.sig) { const f = Orb15B.check(today, o); list.push({ model: 'momentum', sig: o.sig, bar: o.bar, f, why: f.ok ? null : f.why }); }
+    for (const m of Object.keys(Orb15B.models)) { let c = null; try { c = Orb15B.models[m](today); } catch (e) { P.orb2Err = m + ': ' + String(e && e.message || e).slice(0, 100); } if (c) list.push({ model: m, sig: { dir: c.dir, trig: 'orb2', stopPx: c.stopPx }, bar: c.bar, f: c, why: c.why || null }); }
+    for (const c of list) {
+      const dk = s + ':' + c.model; if (r.orb2k.done[dk]) continue;
+      const sig = c.sig, inf = Object.assign({}, P.info[s], { bar: c.bar }), lsig = Object.assign({}, sig, { trig: 'orb2' });
+      r.orb2k.done[dk] = true; // one per symbol per model per day, taken or skipped
+      if (c.why) { logSignal(s, lsig, inf.bar.c, 'skipped', 'orb15-2 ' + c.model + ': ' + c.why); continue; }
+      if (Date.now() - (inf.bar.t + 60000) > 150000) { logSignal(s, lsig, inf.bar.c, 'skipped', 'orb15-2 ' + c.model + ' signal was more than 2 minutes old when seen'); continue; }
+      const risk = Math.abs(inf.bar.c - sig.stopPx); if (!(risk > 0.0001 * inf.bar.c) || (sig.dir > 0 ? sig.stopPx >= inf.bar.c : sig.stopPx <= inf.bar.c)) { logSignal(s, lsig, inf.bar.c, 'skipped', 'orb15-2 ' + c.model + ': no usable stop distance'); continue; }
+      let pk; try { pk = await pickContract(s, sig.dir, inf.bar.c, 0); } catch (e) { pk = { why: 'could not load option data (' + ((e && e.code) || 'error') + ')' }; }
+      if (pk.why) { logSignal(s, lsig, inf.bar.c, 'skipped', 'orb15-2 ' + c.model + ': ' + pk.why); continue; }
+      r.orb2k.open.push({ book: 'orb2', model: c.model, sym: s, dir: sig.dir, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, t0: Date.now(), sigT: inf.bar.t, entryAsk: pk.ask, entryBid: pk.bid, entryU: inf.bar.c, qAge: pk.qAge, stopU: sig.stopPx, tgtU: inf.bar.c + sig.dir * ORB_R * risk, riskU: Math.round(risk * 100) / 100, trig: 'orb5', orbV: '15', be: ORB_BE, peak: pk.bid, iv: pk.iv, delta: pk.delta, flatMin: 930, vwap: c.f.vwap, brkVol: c.f.brkVol, orVol: c.f.orVol }); // trig 'orb5' only so exitReason() applies the identical, already validated ORB exit rules
+      logSignal(s, lsig, inf.bar.c, 'entered', 'orb15-2 ' + c.model + ' ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2) + ', stop ' + sig.stopPx.toFixed(2) + ', target ' + (inf.bar.c + sig.dir * ORB_R * risk).toFixed(2));
+    }
   }
   saveRec();
 }
