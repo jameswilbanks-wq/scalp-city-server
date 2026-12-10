@@ -8,6 +8,19 @@ Source: Instagram reel https://www.instagram.com/reel/Dgu9dwOBqKr/ ("One Setup t
 - Take profit at 25 to 35% on the option, then wait for the next setup. "Hope is not a strategy."
 - Claims, self-reported and unverified: "over 2,000 trades this past year, 63% winners", an October profit (the transcript garbles the amount: "over $10"). No stop, no sizing, no time rules are given. The indicator is proprietary and not described.
 
+## What Sniper Pro is (added 2026-12-10 from his beginner lesson video, https://www.youtube.com/watch?v=4CZO0qS84do, transcript read; the sniper-pro.com page would not load)
+- A TradingView-style oscillator built from RSI, MACD and EMAs, drawn as a histogram. Exact formula and default lengths are not stated; he says the defaults are best.
+- Overbought/oversold uses RSI bands: default "tight" 60 and 40 (also "moderate" and "classic", wider, fewer signals).
+- Signal: histogram goes bright (overbought or oversold), then a signal prints and the histogram colour changes. That colour change is the confirmation; it can come on the same candle or one or two candles later. Then buy a put (overbought) or call (oversold). The signal must still be on when the candle closes.
+- Modes: reversal (default), trend up, trend down (continuation), and a scalper mode with everything. Reversals chop you up on trend days; on a day above VWAP all day use trend-up signals only, below VWAP all day trend-down only; reversals work best on days that cross VWAP often. He judges trend days from VWAP, volume, ticks, advance-decline and VIX.
+- Levels: take reversal signals only where there is confluence: the call/put wall (example: call resistance at SPX 6,900), VWAP, a double top or bottom, or a break and retest of a level. "Not every signal is perfect."
+- Trade: at-the-money 0DTE option bought on SPX/SPY, target 15-30% (the reel says 25-35%), charts about 2-minute.
+
+## Changes this makes to the proposal below
+1. RSI bands 60/40 (his default "tight") instead of 70/30, on a 2-minute chart, with the signal bar needing a confirming colour change. RSI length is unknown, so RSI(14) stays as an assumption. This is still a stand-in: MACD and EMA parts are not reproduced.
+2. Add his day filter: fade only on days that keep crossing VWAP; on a day that stays on one side of VWAP skip fades at the wall (the Gamma switch already covers continuation).
+3. Allow VWAP and a break-and-retest of a wall as extra levels only if James wants them; start with the walls only.
+
 ## How it differs from the Gamma switch
 - Gamma switch (docs/gamma-switch-proposal.md): decides by the sign of net gamma at the price and the live order book (wall breaks below the flip, stacked-wall bounces above it); it never fades a wall; it does not use the call or put wall levels at all. Its pause rule and "change nothing else" are fixed, so improving it in place would reset its evidence (10 trades so far, -$25, all on 12-09).
 - The reel is a level fade: sell resistance, buy support, confirmed by an overbought or oversold reading, with a fixed 25-35% profit target.
