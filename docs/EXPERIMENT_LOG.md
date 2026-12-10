@@ -418,3 +418,11 @@ Per trade at $0.01 / $0.03 per leg (dev | conf at $0.01; per trading day at $0.0
 - S70 -70%: +$7.64 / +$3.64. S80 -80%: +$7.01 / +$3.01. Both NOT SUPPORTED.
 - References (bt27, reproduced): no stop +$8.66 / +$4.66 (worst trade -$502, worst day -$767); -35% +$6.59 / +$2.59.
 - Read: the stop level barely matters between -40% and none; -50% is at or near the top. Tighter stops (-20/-30%) cut the worst losses about in half but cost $2-4 per trade. No change.
+
+## 2026-12-10 - bt69 RESULT (descriptive only): live bid/ask path audit, 2026-11-30 to 2026-12-10
+Spec `docs/live-path-exit-audit-spec.md` (FROZEN 2026-12-10). Run once on the server 2026-12-10 21:48Z, read-only, kv `bt69:2026-12-10` (commit 39f9eb8). 9 path-logged sessions. Forward paper only, no verdict (spec section 4); $ per contract, entry at the ask, exits at a bid; never profits.
+- Joined 173 closed trades: manual 164, ORB15 6, ORB15-2 2, GFD 1. Skipped 219: AUTO, AUTO-1a, AUTO-2, AUTO-3 and GSW have NO path at all (157 trades; src/openlog.js only logs man/orb5/orb2/gfd positions), 32 manual trades had under 2 points (open under a minute), 30 spread/CDR trades are not single options.
+- Manual (164, 9 days): live -$8.28/trade, -$150.93/day. Median peak bid +9% over the entry ask, median worst -21% (avg); median captured 79% of the peak (the mean, -1.7, is skewed by tiny peaks). 46 trades peaked >= +20% and averaged +$26.50. Spread in $0.03 (1.9% of mid), out $0.04 (2.8%). Best replay: B sell all at +50% -$5.68/trade (-$103/day), A +50%/30% -$6.46; none turns the book positive.
+- ORB15 (6): live -$14.67/trade, avg peak +45%, worst -41%. Best replay A +30%/30% -$19.50 (worse). Spread in $0.09 (3.9% of mid), above the $0.01-$0.03 the backtests assumed.
+- ORB15-2 (2, one day): live +$491/trade, peaks +229%, kept 99%. Every replay lower.
+- Read: sample far too small for any exit change. Gap found: AUTO books are not in the path log, so this audit cannot cover them (AUTO-3 shadow paths exist in kv autosh3:*, outside this spec). Re-run monthly by James's say-so as a new dated key.
