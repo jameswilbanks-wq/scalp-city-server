@@ -1,6 +1,6 @@
-# ORB discovery study (proposed `bt62`): DRAFT for James's approval, 2026-12-09
+# ORB discovery study (`bt62`): spec FROZEN 2026-12-09
 
-Status: DRAFT. Not frozen, nothing built. It becomes FROZEN only when James says so, and is never edited after a result is seen. Read-only research: no live rule, order, sizing or limit change. The ORB15 paper book keeps running unchanged. Any survivor comes back to James as a proposal needing his explicit yes.
+Status: FROZEN 2026-12-09. James, verbatim: "freeze". Never edited after a result is seen (a correction is a dated note beside it, or a new study). Read-only research: no live rule, order, sizing or limit change. The ORB15 paper book keeps running unchanged. Any survivor comes back to James as a proposal needing his explicit yes.
 
 Origin: James, 2026-12-09, "we need to find an orb strategy that works so do whatever the best brains think is the way forward", and "yes" to adding the absorption test from the three order-flow videos (Valentini, Axia, Bookmap). Honest possible outcome: no variant survives.
 
@@ -33,5 +33,5 @@ C0: ORB15 as live (range 9:30-9:44, first 15-minute close beyond, entry next 5-m
 - The videos are educational and unverified. Futures ticks and commissions differ from SPY/QQQ options.
 - 3 years of development data and about 750 days: effects under about 0.1R per trade will not be detectable.
 
-## Before freezing
-James reviews this draft. Verify the cache fields, then freeze, build `studies/study_orb_discovery.js`, a local runner and a test, and run once.
+## Frozen notes
+Cache verified 2026-12-09: `harness_local/vwapwave/cache/bars_<SYM>_<YEAR>.json.gz` is a dict date -> list of 1-minute bars `{m (minutes since midnight ET, 570 = 9:30), o, h, l, c, v}`. Next: build `studies/study_orb_discovery.js`, a local runner and a test, then run once.

@@ -650,3 +650,6 @@ studies/study_orb_reconcile.js runs once on Render about 12 minutes after the re
 
 ### 2026-12-09, ORB discovery study drafted (bt62, not frozen) (James: "yes" to adding the absorption test)
 docs/orb-discovery-spec-DRAFT.md: control C0 = ORB15 as live; five structurally different hypotheses (break-not-absorbed, failed-break fade, value-migration bias, chop filter, trailing exit) from the Valentini, Axia and Bookmap videos plus the ORB ledger. Development 2021-2023 (never used for ORB), 2024-2026 labeled already seen, forward paper the only clean confirmation, Bonferroni over 5. Absorption is proxied by volume vs range on 1-minute bars (no depth data). Awaiting James's review before freezing; nothing built; ORB15 book unchanged.
+
+### 2026-12-09, bt62 ORB discovery spec FROZEN (James: "freeze")
+docs/orb-discovery-spec.md (renamed from the draft, text of the five hypotheses, data periods and decision rules unchanged; cache format note added). Not built yet. ORB15 book unchanged.
