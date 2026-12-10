@@ -1926,9 +1926,24 @@ async function bookLoop() { // 2 s: v3 order and exits; v2 exits every third pas
     if (!gswState) gswState = (await kget('gswitch')) || { n: 0, pnl: 0, paused: '' };
     await GSW.tick(); P.bookErr = ''; } catch (e) { P.bookErr = String(e && e.message || e).slice(0, 120); if (/429/.test(P.bookErr)) bookPausedUntil = Date.now() + 300000; } finally { bookBusy = false; }
 }
+/* BOOKS ROSTER (James 2026-12-10: "build a full card for all 'live' bots. anything we have paused or retired put just in a list at the bottom"). DISPLAY ONLY. Status comes from the switches the server is actually running with, so a book switched off or paused shows in the bottom list and a switched-on book gets its card. s: 'live' | 'paused' | 'retired'. */
+function rosterOut() {
+  const gp = gswState && gswState.paused, fp = P.gfdSt && P.gfdSt.paused, sc = x => !!x;
+  const R = [['auto', 'AUTO v1', AUTO_ON, 'switched off on the server (AUTO_ON=0)'], ['v1a', 'AUTO v1a', BOOK_ON, 'switched off on the server (follows the Auto switch)'], ['v2', 'AUTO v2', BOOK_ON, 'switched off on the server (follows the Auto switch)'], ['v3', 'AUTO v3', BOOK_ON, 'switched off on the server (follows the Auto switch)'],
+    ['gsw', 'Gamma switch', BOOK_ON && !gp, gp ? 'paused by its own rule: ' + gp : 'switched off on the server'], ['gfd', 'Gamma Fade', GFD_ON && !fp, fp ? 'paused by its own rule: ' + fp : 'switched off (GFD_ON=0)'], ['am9', '9AM', AM9_ON, 'switched off on the server (AM9=0)'],
+    ['orb', 'ORB15', ORB_ON, 'paused (ORB_ON=0). It was paused 2026-11-24 and resumed 2026-12-07'], ['orbn', 'ORBN', ORBN_ON, 'paused by James 2026-11-24 (ORB15 on the next-expiry option)'], ['orb2', 'ORB15-2', ORB2_ON, 'switched off (ORB2_ON=0)'],
+    ['csk', 'CSK', CSK_ON, 'switched off on the server (CSK_ON=0)'], ['cdr', 'Iron condor (CDR)', CDR_ON, 'switched off on the server (CDR_ON=0)'], ['x9', 'X9', X9_ON, 'paused by James 2026-11-24 (EMA9 x VWAP crossover)'],
+    ['ssc', 'SPY scalper', sc(typeof SSCP !== 'undefined' && SSCP), 'switched off (SPYSCALP=0)'], ['ssc2', 'SPY scalper v2', sc(typeof SSCP2 !== 'undefined' && SSCP2), 'switched off (SPYSCALP2=0)'], ['ssc3', 'SPY scalper v3', sc(typeof SSCP3 !== 'undefined' && SSCP3), 'switched off (SPYSCALP3=0)'], ['ssc3q', 'QQQ scalper v3', sc(typeof SSCP3Q !== 'undefined' && SSCP3Q), 'switched off (SPYSCALP3=0)']];
+  const out = R.map(([k, n, on, why]) => ({ k, n, s: on ? 'live' : 'paused', why: on ? '' : why }));
+  const fpi = FP_ON ? null : { k: 'fp', n: 'FP (fair pricing)', s: 'retired', why: 'retired 2026-11-18: the reversion leg kept losing in a sustained downtrend; study bt26 found a structural negative edge' };
+  if (fpi) out.push(fpi); else out.push({ k: 'fp', n: 'FP (fair pricing)', s: 'live', why: '' });
+  if (!WHEEL2_CSP_ON) out.push({ k: 'wheel2', n: 'Wheel2 CSP (monthly QQQ put spread)', s: 'paused', why: 'dry-run only, not trading' });
+  out.push({ k: 'mainTriggers', n: 'Main-book EMA, VWAP and 15-minute-break triggers', s: 'retired', why: 'retired 2026-11-13: three studies found no profitable version (only Sweep stays)' });
+  return out;
+}
 function bookOut(r) { // James's page only (display)
   const one = key => { const k = (r && r[key]) || { open: [], trades: [], pnl: 0 }; return { pnl: k.pnl || 0, n: k.trades.length, wins: k.trades.filter(t => t.pnl > 0).length, open: k.open.length, note: ((k.notes || []).slice(-1)[0] || {}).text || '' }; };
-  return { on: BOOK_ON, key: !!BOOK_FEED_KEY, feedAge: BOOK.feedAge(), orb: one('orbk'), orbn: one('orbnk'), orb2: one('orb2k'), gfd: one('gfdk'), x9: one('x9k'), fp: one('fpk'), v1a: one('auto1ak'), v2: one('auto2k'), v3: one('auto3k'), gsw: Object.assign(one('gswk'), { total: gswState ? gswState.pnl : null, paused: gswState ? gswState.paused : '' }), err: P.bookErr || '' };
+  return { on: BOOK_ON, key: !!BOOK_FEED_KEY, feedAge: BOOK.feedAge(), orb: one('orbk'), orbn: one('orbnk'), orb2: one('orb2k'), gfd: one('gfdk'), x9: one('x9k'), fp: one('fpk'), v1a: one('auto1ak'), v2: one('auto2k'), v3: one('auto3k'), am9: one('am9k'), roster: rosterOut(), gsw: Object.assign(one('gswk'), { total: gswState ? gswState.pnl : null, paused: gswState ? gswState.paused : '' }), err: P.bookErr || '' };
 }
 /* AUTO off-hours (James 2026-12-07, extended-hours options on SPY/QQQ): the early session 7:30-9:25 ET (entries, separate early board from extended-hours bars) and 9:25-9:30 / 16:00-16:15 (exits only). Weekdays only; a holiday has no calendar row, so autoCloseMin() is null and there is no entry. Nothing else in the tick is touched. */
 const wkdayET = ms => !['Sat', 'Sun'].includes(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(new Date(ms)));
@@ -2598,9 +2613,10 @@ function cdrOut(r) {
   const state = !CDR_ON ? 'off' : halted ? 'halted today' : e.min < CDR.entryFrom ? 'waiting for its window' : e.min <= CDR.entryTo ? 'in entry window' : 'window over';
   return { on: CDR_ON, state, window: [CDR.entryFrom, CDR.entryTo], pnl: k.pnl || 0, entries: (k.open || []).length + (k.trades || []).length, open: (k.open || []).map(p => ({ sym: p.sym, pl: p.live && Number.isFinite(p.live.closeDebit) && Number.isFinite(p.credit) ? Math.round((p.credit - p.live.closeDebit) * 10000) / 100 : null })), closed: (k.trades || []).map(t => ({ sym: t.sym, pnl: +t.pnl || 0 })) };
 }
-function sscOut() { // pnl is USD per contract after the $0.65 per side fee, as the book records it; the open estimate is before fees
-  if (typeof SSCP === 'undefined' || !SSCP) return { on: false, state: 'off', pnl: 0, entries: 0, signals: 0, open: [], closed: [] };
-  const rec = SSCP.rec(), e = nowET(), E = rec && rec.day === e.day && rec.eng ? rec.eng : null, last = rec && rec.curPath && rec.curPath[rec.curPath.length - 1];
+function sscOut(sp) { // pnl is USD per contract after the $0.65 per side fee, as the book records it; the open estimate is before fees
+  const SP = sp === undefined ? (typeof SSCP === 'undefined' ? null : SSCP) : sp; // no argument: the first scalper (ssc); the variants ssc2, ssc3, ssc3q pass their own
+  if (!SP) return { on: false, state: 'off', pnl: 0, entries: 0, signals: 0, open: [], closed: [] };
+  const rec = SP.rec(), e = nowET(), E = rec && rec.day === e.day && rec.eng ? rec.eng : null, last = rec && rec.curPath && rec.curPath[rec.curPath.length - 1];
   const state = !E ? (e.min < 585 ? 'waiting for 09:45 ET' : 'no data yet today') : rec.halt ? 'halted: ' + rec.halt : rec.final ? 'window over' : E.pos ? 'in a trade' : E.pending ? 'signal pending' : (e.min < 585 ? 'waiting for 09:45 ET' : 'scanning');
   return { on: true, state, pnl: E ? Math.round((E.pnl || 0) * 100) / 100 : 0, entries: E ? (E.fills || 0) : 0, signals: E ? (E.signals || 0) : 0, open: E && E.pos ? [{ sym: E.pos.sym, entryC: E.pos.price, pl: last && Number.isFinite(last[1]) ? Math.round(last[1] * 100 - 1 - E.pos.price) : null }] : [], closed: E ? (E.trades || []).map(t => ({ sym: t.contract, pnl: +t.net || 0 })) : [] };
 }
@@ -2694,7 +2710,7 @@ function deckOut(cfg) { // one light payload per page poll (today only); history
   if (!cfg.guest) out.bpx = Object.fromEntries(Object.entries(P.bookPx || {}).filter(([, v]) => Date.now() - v.t < 15000)); // live-book mid, James only
   if (!cfg.guest) out.prePx = P.prePx || {}; // gamma strip before the open; James only, same data terms as lpx
   if (!cfg.guest) out.nextSess = P.nextSess || null; // the next trading day, for the "Hold overnight" label
-  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.orb2 = orb2Out(r); out.gfd = gfdOut(r); out.auto2 = auto2Out(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'orb2k', 'gfdk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
+  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.orb2 = orb2Out(r); out.gfd = gfdOut(r); out.auto2 = auto2Out(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.sscv = { ssc2: sscOut(SSCP2), ssc3: sscOut(SSCP3), ssc3q: sscOut(SSCP3Q) }; out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'orb2k', 'gfdk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
   if (!cfg.guest) { out.al = manAlertsSafe(r && r.mank); } // display only: the manual-trade alerts for the top board
   return out;
 }

@@ -43,5 +43,6 @@ Node paper-trading server (`server.js`) on Render; journal in Supabase `scalp.kv
 - Windows: use `python`, not `python3`. The GateGuard hook denies the first creation of a new file until a Grep or Glob ran in an earlier call.
 - Signal and exit improvement: `docs/IMPROVEMENT_PROCESS.md` (proposes only; nothing goes live without James's yes). Open-position bid/ask path is in kv `path:YYYY-MM-DD`.
 - Deck page rules are in `public/CLAUDE.md`.
+- The Books tab shows a card for every LIVE book and lists paused and retired books at the bottom (James 2026-12-10); the status comes from `rosterOut` in `server.js`, so a new book also needs a line there.
 - Every new paper book gets a scoreboard card on the deck and a Books-page card in the same commit (James 2026-12-10: "make sure and add scoreboard cards for any new book"), display only, in the shape of the ORB15 card (`orbOut`/`orbScore`, ORB15-2: `orb2Out`/`orb2Score`), with its own card test. Add the book's key to the deploy open-position check above too.
 - Known gap: no broker-resident stop exists for options at Alpaca, so stops exist only while the Render process runs (see `docs/RISK_POLICY.md`).

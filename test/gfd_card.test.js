@@ -42,7 +42,7 @@ t('pause: down $500 in total, or an average below zero after 100 trades', async 
 });
 t('wiring: James-only payload and card, Books-page card, tick call in its own try/catch, open-position count, signal check is the module, display-only functions, Moomoo/broker order code absent', () => {
   assert.ok(/if\(!GUEST\)\{autoScore\(\);cskScore\(\);orbScore\(\);orb2Score\(\);gfdScore\(\);auto2Score\(\);runTotals\(\)\}/.test(HTML)); assert.ok(/id="gfdScore"/.test(HTML) && ['gdTotal', 'gdOpen', 'gdReal', 'gdWin', 'gdLv', 'gdList', 'gdState'].every(i => HTML.includes('id="' + i + '"')));
-  assert.ok(/if \(!cfg\.guest\) \{[^\n]*out\.gfd = gfdOut\(r\)/.test(SRV)); assert.ok(/bCard\('t3GD','Gamma Fade',B\.gfd/.test(HTML)); assert.ok(/gfd: one\('gfdk'\)/.test(SRV)); assert.ok(/gfdk: n\('gfdk'\)/.test(SRV)); assert.ok(/'gfdk', 'csk'/.test(SRV));
+  assert.ok(/if \(!cfg\.guest\) \{[^\n]*out\.gfd = gfdOut\(r\)/.test(SRV)); assert.ok(/\['t3GD','gfd','Gamma Fade',B\.gfd/.test(HTML)); assert.ok(/gfd: one\('gfdk'\)/.test(SRV)); assert.ok(/gfdk: n\('gfdk'\)/.test(SRV)); assert.ok(/'gfdk', 'csk'/.test(SRV));
   assert.ok(/try \{ if \(open\) await gfdLook\(\); await manageGfd\(\); \} catch \(e\) \{ P\.gfdErr/.test(SRV)); assert.ok(/GFade\.check\(/.test(SRV)); assert.ok(/\['gfd', 'Gamma Fade', 'gfdk'\]/.test(SRV));
   for (const f of [cut(SRV, 'gfdOut'), cut(HTML, 'gfdScore')]) assert.ok(!/saveRec|kset|apTrade|alpacaBuy|alpacaSell|\.push\(|closePaper|exitReason|fetch\(/.test(f), 'display only');
   const book = CONST + cut(SRV, 'gfdLook', 'async function ') + cut(SRV, 'manageGfd', 'async function '); assert.ok(!/place_|apTrade|alpacaBuy|alpacaSell|moomoo|robinhood/i.test(book), 'no order code');
