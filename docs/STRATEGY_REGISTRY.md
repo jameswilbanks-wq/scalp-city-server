@@ -318,3 +318,6 @@ AUTO entries with +$50 take, -$10 cut and a +$150 daily shut-off. Journal `auto1
 First-hour (09:30-10:30 ET) range sweep then displacement, both directions, SPY and QQQ. Rules and entry/stop/target: docs/9am-spec-DRAFT.md. Journal `am9k`. Study bt58 (docs/am9-study-spec.md): NOT SUPPORTED on 2021-2026 underlying prices (see EXPERIMENT_LOG). Not in the correlation cap. Off switch `AM9=0`.
 
 **ORB15-2 (added 2026-12-10, UNTESTED, forward paper only):** all the TsugiTrades slide models as six entries (momentum, momentum5, retest_am, retest_pm, sweep, rejection), definitions in src/orb15b.js and DECISIONS 2026-12-10, 1 contract each, same-day, simulated fills, journal list `orb2k` (trades carry `model`). ORB15 unchanged.
+
+## Gamma Fade (GFD) (paper, forward only, from 2026-12-10, UNTESTED)
+Fades the gamma call and put walls with a 2-minute RSI 60/40 reversal stand-in for Sniper Pro, +30% / -20% on the option, flat 15:30. Rules, numbers and limits: docs/gamma-fade-spec.md. Journal `gfdk`, kv `gfdstate`. No backtest exists (wall data starts 2026-12-08).

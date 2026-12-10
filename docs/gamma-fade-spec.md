@@ -1,4 +1,8 @@
-# Gamma fade (GFD): proposed paper book from the @sniperprosystem reel. DRAFT 2026-12-10, not approved, not built
+# Gamma fade (GFD): paper book from the @sniperprosystem reel. APPROVED AND BUILT 2026-12-10 (James: "yes, go")
+
+As built: src/gamma_fade.js (signal), server.js gfdLook/manageGfd/gfdOut, journal `gfdk`. The rules below were built as written, with the 2026-12-10 changes (RSI 60/40 on a 2-minute chart, VWAP day filter, walls only). The original draft header follows.
+
+## (draft header) proposed paper book, not approved, not built
 
 Source: Instagram reel https://www.instagram.com/reel/Dgu9dwOBqKr/ ("One Setup to Rule them all", @sniperprosystem, Nate G, posted 2026-12-09). The spoken transcript was read (the on-screen chart was not). James asked (2026-12-10): "use this to improve our gamma book." Paper only. The Gamma switch book (journal `gswk`) is NOT changed by this draft.
 

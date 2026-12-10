@@ -13,6 +13,7 @@ const { UnauthorizedError } = require('@modelcontextprotocol/sdk/client/auth.js'
 const Engine = require('./src/engine.js');
 const Orb15 = require('./src/orb15.js');
 const Orb15B = require('./src/orb15b.js');
+const GFade = require('./src/gamma_fade.js');
 const AiOverlay = require('./src/ai_overlay.js');
 const OrderFlow = require('./src/orderflow.js');
 const AutoLive = require('./src/auto_live.js');
@@ -489,7 +490,7 @@ function heartbeat() {
       bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '', gfb: (typeof GFBS !== 'undefined' && GFBS) ? GFBS.err() : '', ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.err() : '', ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.err() : '', ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.err() : '', ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.err() : '', autosh: (typeof AUTOSH !== 'undefined' && AUTOSH) ? AUTOSH.err() : '' },
       books: (typeof bookDiag === 'function') ? bookDiag() : null,
       scanBars, day: rec.day || null, trades: (rec.trades || []).length, shut: rec.shut || '',
-      open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), orb2k: n('orb2k'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok'), auto1ak: n('auto1ak'), auto2k: n('auto2k'), auto3k: n('auto3k'), gswk: n('gswk'), am9k: n('am9k'), ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.open() : 0, ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.open() : 0, ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.open() : 0, ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.open() : 0 } });
+      open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), orb2k: n('orb2k'), gfdk: n('gfdk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok'), auto1ak: n('auto1ak'), auto2k: n('auto2k'), auto3k: n('auto3k'), gswk: n('gswk'), am9k: n('am9k'), ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.open() : 0, ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.open() : 0, ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.open() : 0, ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.open() : 0 } });
   } catch (e) { slog('heartbeat_error', { e: String((e && e.message) || e).slice(0, 100) }); }
 }
 
@@ -895,6 +896,63 @@ async function orb2Look() {
   saveRec();
 }
 /* ORBN-END */
+/* GAMMA FADE (GFD) paper book (James 2026-12-10: "yes, go. make sure and build it out for trading today with a scoreboard included"; spec docs/gamma-fade-spec.md; method of @sniperprosystem: gamma-exposure walls plus an overbought/oversold reversal signal). UNTESTED, forward paper only, SIMULATED fills (buy at the ask, sell at the bid), no broker order of any kind.
+   SPY and QQQ, 1 contract, same-day option about $1 in the money, premium up to $400, bid-ask at most 2 cents (the Gamma switch's contract pick). Walls: the first reading of the day, frozen in the journal (gex walls, else the open-interest walls). Signal: src/gamma_fade.js (touch of a wall, 2-minute rejection candle, RSI 60/40 stand-in, VWAP day filter). One entry per wall per day, one open per symbol, 9:45-15:00 ET.
+   Exits on the option price: +30% sell, -20% stop, once up 10% never give back below +5%, flat 15:30. Pause: at -$500 total, or an average below zero after 100 trades (kv gfdstate). Not counted in or blocked by the correlation cap; never touches another book. GFD_ON=0 turns it off. */
+const GFD_ON = process.env.GFD_ON !== '0', GFD = Object.freeze({ FIRST: 585, LAST: 900, FLAT: 930, TGT: 0.30, STOP: 0.20, ARM: 0.10, FLOOR: 0.05, PREM: 400, ITM: 1, SPREAD: 0.02, PAUSE_USD: -500, PAUSE_N: 100, SYMS: ['SPY', 'QQQ'] });
+const gfdBook = r => r.gfdk = r.gfdk || { open: [], trades: [], pnl: 0, done: {}, seen: {}, lv: {}, lastWhy: {} };
+const wallPx = w => +(w && typeof w === 'object' ? w.strike : w);
+function gfdLevels(r, s, day) {
+  const k = gfdBook(r); if (k.lv[s]) return k.lv[s];
+  const g = P.lvxSt && P.lvxSt[s] && P.lvxSt[s].gex; let cw = NaN, pw = NaN, src = '';
+  if (g && Engine.et(g.asOf).day === day) { cw = wallPx(g.callWall); pw = wallPx(g.putWall); src = 'gex'; }
+  if (!(cw > 0) && !(pw > 0)) { const o = P.oid && P.oid.day === day && P.oid.rec && P.oid.rec[s] && P.oid.rec[s].all; if (o) { cw = wallPx(o.callWall); pw = wallPx(o.putWall); src = 'oi'; } }
+  if (!(cw > 0) && !(pw > 0)) return null;
+  return k.lv[s] = { callWall: cw > 0 ? cw : null, putWall: pw > 0 ? pw : null, src, t: Date.now() };
+}
+async function gfdState() { if (!P.gfdSt) { const v = await kget('gfdstate'); P.gfdSt = (v && typeof v.n === 'number') ? v : { n: 0, pnl: 0, paused: '' }; } return P.gfdSt; }
+async function gfdLook() {
+  const r = P.rec; if (!GFD_ON || !r || r.shut || !marketOpen(Date.now())) return;
+  const e = nowET(); if (e.min < GFD.FIRST || e.min > GFD.LAST) return; const st = await gfdState(); if (st.paused) return; const k = gfdBook(r);
+  for (const s of GFD.SYMS) {
+    const lv = gfdLevels(r, s, e.day); if (!lv) continue;
+    const res = GFade.check(P.bars[s] || [], lv, Date.now()); if (!res.candle || k.seen[s] === res.candle.t) continue; k.seen[s] = res.candle.t; // each finished candle is judged once
+    for (const c of res.cands) {
+      const dk = s + ':' + c.level, lsig = { dir: c.dir, trig: 'gfd' }, head = 'gamma fade ' + c.level + ' wall ' + c.wall.toFixed(2) + ': ', px = c.candle.c; if (k.done[dk]) continue;
+      const skip = why => { if (k.lastWhy[dk] !== why) { k.lastWhy[dk] = why; logSignal(s, lsig, px, 'skipped', head + why); } };
+      if (c.why) { skip(c.why); continue; }
+      if (Date.now() - (c.candle.t + 120000) > 150000) { skip('signal was more than 2 minutes old when seen'); continue; }
+      if (k.open.some(p => p.sym === s)) { skip('already in a ' + s + ' trade'); continue; }
+      let pk; try { pk = await pickContract(s, c.dir, px - c.dir * GFD.ITM, GFD.PREM, 0); } catch (err) { pk = { why: 'could not load option data (' + ((err && err.code) || 'error') + ')' }; }
+      if (pk.why) { skip(pk.why); continue; }
+      if (pk.ask - pk.bid > GFD.SPREAD + 1e-9) { skip('bid-ask over 2 cents'); continue; }
+      k.done[dk] = true; // one entry per wall per day
+      k.open.push({ book: 'gfd', sym: s, dir: c.dir, level: c.level, wall: c.wall, rsi: c.rsi, rsiExt: c.rsiExt, crosses: c.crosses, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, t0: Date.now(), sigT: c.candle.t, entryAsk: pk.ask, entryBid: pk.bid, entryU: px, qAge: pk.qAge, peak: pk.bid, iv: pk.iv, delta: pk.delta });
+      logSignal(s, lsig, px, 'entered', head + 'RSI ' + c.rsiExt + ' turned to ' + c.rsi + ', ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2));
+    }
+  }
+  saveRec();
+}
+async function manageGfd() {
+  const k = P.rec && P.rec.gfdk; if (!k || !k.open.length) return;
+  try {
+    const qd = await rh('get_option_quotes', { instrument_ids: k.open.map(x => x.inst) }), by = {};
+    (qd.results || []).forEach(z => { if (z.quote) by[z.quote.instrument_id] = z.quote; });
+    for (const p of k.open.slice()) {
+      const q = by[p.inst]; if (!q) continue; const bid = +q.bid_price; if (!(bid >= 0)) continue;
+      if (!p.manual && q.updated_at && Date.now() - Date.parse(q.updated_at) > 180000) continue;
+      p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {}
+      const g = (bid - p.entryAsk) / p.entryAsk, reason = nowET().min >= GFD.FLAT ? 'eod' : g >= GFD.TGT ? 'target' : g <= -GFD.STOP ? 'stop' : (p.peak >= p.entryAsk * (1 + GFD.ARM) && bid <= p.entryAsk * (1 + GFD.FLOOR)) ? 'floor' : '';
+      if (!reason) continue;
+      const pnl = Math.round((bid - p.entryAsk) * 10000) / 100;
+      k.trades.push({ book: 'gfd', sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, spreadIn: Math.round((p.entryAsk - p.entryBid) * 100) / 100, spreadOut: Math.round((p.live.ask - bid) * 100) / 100, delta: p.delta, iv: p.iv, pnl, peakBid: p.peak, reason, trig: 'gfd', model: 'fade', level: p.level, wall: p.wall, rsi: p.rsi, rsiExt: p.rsiExt, crosses: p.crosses, inst: p.inst, qty: 1, entryU: p.entryU, entryQAge: p.qAge, exitQAge: p.live.age });
+      k.pnl = Math.round((k.pnl + pnl) * 100) / 100; k.open = k.open.filter(x => x !== p);
+      const st = await gfdState(); st.n++; st.pnl = Math.round((st.pnl + pnl) * 100) / 100; if (!st.paused && (st.pnl <= GFD.PAUSE_USD || (st.n >= GFD.PAUSE_N && st.pnl / st.n < 0))) st.paused = st.pnl <= GFD.PAUSE_USD ? 'down $' + Math.abs(st.pnl) + ' in total' : 'average below zero after ' + st.n + ' trades'; kset('gfdstate', st).catch(() => {});
+    }
+    saveRec();
+  } catch (err) { /* never disturb any other book */ }
+}
+/* ORBN-END-2 */
 /* ---------- Call credit spread paper book (CSK). James approved 2026-11-11 after studies bt6/bt7 on real option prices: selling same-day call spreads from 11:00 ET on SPY and QQQ and HOLDING TO THE CLOSE was positive in both the tuning and the locked period on both symbols ($2 wide about +$4 to +$5 per spread per day at $0.01 per leg slippage, about 87-90% winners, worst day about -$200); closing at 15:30 lost and an underlying stop gave up most of the profit. The open question is the real bid/ask cost, so this book records live quotes. One spread per symbol per day: at 11:00 ET sell the call nearest 0.45% above the price and buy the call $2 higher (same-day expiry). Paper fill at the NATURAL price (sell at the bid, buy at the ask); the mid is recorded too. Held to the close and settled on the last price (capped at the width). It also records, without acting on them, the cost to close at 15:30 ET and when the price first closes above the short strike. Assignment and early-close risks at a real broker are NOT modeled. CSK_ON=0 turns it off. ---------- */
 const CSK_ON = process.env.CSK_ON !== '0', CSK = { syms: (process.env.CSK_SYMS || 'SPY,QQQ').split(',').map(x => x.trim().toUpperCase()).filter(Boolean), pct: +process.env.CSK_PCT || 0.0045, width: +process.env.CSK_WIDTH || 2, min: +process.env.CSK_MIN || 660, stop: process.env.CSK_STOP === '0' ? 0 : (+process.env.CSK_STOP || 3) };
 /* CSK2 (James approved 2026-11-20: "put that second one in live asap"): a SECOND entry window for the same call-spread rules (same 0.45% OTM short strike, $2 width, 3x stop, natural fills, correlation cap), default 12:30 ET (min 750), one spread per symbol per slot. UNTESTED hypothesis (no backtest of this entry time yet; see docs/STRATEGY_REGISTRY.md). Slot 1 keeps its original done-key (sym) so it is unchanged. CSK2_ON=0 turns the second slot off; CSK2_MIN moves it. */
@@ -1567,6 +1625,7 @@ async function tick() {
     if (open) { try { await orbLook(); await manageOrb(); } catch (e) { P.orbErr = String(e && e.message || e).slice(0, 120); } } else { try { await manageOrb(); } catch (e) {} }
     try { if (open) await orbnLook(); await manageOrbN(); } catch (e) { P.orbnErr = String(e && e.message || e).slice(0, 120); }
     try { if (open) await orb2Look(); await manageOrbN('orb2k', 'orb2'); } catch (e) { P.orb2Err = String(e && e.message || e).slice(0, 120); } // ORB15-2: own try/catch, never disturbs another book // ORBN: own try/catch so it can never disturb ORB, Sweep or any other book
+    try { if (open) await gfdLook(); await manageGfd(); } catch (e) { P.gfdErr = String(e && e.message || e).slice(0, 120); } // Gamma Fade: own try/catch, never disturbs another book
     try { await manageMan(); } catch (e) { P.manErr = String(e && e.message || e).slice(0, 120); } // on-demand book: own try/catch
     try { await manageSon(); } catch (e) { P.sonErr = String(e && e.message || e).slice(0, 120); } // the son's book: own try/catch
     try { await manageGf(); } catch (e) { P.gfErr = String(e && e.message || e).slice(0, 120); } // the gf book: own try/catch
@@ -1869,7 +1928,7 @@ async function bookLoop() { // 2 s: v3 order and exits; v2 exits every third pas
 }
 function bookOut(r) { // James's page only (display)
   const one = key => { const k = (r && r[key]) || { open: [], trades: [], pnl: 0 }; return { pnl: k.pnl || 0, n: k.trades.length, wins: k.trades.filter(t => t.pnl > 0).length, open: k.open.length, note: ((k.notes || []).slice(-1)[0] || {}).text || '' }; };
-  return { on: BOOK_ON, key: !!BOOK_FEED_KEY, feedAge: BOOK.feedAge(), orb: one('orbk'), orbn: one('orbnk'), orb2: one('orb2k'), x9: one('x9k'), fp: one('fpk'), v1a: one('auto1ak'), v2: one('auto2k'), v3: one('auto3k'), gsw: Object.assign(one('gswk'), { total: gswState ? gswState.pnl : null, paused: gswState ? gswState.paused : '' }), err: P.bookErr || '' };
+  return { on: BOOK_ON, key: !!BOOK_FEED_KEY, feedAge: BOOK.feedAge(), orb: one('orbk'), orbn: one('orbnk'), orb2: one('orb2k'), gfd: one('gfdk'), x9: one('x9k'), fp: one('fpk'), v1a: one('auto1ak'), v2: one('auto2k'), v3: one('auto3k'), gsw: Object.assign(one('gswk'), { total: gswState ? gswState.pnl : null, paused: gswState ? gswState.paused : '' }), err: P.bookErr || '' };
 }
 /* AUTO off-hours (James 2026-12-07, extended-hours options on SPY/QQQ): the early session 7:30-9:25 ET (entries, separate early board from extended-hours bars) and 9:25-9:30 / 16:00-16:15 (exits only). Weekdays only; a holiday has no calendar row, so autoCloseMin() is null and there is no entry. Nothing else in the tick is touched. */
 const wkdayET = ms => !['Sat', 'Sun'].includes(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(new Date(ms)));
@@ -2585,10 +2644,19 @@ function orb2Out(r) {
     open: op.map(p => { const b = p.live && Number.isFinite(p.live.bid) ? p.live.bid : null; return { sym: p.sym, model: p.model, desc: leg(p) + ' x1', entry: p.entryAsk, bid: b, pl: b === null ? null : Math.round((b - p.entryAsk) * 10000) / 100, stopU: p.stopU, tgtU: p.tgtU, be: !!p.beT, t0: p.t0 }; }),
     closed: tr.map(t => ({ sym: t.sym, model: t.model, desc: t.sym + ' ' + t.strike + (t.type === 'call' ? 'C' : 'P'), pnl: +t.pnl || 0, reason: t.reason || '', exitT: t.exitT || null })) };
 }
+/* Gamma Fade scoreboard payload (James 2026-12-10: "make sure and add scoreboard cards for any new book"). DISPLAY ONLY: reads r.gfdk and kv gfdstate (cached in P.gfdSt), never writes. P&L as for the other books: (bid - entry ask) x 100 per contract. */
+function gfdOut(r) {
+  const k = (r && r.gfdk) || { open: [], trades: [], pnl: 0, done: {}, lv: {} }, e = nowET(), op = k.open || [], tr = k.trades || [], leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P'), sigs = ((r && r.signals) || []).filter(x => x.trig === 'gfd'), last = sigs.slice(-1)[0], st = P.gfdSt;
+  const levels = GFD.SYMS.map(s => k.lv && k.lv[s] ? s + ' put wall ' + (k.lv[s].putWall || '--') + ', call wall ' + (k.lv[s].callWall || '--') + ' (' + k.lv[s].src + ')' : null).filter(Boolean).join('  ·  ');
+  const state = !GFD_ON ? 'off' : (st && st.paused) ? 'paused (' + st.paused + ')' : (r && r.shut) ? 'stopped for today (' + r.shut + ')' : op.length ? 'in a trade' : !marketOpen(Date.now()) ? (e.min < 570 ? 'waits for the open' : 'market closed') : e.min < GFD.FIRST ? 'first signals from 9:45' : e.min > GFD.LAST ? 'window over' : !levels ? 'waiting for today\'s walls' : 'watching the walls';
+  return { on: GFD_ON, qty: 1, state, pnl: k.pnl || 0, levels, taken: op.length + tr.length, total: st ? { n: st.n, pnl: st.pnl } : null, last: last ? (last.action + ': ' + String(last.why || '')).slice(0, 150) : '',
+    open: op.map(p => { const b = p.live && Number.isFinite(p.live.bid) ? p.live.bid : null; return { sym: p.sym, level: p.level, desc: leg(p) + ' x1', entry: p.entryAsk, bid: b, pl: b === null ? null : Math.round((b - p.entryAsk) * 10000) / 100, wall: p.wall, t0: p.t0 }; }),
+    closed: tr.map(t => ({ sym: t.sym, level: t.level, desc: t.sym + ' ' + t.strike + (t.type === 'call' ? 'C' : 'P'), pnl: +t.pnl || 0, reason: t.reason || '', exitT: t.exitT || null })) };
+}
 function deckOthers(r) { // every open position of the OTHER books, so the deck can show and close them (read and close only)
   const o = []; if (!r) return o; const leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P');
   if (r.pos) o.push({ book: 'main', label: 'Sweep', sym: r.pos.sym, desc: leg(r.pos) + ' x' + (r.pos.qty || 1), qty: r.pos.qty || 1, t0: r.pos.t0, entry: r.pos.entryAsk, bid: r.pos.live && r.pos.live.bid });
-  [['auto1a', 'AUTO v1a', 'auto1ak'], ['auto2', 'AUTO v2', 'auto2k'], ['auto3', 'AUTO v3', 'auto3k'], ['gsw', 'Gamma switch', 'gswk'], ['am9', '9AM', 'am9k'], ['orb', 'ORB15', 'orbk'], ['orbn', 'ORBN', 'orbnk'], ['orb2', 'ORB15-2', 'orb2k'], ['x9', 'X9', 'x9k'], ['fp', 'FP', 'fpk']].forEach(([bk, lb, key]) => ((r[key] && r[key].open) || []).forEach(p => o.push({ book: bk, label: lb, sym: p.sym, desc: leg(p) + ((p.qty || 1) > 1 ? ' x' + p.qty : ''), qty: p.qty || 1, t0: p.t0, entry: p.entryAsk, bid: p.live && p.live.bid }))); // qty added 2026-12-05 (display only): ORB is 5 contracts since 2026-12-04, so the P&L shown must be times qty
+  [['auto1a', 'AUTO v1a', 'auto1ak'], ['auto2', 'AUTO v2', 'auto2k'], ['auto3', 'AUTO v3', 'auto3k'], ['gsw', 'Gamma switch', 'gswk'], ['am9', '9AM', 'am9k'], ['orb', 'ORB15', 'orbk'], ['orbn', 'ORBN', 'orbnk'], ['orb2', 'ORB15-2', 'orb2k'], ['gfd', 'Gamma Fade', 'gfdk'], ['x9', 'X9', 'x9k'], ['fp', 'FP', 'fpk']].forEach(([bk, lb, key]) => ((r[key] && r[key].open) || []).forEach(p => o.push({ book: bk, label: lb, sym: p.sym, desc: leg(p) + ((p.qty || 1) > 1 ? ' x' + p.qty : ''), qty: p.qty || 1, t0: p.t0, entry: p.entryAsk, bid: p.live && p.live.bid }))); // qty added 2026-12-05 (display only): ORB is 5 contracts since 2026-12-04, so the P&L shown must be times qty
   ((r.csk && r.csk.open) || []).forEach(p => o.push({ book: 'csk', label: 'CSK', sym: p.sym, desc: p.sym + ' call spread ' + p.ks + '/' + p.kl, t0: p.t0, pl: p.live && Number.isFinite(p.live.closeNat) && Number.isFinite(p.creditNat) ? Math.round((p.creditNat - p.live.closeNat) * 10000) / 100 : null, plAt: (p.live && p.live.t) || null })); // pl: same sum cskClose journals if bought back now at the natural price
   ((r.cdrk && r.cdrk.open) || []).forEach(p => o.push({ book: 'cdr', label: 'CDR', sym: p.sym, desc: p.sym + ' condor', t0: p.t0 }));
   return o;
@@ -2618,7 +2686,7 @@ function deckOut(cfg) { // one light payload per page poll (today only); history
   if (!cfg.guest) out.bpx = Object.fromEntries(Object.entries(P.bookPx || {}).filter(([, v]) => Date.now() - v.t < 15000)); // live-book mid, James only
   if (!cfg.guest) out.prePx = P.prePx || {}; // gamma strip before the open; James only, same data terms as lpx
   if (!cfg.guest) out.nextSess = P.nextSess || null; // the next trading day, for the "Hold overnight" label
-  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.orb2 = orb2Out(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'orb2k', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
+  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.orb2 = orb2Out(r); out.gfd = gfdOut(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'orb2k', 'gfdk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
   if (!cfg.guest) { out.al = manAlertsSafe(r && r.mank); } // display only: the manual-trade alerts for the top board
   return out;
 }

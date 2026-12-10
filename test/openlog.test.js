@@ -50,7 +50,7 @@ const T0 = Date.parse('2026-11-30T15:00:00Z'), pos = () => ({ sym: 'SPY260930C00
     const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
     const site = 'p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null };';
     const n = src.split(site).length - 1, w = src.split(site + ' try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {}').length - 1;
-    assert.strictEqual(n, 6); assert.strictEqual(w, 6);
+    assert.strictEqual(n, 7); assert.strictEqual(w, 7); // 7th site: Gamma Fade (manageGfd), 2026-12-10
     assert.ok(src.includes("const OL = require('./src/openlog.js');") && src.includes('OL.init(kget, kset);'));
   });
   console.log(pass + ' passed');
