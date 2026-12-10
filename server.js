@@ -2092,7 +2092,11 @@ function status() {
     limits: { target: CFG.target, loss: CFG.loss, syms: CFG.syms } };
 }
 const authed = (u, req) => ADMIN_KEY && (u.searchParams.get('key') === ADMIN_KEY || req.headers['x-key'] === ADMIN_KEY);
-function send(res, code, body, type) { res.writeHead(code, { 'content-type': type || 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'x-key,content-type' }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); }
+function send(res, code, body, type) { // James 2026-12-10 (Render bandwidth warning): bodies over 1 KB are gzipped when the client accepts it (the deck state JSON is tens of KB and polled every 5 s); small bodies and clients without gzip are sent as before
+  const text = typeof body === 'string' ? body : JSON.stringify(body), h = { 'content-type': type || 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'x-key,content-type', vary: 'accept-encoding' };
+  if (text.length > 1024 && /\bgzip\b/.test((res.req && res.req.headers && res.req.headers['accept-encoding']) || '')) { try { const z = zlib.gzipSync(text); h['content-encoding'] = 'gzip'; res.writeHead(code, h); return res.end(z); } catch (e) { /* fall through: send it uncompressed */ } }
+  res.writeHead(code, h); res.end(text);
+}
 const BT = { run: false, res: null };
 /* Read-only study: does price keep going our way after each entry signal? (underlying only, no options). */
 async function backtest(days) {
