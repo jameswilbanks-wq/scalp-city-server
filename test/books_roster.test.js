@@ -42,6 +42,20 @@ t('page: paused and retired books get no card, only a list line with the word an
   assert.strictEqual(p.el.t3C.style.display, 'none'); assert.strictEqual(p.el.t3A.style.display, ''); assert.strictEqual(p.el.t3S.style.display, '');
   assert.deepStrictEqual(p.removed.sort(), ['t3FP', 't3ON', 't3X9']);
 });
+/* James 2026-12-10: the ORB15 card showed $0 while its open trade was up $195: the card's headline is closed + open now */
+t('payload: each book carries openPl = (bid - entry ask) x 100 x contracts for priced open trades, and how many have no price', () => {
+  const r = { orbk: { open: [{ qty: 1, entryAsk: 2.34, live: { bid: 4.29 } }, { qty: 5, entryAsk: 1, live: { bid: 1.1 } }, { qty: 1, entryAsk: 1 }], trades: [], pnl: 0 }, orb2k: { open: [], trades: [{ pnl: 248 }], pnl: 248 } };
+  const ctx = { BOOK: { feedAge: () => 1 }, BOOK_ON: true, BOOK_FEED_KEY: 'x', rosterOut: () => [], gswState: null, P: {}, r }, b = JSON.parse(JSON.stringify(vm.runInNewContext(cut(SRV, 'bookOut') + '\nbookOut(r)', ctx)));
+  assert.strictEqual(b.orb.openPl, 245); assert.strictEqual(b.orb.unp, 1); assert.strictEqual(b.orb.open, 3); assert.strictEqual(b.orb.pnl, 0); assert.strictEqual(b.orb2.openPl, 0); assert.strictEqual(b.orb2.pnl, 248); assert.strictEqual(b.v2.openPl, 0);
+});
+t('page: the card headline is closed + open, the row says both, a book with nothing open reads as before', () => {
+  const store = {}, grid = { kids: [], appendChild(c) { this.kids.push(c); }, insertBefore(c) { this.kids.push(c); } }, mk = () => { const q = {}; return { id: '', className: '', innerHTML: '', querySelector(sel) { const k = sel.match(/data-k=(\w+)/)[1]; return q[k] || (q[k] = { textContent: '', className: '', style: {}, hidden: false }); }, q }; };
+  const $ = id => store[id] || null, document = { querySelector: () => grid, createElement: () => mk() };
+  const draw = x => { const sandbox = { $, document, S: { day: 'd' }, money: (n, sg) => (n < 0 ? '-' : sg && n > 0 ? '+' : '') + '$' + Math.abs(Math.round(n)), esc: String }; const c = vm.runInNewContext(cut(HTML, 'bCard') + '\nbCard("t3O","ORB15",x,{});$("t3O")', Object.assign(sandbox, { x, $: id => id === 't3O' ? grid.kids[0] || null : null })); return grid.kids[0]; };
+  let c = draw({ pnl: 0, openPl: 195, unp: 0, n: 0, wins: 0, open: 1, note: '' }); assert.strictEqual(c.q.p.textContent, '+$195'); assert.strictEqual(c.q.p.className, 'pn num up'); assert.strictEqual(c.q.co.textContent, '$0 closed / +$195 open (1)'); assert.strictEqual(c.q.nt.hidden, true);
+  grid.kids.length = 0; c = draw({ pnl: 248, openPl: -48, unp: 1, n: 1, wins: 1, open: 2, note: 'x' }); assert.strictEqual(c.q.p.textContent, '+$200'); assert.strictEqual(c.q.co.textContent, '+$248 closed / -$48 open (2, 1 no price yet)'); assert.strictEqual(c.q.nt.textContent, 'x');
+  grid.kids.length = 0; c = draw({ pnl: 60, n: 1, wins: 1, open: 0 }); assert.strictEqual(c.q.p.textContent, '+$60'); assert.strictEqual(c.q.co.textContent, '+$60 closed / none open');
+});
 t('wiring: roster and scalper variants are in the James-only payload, display only, no order code', () => {
   assert.ok(/roster: rosterOut\(\)/.test(SRV)); assert.ok(/if \(!cfg\.guest\) \{[^\n]*out\.sscv = \{ ssc2: sscOut\(SSCP2\), ssc3: sscOut\(SSCP3\), ssc3q: sscOut\(SSCP3Q\) \}/.test(SRV)); assert.ok(/am9: one\('am9k'\)/.test(SRV));
   for (const f of [cut(SRV, 'rosterOut'), cut(HTML, 'bookPaint')]) assert.ok(!/saveRec|kset|apTrade|alpacaBuy|alpacaSell|closePaper|exitReason|fetch\(/.test(f), 'display only');

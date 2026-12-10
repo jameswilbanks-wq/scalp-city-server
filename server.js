@@ -1942,7 +1942,8 @@ function rosterOut() {
   return out;
 }
 function bookOut(r) { // James's page only (display)
-  const one = key => { const k = (r && r[key]) || { open: [], trades: [], pnl: 0 }; return { pnl: k.pnl || 0, n: k.trades.length, wins: k.trades.filter(t => t.pnl > 0).length, open: k.open.length, note: ((k.notes || []).slice(-1)[0] || {}).text || '' }; };
+  const one = key => { const k = (r && r[key]) || { open: [], trades: [], pnl: 0 }; const priced = p => !!(p.live && Number.isFinite(p.live.bid)); // openPl (2026-12-10): the open trades' P&L now, (bid - entry ask) x 100 x contracts, so the Books card shows closed + open like the other cards (James: ORB15 showed $0 while its trade was up $195)
+    return { pnl: k.pnl || 0, openPl: Math.round(k.open.filter(priced).reduce((a, p) => a + (p.live.bid - p.entryAsk) * 100 * (p.qty || 1), 0) * 100) / 100, unp: k.open.filter(p => !priced(p)).length, n: k.trades.length, wins: k.trades.filter(t => t.pnl > 0).length, open: k.open.length, note: ((k.notes || []).slice(-1)[0] || {}).text || '' }; };
   return { on: BOOK_ON, key: !!BOOK_FEED_KEY, feedAge: BOOK.feedAge(), orb: one('orbk'), orbn: one('orbnk'), orb2: one('orb2k'), gfd: one('gfdk'), x9: one('x9k'), fp: one('fpk'), v1a: one('auto1ak'), v2: one('auto2k'), v3: one('auto3k'), am9: one('am9k'), roster: rosterOut(), gsw: Object.assign(one('gswk'), { total: gswState ? gswState.pnl : null, paused: gswState ? gswState.paused : '' }), err: P.bookErr || '' };
 }
 /* AUTO off-hours (James 2026-12-07, extended-hours options on SPY/QQQ): the early session 7:30-9:25 ET (entries, separate early board from extended-hours bars) and 9:25-9:30 / 16:00-16:15 (exits only). Weekdays only; a holiday has no calendar row, so autoCloseMin() is null and there is no entry. Nothing else in the tick is touched. */

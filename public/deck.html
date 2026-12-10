@@ -1340,9 +1340,9 @@ body.v3.b2 #bookBox .ft{flex:none}
     if(!c){c=document.createElement('div');c.id=id;c.className='t3c';c.innerHTML='<div class="hd"><b>'+title+'</b><span class="pl" data-k="st"></span></div><div class="pn num" data-k="p">$0</div><div class="br" data-k="brw"><i data-k="bar" style="width:0"></i></div><div class="rw" data-k="grw"><span data-k="gl"></span><b data-k="g"></b></div><div class="rw"><span>Closed / open now</span><b data-k="co"></b></div><div class="rw"><span>Trades &middot; win rate</span><b data-k="tr"></b></div><div class="rw"><span data-k="al"></span><b data-k="av"></b></div><div class="s" data-k="nt" style="font-size:11px;opacity:.7;padding-top:4px" hidden></div>';var after=o.after&&$(o.after);if(after)g.insertBefore(c,after.nextSibling);else g.appendChild(c)}
     var f=function(k){return c.querySelector('[data-k='+k+']')},hit=!!o.goal&&x.pnl>=o.goal,t=0,n=0;
     ((o.hist&&o.hist.days)||[]).forEach(function(d){if(d.day!==S.day){t+=d.pnl;n++}});if(x.n){t+=x.pnl;n++}
-    c.className='t3c'+(hit?' hit':'');f('p').textContent=money(x.pnl,true);f('p').className='pn num '+(x.pnl>0?'up':x.pnl<0?'dn':'');
+    c.className='t3c'+(hit?' hit':'');var op=+x.openPl||0,tp=x.pnl+op;f('p').textContent=money(tp,true);f('p').className='pn num '+(tp>0?'up':tp<0?'dn':''); /* headline = closed + open, as on the other cards */
     f('brw').hidden=f('grw').hidden=!o.goal;if(o.goal){f('bar').style.width=Math.max(0,Math.min(100,x.pnl/o.goal*100))+'%';f('gl').textContent='Stops for the day at +$'+o.goal;f('g').textContent=hit?'reached: '+money(x.pnl,true):Math.round(Math.max(0,x.pnl)/o.goal*100)+'% · '+money(o.goal-x.pnl)+' to go'}
-    f('co').textContent=money(x.pnl,true)+' / '+x.open+' open';f('tr').textContent=x.n+' · '+(x.n?Math.round(x.wins/x.n*100)+'%':'--');
+    f('co').textContent=money(x.pnl,true)+' closed / '+(x.open?money(op,true)+' open ('+x.open+(x.unp?', '+x.unp+' no price yet':'')+')':'none open');f('tr').textContent=x.n+' · '+(x.n?Math.round(x.wins/x.n*100)+'%':'--');
     f('al').textContent='Avg per day, '+n+(n===1?' day':' days');f('av').textContent=n?money(t/n,true):'--';var nt=f('nt');if(nt){nt.textContent=x.note||'';nt.hidden=!x.note}
     var st=f('st');st.textContent=hit?'done for today':x.open?x.open+' open':'watching';st.className='pl'+(hit?' hit':x.open?' on':'')}
   function renderCal(){
