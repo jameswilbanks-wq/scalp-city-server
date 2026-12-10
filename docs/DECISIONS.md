@@ -653,3 +653,6 @@ docs/orb-discovery-spec-DRAFT.md: control C0 = ORB15 as live; five structurally 
 
 ### 2026-12-09, bt62 ORB discovery spec FROZEN (James: "freeze")
 docs/orb-discovery-spec.md (renamed from the draft, text of the five hypotheses, data periods and decision rules unchanged; cache format note added). Not built yet. ORB15 book unchanged.
+
+### 2026-12-09, bt62 ORB discovery run (James: "yes")
+Built studies/study_orb_discovery.js, tools/run_orb_discovery_local.js, test/orb_discovery.test.js; ran once locally on cached 2021-2026 data. 0 of 5 hypotheses pass; H2 had 0 trades because the frozen absorption flag is very rare (not loosened). Result in kv `bt62` and docs/EXPERIMENT_LOG.md. No live change; ORB15 book unchanged.

@@ -377,3 +377,12 @@ Dev 2021-2024 (998 sessions per symbol), holdout 2025-01 to 2026-12-04 (once, A1
 - Holdout A1: n 168, -0.173 R, win 23%. Holdout A6: +0.239 R.
 - Verdict by the frozen rule: NOT SUPPORTED (6 of 6 tests failed). Nothing positive to hide behind: even dropping outliers did not help.
 Read: the reel's direction lost on both periods, and the opposite side was about flat in dev and positive in holdout. That is an observation from one variant list, not a rule: trading the opposite side would be a NEW study with its own frozen spec and its own holdout, since this holdout is now used. The forward paper book runs the reel's rule unchanged as written; judge it against bt58 after about 20 trading days. Variants tried: A1-A6 only. Limits: underlying prices not option fills; 1-minute bar order inside a bar unknown; entry assumed at the edge.
+
+## 2026-12-09 - bt62 ORB discovery (spec docs/orb-discovery-spec.md FROZEN first; local, cached 1-minute SPY and QQQ, underlying only, run once)
+James: "we need to find an orb strategy that works...", "freeze", "yes". Control C0 = ORB15 as live on the underlying, cost 1c a share, results in R. Development 2021-01 to 2023-12 (738 days), already-seen 2024-03 to 2026-11 (690 days). Saved in kv `bt62`; local file harness_local/bt62_result.json.
+- C0: dev +0.072 R per symbol-day (1,458 trades, win 38%), seen +0.058 R (1,369 trades, win 36%).
+- H1 break not absorbed: dev -0.002 R/day vs C0, seen -0.001. The absorption flag (volume >= 1.5x and range <= 0.5x the prior 20-bar median) fires on 0.19% of 1-minute bars, so H1 skipped only 3 of 1,458 trades.
+- H2 failed-break fade: 0 trades in both periods (130 breaks closed back inside within 2 bars, none flagged). Not a result about fading; the flag as frozen is too rare. A looser flag needs a NEW spec.
+- H3 value-migration bias: dev -0.030, seen -0.046 R/day vs C0. H4 chop filter: dev -0.029, seen -0.023. H5 trailing exit: dev -0.044 (win 60% but smaller wins), seen -0.016.
+- Bootstrap (day-clustered, 10,000 draws): chance that each was no better than C0: 0.65 to 0.9999. Bonferroni threshold 0.01. Verdict by the frozen rule: NO HYPOTHESIS PASSES (0 of 5).
+Read: on the underlying, ORB15 is slightly positive in both periods (+0.06 to +0.07 R per day, before option costs); nothing tested improved it. The live book's losses are therefore more likely option-side (premium stop, spread, qty) than signal-side; bt59 Part B and the option expression are the next places to look. Not tested: real order-book absorption (no depth data).
