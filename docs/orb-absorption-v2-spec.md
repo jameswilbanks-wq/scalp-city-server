@@ -1,6 +1,6 @@
-# ORB absorption, looser flag (proposed `bt64`): DRAFT for James's approval, 2026-12-09
+# ORB absorption, looser flag (`bt64`): spec FROZEN 2026-12-09
 
-Status: DRAFT. Not frozen, nothing built. It becomes FROZEN only when James says so, and is never edited after a result is seen. Read-only: no live rule, order, sizing or limit change. The ORB15 paper book keeps running unchanged. Any survivor is a proposal for a forward paper test and needs James's explicit yes.
+Status: FROZEN 2026-12-09. James, verbatim: "freeze bt64 and build it". Never edited after a result is seen (a correction is a dated note beside it, or a new study). Read-only: no live rule, order, sizing or limit change. The ORB15 paper book keeps running unchanged. Any survivor is a proposal for a forward paper test and needs James's explicit yes.
 
 Origin: James, 2026-12-09, "freeze it and start loser absorption spec" (looser). bt62 tested the absorption idea from the Axia/Bookmap/Valentini videos with a flag (volume >= 1.5x and range <= 0.5x the prior-20-bar median) that fires on only 0.19% of 1-minute bars: H1 skipped 3 of 1,458 trades and H2 made 0 trades. That was an empty test, not a refutation.
 
@@ -24,5 +24,5 @@ Origin: James, 2026-12-09, "freeze it and start loser absorption spec" (looser).
 - Order-book absorption (resting orders, iceberg refills) is still unobservable; this is volume-versus-range on one-minute bars only.
 - A negative result here still does not refute the videos.
 
-## Build (after freezing)
-Parameterize the range limit in studies/study_orb_discovery.js (default stays 0.5 so bt62 is reproducible), add a fetch step in tools/ for 2018-2020 bars (read-only, cached to harness_local), a test, run once locally, save kv `bt64`.
+## Build
+As built (no local Alpaca keys exist, so the 2018-2020 fetch and run happen on Render once, kv `bt64d`; the seen set runs locally from the cache, kv `bt64`): parameterize the range limit in studies/study_orb_discovery.js (default stays 0.5 so bt62 is reproducible), add a fetch step in tools/ for 2018-2020 bars (read-only, cached to harness_local), a test, run once locally, save kv `bt64`.

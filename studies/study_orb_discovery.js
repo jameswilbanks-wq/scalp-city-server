@@ -49,8 +49,9 @@ function sim5(p, B, o) {
   }
   return fin(p, B[B.length - 1].c, 'end');
 }
-function absFlags(m1) {
-  return m1.map((b, i) => { if (i < 20) return false; const w = m1.slice(i - 20, i), mv = median(w.map(x => x.v)), mr = median(w.map(x => x.h - x.l)); return b.v >= 1.5 * mv && (b.h - b.l) <= 0.5 * mr; });
+function absFlags(m1, rl) {
+  rl = rl || 0.5; // bt62 = 0.5, bt64 = 1.0 (range limit as a multiple of the prior-20-bar median range)
+  return m1.map((b, i) => { if (i < 20) return false; const w = m1.slice(i - 20, i), mv = median(w.map(x => x.v)), mr = median(w.map(x => x.h - x.l)); return b.v >= 1.5 * mv && (b.h - b.l) <= rl * mr; });
 }
 function valueArea(m1) {
   const bins = new Map(); let tot = 0;
@@ -82,13 +83,14 @@ function h2(m1, B, flags, ev) {
   return null;
 }
 // One symbol: data = { 'YYYY-MM-DD': [1-minute bars {m,o,h,l,c,v}] }. Returns [{ d, C0, H1..H5 }] with { r } (R net of cost) or null when no trade.
-function perSymbol(data) {
+function perSymbol(data, opts) {
+  opts = opts || {};
   const ds = Object.keys(data).sort(), days = [];
   for (const d of ds) { const m1 = data[d].slice().sort((a, b) => a.m - b.m); if (m1.length < 300 || m1[0].m > 571 || m1[m1.length - 1].m < 950) continue; days.push({ d, m1, B: build5(m1) }); }
   days.forEach(x => { x.hi = Math.max(...x.m1.map(b => b.h)); x.lo = Math.min(...x.m1.map(b => b.l)); x.rg = x.hi - x.lo; x.va = valueArea(x.m1); });
   const out = [];
   for (let i = 15; i < days.length; i++) {
-    const x = days[i], p1 = days[i - 1], p2 = days[i - 2], row = { d: x.d, C0: null, H1: null, H2: null, H3: null, H4: null, H5: null }, p = orbPlan(x.B), ev = orbEvent(x.B), flags = absFlags(x.m1);
+    const x = days[i], p1 = days[i - 1], p2 = days[i - 2], row = { d: x.d, C0: null, H1: null, H2: null, H3: null, H4: null, H5: null }, p = orbPlan(x.B), ev = orbEvent(x.B), flags = absFlags(x.m1, opts.rl);
     if (p) {
       row.C0 = sim5(p, x.B, {});
       const idx = new Map(x.m1.map((b, j) => [b.m, j])), j = idx.get(x.B[p.k0 + 2].min + 4);
@@ -107,13 +109,14 @@ function perSymbol(data) {
 }
 const inP = (d, P) => d >= P[0] && d <= P[1];
 function stat(vals, trades) { return { avgRPerDay: r4(mean(vals)), trades: trades.length, avgRPerTrade: r4(mean(trades.map(t => t.r))), winRate: trades.length ? r4(trades.filter(t => t.r > 0).length / trades.length) : null }; }
-function evaluate(rowsBySym, P, draws, seed) {
+function evaluate(rowsBySym, P, draws, seed, hyps) {
+  hyps = hyps || HYPS;
   const byDate = new Map();
   for (const sym of Object.keys(rowsBySym)) for (const r of rowsBySym[sym]) if (inP(r.d, P)) { if (!byDate.has(r.d)) byDate.set(r.d, []); byDate.get(r.d).push(r); }
   const dates = [...byDate.keys()].sort(), val = h => dates.map(d => mean(byDate.get(d).map(r => r[h] ? r[h].r : 0))), v = { C0: val('C0') };
-  HYPS.forEach(h => v[h] = val(h));
+  hyps.forEach(h => v[h] = val(h));
   const trades = h => [].concat(...dates.map(d => byDate.get(d).map(r => r[h]).filter(Boolean))), res = { days: dates.length, C0: stat(v.C0, trades('C0')) }, n = dates.length;
-  HYPS.forEach(h => {
+  hyps.forEach(h => {
     const diff = v[h].map((x, i) => x - v.C0[i]), r = rng(seed + HYPS.indexOf(h)); let hit = 0;
     if (n) for (let t = 0; t < draws; t++) { let s = 0; for (let j = 0; j < n; j++) s += diff[Math.floor(r() * n)]; if (s / n <= 0) hit++; }
     res[h] = Object.assign(stat(v[h], trades(h)), { diffPerDay: r4(mean(diff)), pNotBetter: n ? r4(hit / draws) : null });
@@ -126,4 +129,4 @@ function run(data, draws) {
   HYPS.forEach(h => { const d = dev[h], s = seen[h]; out.verdict[h] = { devBeatsC0: d.diffPerDay > 0, devP: d.pNotBetter, devPassesBonferroni: d.pNotBetter !== null && d.pNotBetter < thr, seenSameSign: s.diffPerDay > 0, pass: d.diffPerDay > 0 && d.pNotBetter < thr && s.diffPerDay > 0 }; });
   out.anyPass = HYPS.some(h => out.verdict[h].pass); out.threshold = thr; return out;
 }
-module.exports = { run, perSymbol, evaluate, build5, orbEvent, orbPlan, sim5, absFlags, valueArea, h2, rng, SEED, DRAWS, COST_SH };
+module.exports = { absFlags, r4, mean, run, perSymbol, evaluate, build5, orbEvent, orbPlan, sim5, absFlags, valueArea, h2, rng, SEED, DRAWS, COST_SH };

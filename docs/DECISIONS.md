@@ -662,3 +662,6 @@ docs/orb-option-side-spec-DRAFT.md: five descriptive questions (premium stop sou
 
 ### 2026-12-09, bt63 FROZEN; bt64 looser-absorption spec drafted (James: "freeze it and start loser absorption spec")
 bt63: docs/orb-option-side-spec.md renamed from the draft and frozen, text unchanged. bt64: docs/orb-absorption-v2-spec-DRAFT.md, not frozen, nothing built. One number loosened (range limit 0.5x to 1.0x; flag rate 0.23% to 6.38% of bars, frequency only, no P&L seen). 2021-2026 is now all SEEN (bt62 used it), so the new development set is 2018-2020 fetched from Alpaca IEX, plus forward paper. Threshold 0.025 for two hypotheses. ORB15 book unchanged.
+
+### 2026-12-09, bt64 FROZEN and built (James: "freeze bt64 and build it")
+docs/orb-absorption-v2-spec.md frozen. Built studies/study_orb_absorption_v2.js, tools/run_orb_absorption_v2_local.js, test/orb_absorption_v2.test.js; studies/study_orb_discovery.js gained an optional range-limit parameter (default 0.5, bt62 reproduces exactly). No Alpaca keys exist locally, so the 2018-2020 development fetch runs once on Render about 15 minutes after the restart, never in market hours, GET only, saved to kv `bt64d` (error to `bt64e`). Seen set (2021-2026) was run locally. Read-only; ORB15 book unchanged.
