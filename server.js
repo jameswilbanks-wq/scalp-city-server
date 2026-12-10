@@ -12,6 +12,7 @@ const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/cli
 const { UnauthorizedError } = require('@modelcontextprotocol/sdk/client/auth.js');
 const Engine = require('./src/engine.js');
 const Orb15 = require('./src/orb15.js');
+const Orb15B = require('./src/orb15b.js');
 const AiOverlay = require('./src/ai_overlay.js');
 const OrderFlow = require('./src/orderflow.js');
 const AutoLive = require('./src/auto_live.js');
@@ -488,7 +489,7 @@ function heartbeat() {
       bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '', gfb: (typeof GFBS !== 'undefined' && GFBS) ? GFBS.err() : '', ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.err() : '', ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.err() : '', ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.err() : '', ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.err() : '', autosh: (typeof AUTOSH !== 'undefined' && AUTOSH) ? AUTOSH.err() : '' },
       books: (typeof bookDiag === 'function') ? bookDiag() : null,
       scanBars, day: rec.day || null, trades: (rec.trades || []).length, shut: rec.shut || '',
-      open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok'), auto1ak: n('auto1ak'), auto2k: n('auto2k'), auto3k: n('auto3k'), gswk: n('gswk'), am9k: n('am9k'), ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.open() : 0, ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.open() : 0, ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.open() : 0, ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.open() : 0 } });
+      open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), orb2k: n('orb2k'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok'), auto1ak: n('auto1ak'), auto2k: n('auto2k'), auto3k: n('auto3k'), gswk: n('gswk'), am9k: n('am9k'), ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.open() : 0, ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.open() : 0, ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.open() : 0, ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.open() : 0 } });
   } catch (e) { slog('heartbeat_error', { e: String((e && e.message) || e).slice(0, 100) }); }
 }
 
@@ -849,8 +850,8 @@ async function orbnLook() {
   }
   saveRec();
 }
-async function manageOrbN() {
-  const ob = P.rec && P.rec.orbnk; if (!ob || !ob.open.length) return;
+async function manageOrbN(key = 'orbnk', tag = 'orbn') { // also manages ORB15-2 (key orb2k, tag orb2): same exits, own journal list
+  const ob = P.rec && P.rec[key]; if (!ob || !ob.open.length) return;
   try {
     const qd = await rh('get_option_quotes', { instrument_ids: ob.open.map(x => x.inst) }), by = {};
     (qd.results || []).forEach(z => { if (z.quote) by[z.quote.instrument_id] = z.quote; });
@@ -862,12 +863,32 @@ async function manageOrbN() {
       const reason = p.manual ? 'manual' : exitReason(p, {}, bid, P.info[p.sym], P.bars[p.sym]);
       if (reason) {
         const pnl = Math.round((bid - p.entryAsk) * 10000) / 100;
-        ob.trades.push({ book: 'orbn', sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, spreadIn: Math.round((p.entryAsk - p.entryBid) * 100) / 100, spreadOut: Math.round((p.live.ask - bid) * 100) / 100, delta: p.delta, iv: p.iv, pnl, peakBid: p.peak, reason: reason === 'stop' && p.beT ? 'breakeven' : reason, trig: 'orbn', inst: p.inst, orbV: p.orbV, qty: 1, entryU: p.entryU, stopU: p.stopU, tgtU: p.tgtU, riskU: p.riskU, entryQAge: p.qAge, exitQAge: p.live.age });
+        ob.trades.push({ book: tag, sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, spreadIn: Math.round((p.entryAsk - p.entryBid) * 100) / 100, spreadOut: Math.round((p.live.ask - bid) * 100) / 100, delta: p.delta, iv: p.iv, pnl, peakBid: p.peak, reason: reason === 'stop' && p.beT ? 'breakeven' : reason, trig: tag, vwap: p.vwap, brkVol: p.brkVol, orVol: p.orVol, inst: p.inst, orbV: p.orbV, qty: 1, entryU: p.entryU, stopU: p.stopU, tgtU: p.tgtU, riskU: p.riskU, entryQAge: p.qAge, exitQAge: p.live.age });
         ob.pnl = Math.round((ob.pnl + pnl) * 100) / 100; ob.open = ob.open.filter(x => x !== p);
       }
     }
     saveRec();
   } catch (e) { /* never disturb any other book */ }
+}
+/* ORB15-2 (James 2026-12-10: "let's skip and just add this as ORB15-2 for live paper book today", after the TsugiTrades 15Min ORB slides; the bt65 study was skipped at his request, so this is UNTESTED, forward paper only; spec docs/orb-slides-spec.md S7). The same ORB15 first-break signal as ORB15, taken only when the break candle is on the right side of session VWAP, closes by 10:30 ET and has at least the opening range's volume (src/orb15b.js). Entry, stop, 1.25R target, +0.5R break-even and 15:30 flat are ORB15's. Same-day option, 1 contract, SIMULATED fills (buy at the ask, sell at the bid, no midpoint offer). Own journal list r.orb2k; not counted in or blocked by the correlation cap; never touches another book. ORB2_ON=0 turns it off. */
+const ORB2_ON = process.env.ORB2_ON !== '0';
+async function orb2Look() {
+  const r = P.rec; if (!ORB2_ON || !r || r.shut || !marketOpen(Date.now())) return;
+  r.orb2k = r.orb2k || { open: [], trades: [], pnl: 0, done: {} };
+  for (const s of CFG.syms) {
+    const o = orb15Sig(s); if (!o || o.incomplete || !o.sig || r.orb2k.done[s]) continue;
+    const sig = o.sig, inf = Object.assign({}, P.info[s], { bar: o.bar }), lsig = Object.assign({}, sig, { trig: 'orb2' });
+    r.orb2k.done[s] = true; // one per symbol per day, taken or skipped
+    const f = Orb15B.check((P.bars[s] || []).filter(b => b.day === nowET().day), o);
+    if (!f.ok) { logSignal(s, lsig, inf.bar.c, 'skipped', 'orb15-2: ' + f.why); continue; }
+    if (Date.now() - (inf.bar.t + 60000) > 150000) { logSignal(s, lsig, inf.bar.c, 'skipped', 'orb15-2 signal was more than 2 minutes old when seen'); continue; }
+    let pk; try { pk = await pickContract(s, sig.dir, inf.bar.c, 0); } catch (e) { pk = { why: 'could not load option data (' + ((e && e.code) || 'error') + ')' }; }
+    if (pk.why) { logSignal(s, lsig, inf.bar.c, 'skipped', 'orb15-2: ' + pk.why); continue; }
+    const risk = Math.abs(inf.bar.c - sig.stopPx);
+    r.orb2k.open.push({ book: 'orb2', sym: s, dir: sig.dir, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, t0: Date.now(), sigT: inf.bar.t, entryAsk: pk.ask, entryBid: pk.bid, entryU: inf.bar.c, qAge: pk.qAge, stopU: sig.stopPx, tgtU: inf.bar.c + sig.dir * ORB_R * risk, riskU: Math.round(risk * 100) / 100, trig: 'orb5', orbV: '15', be: ORB_BE, peak: pk.bid, iv: pk.iv, delta: pk.delta, flatMin: 930, vwap: f.vwap, brkVol: f.brkVol, orVol: f.orVol }); // trig 'orb5' only so exitReason() applies the identical, already validated ORB exit rules
+    logSignal(s, lsig, inf.bar.c, 'entered', 'orb15-2 ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2) + ', stop ' + sig.stopPx.toFixed(2) + ', target ' + (inf.bar.c + sig.dir * ORB_R * risk).toFixed(2) + ', vwap ' + f.vwap);
+  }
+  saveRec();
 }
 /* ORBN-END */
 /* ---------- Call credit spread paper book (CSK). James approved 2026-11-11 after studies bt6/bt7 on real option prices: selling same-day call spreads from 11:00 ET on SPY and QQQ and HOLDING TO THE CLOSE was positive in both the tuning and the locked period on both symbols ($2 wide about +$4 to +$5 per spread per day at $0.01 per leg slippage, about 87-90% winners, worst day about -$200); closing at 15:30 lost and an underlying stop gave up most of the profit. The open question is the real bid/ask cost, so this book records live quotes. One spread per symbol per day: at 11:00 ET sell the call nearest 0.45% above the price and buy the call $2 higher (same-day expiry). Paper fill at the NATURAL price (sell at the bid, buy at the ask); the mid is recorded too. Held to the close and settled on the last price (capped at the width). It also records, without acting on them, the cost to close at 15:30 ET and when the price first closes above the short strike. Assignment and early-close risks at a real broker are NOT modeled. CSK_ON=0 turns it off. ---------- */
@@ -1540,7 +1561,8 @@ async function tick() {
     try { await cdrRealTick(); } catch (e) { P.cdrRealErr = String(e && e.message || e).slice(0, 120); }
     try { if (open) await wheel2CspTick(); } catch (e) { P.wheel2CspErr = String(e && e.message || e).slice(0, 120); }
     if (open) { try { await orbLook(); await manageOrb(); } catch (e) { P.orbErr = String(e && e.message || e).slice(0, 120); } } else { try { await manageOrb(); } catch (e) {} }
-    try { if (open) await orbnLook(); await manageOrbN(); } catch (e) { P.orbnErr = String(e && e.message || e).slice(0, 120); } // ORBN: own try/catch so it can never disturb ORB, Sweep or any other book
+    try { if (open) await orbnLook(); await manageOrbN(); } catch (e) { P.orbnErr = String(e && e.message || e).slice(0, 120); }
+    try { if (open) await orb2Look(); await manageOrbN('orb2k', 'orb2'); } catch (e) { P.orb2Err = String(e && e.message || e).slice(0, 120); } // ORB15-2: own try/catch, never disturbs another book // ORBN: own try/catch so it can never disturb ORB, Sweep or any other book
     try { await manageMan(); } catch (e) { P.manErr = String(e && e.message || e).slice(0, 120); } // on-demand book: own try/catch
     try { await manageSon(); } catch (e) { P.sonErr = String(e && e.message || e).slice(0, 120); } // the son's book: own try/catch
     try { await manageGf(); } catch (e) { P.gfErr = String(e && e.message || e).slice(0, 120); } // the gf book: own try/catch
@@ -2543,7 +2565,7 @@ function orbOut(r) {
 function deckOthers(r) { // every open position of the OTHER books, so the deck can show and close them (read and close only)
   const o = []; if (!r) return o; const leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P');
   if (r.pos) o.push({ book: 'main', label: 'Sweep', sym: r.pos.sym, desc: leg(r.pos) + ' x' + (r.pos.qty || 1), qty: r.pos.qty || 1, t0: r.pos.t0, entry: r.pos.entryAsk, bid: r.pos.live && r.pos.live.bid });
-  [['auto1a', 'AUTO v1a', 'auto1ak'], ['auto2', 'AUTO v2', 'auto2k'], ['auto3', 'AUTO v3', 'auto3k'], ['gsw', 'Gamma switch', 'gswk'], ['am9', '9AM', 'am9k'], ['orb', 'ORB15', 'orbk'], ['orbn', 'ORBN', 'orbnk'], ['x9', 'X9', 'x9k'], ['fp', 'FP', 'fpk']].forEach(([bk, lb, key]) => ((r[key] && r[key].open) || []).forEach(p => o.push({ book: bk, label: lb, sym: p.sym, desc: leg(p) + ((p.qty || 1) > 1 ? ' x' + p.qty : ''), qty: p.qty || 1, t0: p.t0, entry: p.entryAsk, bid: p.live && p.live.bid }))); // qty added 2026-12-05 (display only): ORB is 5 contracts since 2026-12-04, so the P&L shown must be times qty
+  [['auto1a', 'AUTO v1a', 'auto1ak'], ['auto2', 'AUTO v2', 'auto2k'], ['auto3', 'AUTO v3', 'auto3k'], ['gsw', 'Gamma switch', 'gswk'], ['am9', '9AM', 'am9k'], ['orb', 'ORB15', 'orbk'], ['orbn', 'ORBN', 'orbnk'], ['orb2', 'ORB15-2', 'orb2k'], ['x9', 'X9', 'x9k'], ['fp', 'FP', 'fpk']].forEach(([bk, lb, key]) => ((r[key] && r[key].open) || []).forEach(p => o.push({ book: bk, label: lb, sym: p.sym, desc: leg(p) + ((p.qty || 1) > 1 ? ' x' + p.qty : ''), qty: p.qty || 1, t0: p.t0, entry: p.entryAsk, bid: p.live && p.live.bid }))); // qty added 2026-12-05 (display only): ORB is 5 contracts since 2026-12-04, so the P&L shown must be times qty
   ((r.csk && r.csk.open) || []).forEach(p => o.push({ book: 'csk', label: 'CSK', sym: p.sym, desc: p.sym + ' call spread ' + p.ks + '/' + p.kl, t0: p.t0, pl: p.live && Number.isFinite(p.live.closeNat) && Number.isFinite(p.creditNat) ? Math.round((p.creditNat - p.live.closeNat) * 10000) / 100 : null, plAt: (p.live && p.live.t) || null })); // pl: same sum cskClose journals if bought back now at the natural price
   ((r.cdrk && r.cdrk.open) || []).forEach(p => o.push({ book: 'cdr', label: 'CDR', sym: p.sym, desc: p.sym + ' condor', t0: p.t0 }));
   return o;

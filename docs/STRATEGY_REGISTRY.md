@@ -316,3 +316,5 @@ AUTO entries with +$50 take, -$10 cut and a +$150 daily shut-off. Journal `auto1
 
 ## 9AM sweep book `9am` (paper, forward only, from 2026-12-09 pushed after the close)
 First-hour (09:30-10:30 ET) range sweep then displacement, both directions, SPY and QQQ. Rules and entry/stop/target: docs/9am-spec-DRAFT.md. Journal `am9k`. Study bt58 (docs/am9-study-spec.md): NOT SUPPORTED on 2021-2026 underlying prices (see EXPERIMENT_LOG). Not in the correlation cap. Off switch `AM9=0`.
+
+**ORB15-2 (added 2026-12-10, UNTESTED, forward paper only):** ORB15 signal filtered by session VWAP side, first-hour break and break volume at least the opening range's (src/orb15b.js; spec docs/orb-slides-spec.md S7; decision in DECISIONS 2026-12-10). 1 contract, same-day, simulated fills, journal list `orb2k`. ORB15 unchanged.
