@@ -56,6 +56,15 @@ t('page: the card headline is closed + open, the row says both, a book with noth
   grid.kids.length = 0; c = draw({ pnl: 248, openPl: -48, unp: 1, n: 1, wins: 1, open: 2, note: 'x' }); assert.strictEqual(c.q.p.textContent, '+$200'); assert.strictEqual(c.q.co.textContent, '+$248 closed / -$48 open (2, 1 no price yet)'); assert.strictEqual(c.q.nt.textContent, 'x');
   grid.kids.length = 0; c = draw({ pnl: 60, n: 1, wins: 1, open: 0 }); assert.strictEqual(c.q.p.textContent, '+$60'); assert.strictEqual(c.q.co.textContent, '+$60 closed / none open');
 });
+/* James 2026-12-10: "ORB15-2 isn't showing up in the closed today section": every other option book's closed trades go to the deck's Closed today list, labelled */
+t('closed today: other books are listed with their label; manual and AUTO v1 stay as before', () => {
+  const ctx = { closedOut: t => ({ sym: t.sym, pnl: t.pnl, exitT: t.exitT }) }; vm.runInNewContext(SRV.match(/const OTHER_BOOKS = [^\n]*/)[0].replace('const OTHER_BOOKS', 'OTHER_BOOKS') + '\n' + cut(SRV, 'deckClosedOthers'), ctx);
+  const out = JSON.parse(JSON.stringify(vm.runInNewContext('deckClosedOthers(r)', Object.assign(ctx, { r: { orb2k: { trades: [{ sym: 'QQQ', pnl: 248, exitT: 'x' }] }, orbk: { trades: [{ sym: 'SPY', pnl: -127 }] }, mank: { trades: [{ sym: 'SPY', pnl: 1 }] } } }))));
+  assert.deepStrictEqual(out.map(o => [o.lb, o.sym, o.pnl]).sort(), [['ORB15', 'SPY', -127], ['ORB15-2', 'QQQ', 248]], 'manual is not in this list (it has its own)');
+  assert.strictEqual(JSON.stringify(vm.runInNewContext('deckClosedOthers(null)', ctx)), '[]');
+  assert.ok(/out\.closedOthers = deckClosedOthers\(r\);/.test(SRV) && /if \(!cfg\.guest\) \{[^\n]*out\.closedOthers/.test(SRV), 'James-only payload');
+  assert.ok(/\.concat\(!GUEST&&S&&S\.closedOthers\|\|\[\]\)/.test(HTML) && /c\.lb\?'<span class="pill paper">'\+esc\(c\.lb\)/.test(HTML), 'page lists them with an escaped label');
+});
 t('wiring: roster and scalper variants are in the James-only payload, display only, no order code', () => {
   assert.ok(/roster: rosterOut\(\)/.test(SRV)); assert.ok(/if \(!cfg\.guest\) \{[^\n]*out\.sscv = \{ ssc2: sscOut\(SSCP2\), ssc3: sscOut\(SSCP3\), ssc3q: sscOut\(SSCP3Q\) \}/.test(SRV)); assert.ok(/am9: one\('am9k'\)/.test(SRV));
   for (const f of [cut(SRV, 'rosterOut'), cut(HTML, 'bookPaint')]) assert.ok(!/saveRec|kset|apTrade|alpacaBuy|alpacaSell|closePaper|exitReason|fetch\(/.test(f), 'display only');
