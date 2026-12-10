@@ -111,7 +111,7 @@ function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, latest(sy
       for (const p of k.open.slice()) {
         const q = quote(p.inst), held = now - p.t0; if (!q || !(q.bid >= 0)) continue;
         const stale = q.age !== null && q.age > K.STALE_MS;
-        p.live = { bid: q.bid, ask: q.ask, t: now, age: q.age };
+        p.live = { bid: q.bid, ask: q.ask, t: now, age: q.age }; try { require('./openlog.js').note(r.day, p, q.bid, q.ask, now); } catch (e) { /* logging only */ } // bt69 path log (James 2026-12-10: "yes")
         if (!stale) p.peak = Math.max(p.peak || 0, q.bid);
         /* James 2026-12-08: once up $7, never give back below $5, and follow $3 behind the best (dollars per contract). Sold at the bid then seen, so less is possible. */
         const armed = (p.peak || 0) >= p.entryAsk + K.ARM - 1e-9, floor = Math.max(p.entryAsk + K.FLOOR, (p.peak || 0) - K.TRAIL);

@@ -73,7 +73,7 @@ function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, gex(sym) 
       for (const p of k.open.slice()) {
         const q = quote(p.inst); if (!q || !(q.bid >= 0)) continue;
         const stale = q.age !== null && q.age > K.STALE_MS;
-        p.live = { bid: q.bid, ask: q.ask, t: now, age: q.age };
+        p.live = { bid: q.bid, ask: q.ask, t: now, age: q.age }; try { require('./openlog.js').note(r.day, p, q.bid, q.ask, now); } catch (e) { /* logging only */ } // bt69 path log (James 2026-12-10: "yes")
         if (!stale) p.peak = Math.max(p.peak || 0, q.bid);
         const flipped = turned(p, now), armed = (p.peak || 0) >= p.entryAsk * (1 + K.ARM) - 1e-9;
         let reason = null;

@@ -22,4 +22,8 @@ assert.strictEqual(rep('D3 stall 10 min'), 10, 'trade ended before 10 minutes');
 const S = A.summarize(J.trades, 2);
 assert.strictEqual(S.orbk.trades, 1); assert.strictEqual(S.orbk.livePerDay, 5); assert.ok(/descriptive only/.test(S.orbk.verdict));
 assert.strictEqual(S.orbk.replay['B sell all at +50%'].changed, 1);
+/* AUTO books and GSW feed the same path log since 2026-12-10 (James: "yes"); server.js re-runs bt69 every 28 days */
+const fs = require('fs'), path = require('path'), src = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+['src/auto_live.js', 'src/book_auto.js', 'src/gamma_switch.js'].forEach(f => assert.ok(src(f).includes("require('./openlog.js').note(r.day, p,"), f + ' logs its open-position quotes'));
+assert.ok(/MAX_POS = 120/.test(src('src/openlog.js'))); assert.ok(/kget\('bt69last'\)/.test(src('server.js')) && /< 28\) return/.test(src('server.js')));
 console.log('live_path_audit: all checks passed');

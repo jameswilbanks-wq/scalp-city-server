@@ -719,3 +719,8 @@ Option A (our own simulated limit orders) chosen over real orders on the Alpaca 
 
 ### 2026-12-10, Deck "Closed today" now lists other books' closed trades (James: "ORB15-2 isn't showing up in the closed today section")
 Display only. Adds the closed trades of AUTO v1a, v2, v3, Gamma switch, 9AM, ORB15, ORBN, ORB15-2, Gamma Fade, X9 and FP with a label. Not included: CSK, CDR, Sweep and the SPY scalpers (they keep their own cards).
+
+## 2026-12-10 - AUTO and GSW books join the open-position path log; bt69 re-runs every 28 days
+James, to "add the AUTO books to the path log?" and "re-run bt69?": "2. yes 3. yes".
+- src/auto_live.js (AUTO, AUTO-1a, AUTO-2), src/book_auto.js (AUTO-3), src/gamma_switch.js (GSW) now call openlog.note on each quote they already fetch. LOGGING ONLY: no extra API call, no decision reads it; failures swallowed. openlog MAX_POS 60 -> 120 per day. AM9 not added (not asked).
+- server.js bt69 hook: every 28 days (kv bt69last) it writes a new dated row bt69:YYYY-MM-DD over sessions before the run day; never overwrites. First automatic run on or after 2027-01-07. Spec unchanged (frozen); "re-run monthly by James's say-so" is now that standing yes.

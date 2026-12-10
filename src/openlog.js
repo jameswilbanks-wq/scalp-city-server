@@ -4,7 +4,7 @@
    { "sym|t0ms" : { book, sym, t0, pts: [[secondsSinceEntry, bid, ask], ...] } }.  Join to a trade by sym and entryT (= iso(t0)).
    Every failure is swallowed: a logging problem must never touch trading. */
 'use strict';
-const EVERY_MS = 60000, FLUSH_MS = 20000, MAX_PTS = 480, MAX_POS = 60; // a save is tried when a new minute point was added and 20 s passed since the last save
+const EVERY_MS = 60000, FLUSH_MS = 20000, MAX_PTS = 480, MAX_POS = 120; // 120 since AUTO and GSW books joined the log (2026-12-10) // a save is tried when a new minute point was added and 20 s passed since the last save
 const S = { kget: null, kset: null, days: {}, lastFlush: 0 };
 
 function init(kget, kset) { S.kget = kget; S.kset = kset; S.days = {}; S.lastFlush = 0; }

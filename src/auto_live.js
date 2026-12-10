@@ -137,7 +137,7 @@ function create(d) {
       if (!fresh && !p.manual && min < p.flatMin) continue;
       const s = px[p.sym], u = s && now - s.t <= L.PRICE_FRESH_MS ? s.p : null;
       if (fresh) p.peak = Math.max(p.peak || 0, bid);
-      p.live = { bid, ask: +q.ask_price, t: now, age }; if (u) p.u = u;
+      p.live = { bid, ask: +q.ask_price, t: now, age }; if (u) p.u = u; try { require('./openlog.js').note(r.day, p, bid, +q.ask_price, now); } catch (e) { /* logging only */ } // bt69 path log (James 2026-12-10: "yes")
       const reason = exitReason(p, { bid, u, min, fresh }) || (fresh && d.extraExit && d.extraExit(p)); if (!reason) continue;
       const pnl = r2((bid - p.entryAsk) * 100);
       k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, qty: 1, entryT: new Date(p.t0).toISOString(), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: new Date(now).toISOString(), exitBid: bid, exitAsk: +q.ask_price, pnl, peakBid: p.peak, reason, inst: p.inst, trig: NAME, entryU: p.entryU, exitU: u, stopU: p.tr.stop, targetU: p.tr.target, agree: p.agree, trendN: p.trendN, entryQAge: p.qAge, exitQAge: age, opposed: p.opposed || null });
