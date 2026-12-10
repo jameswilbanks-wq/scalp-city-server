@@ -2,10 +2,11 @@
    Same data steps as tools/run_profit_target_local.js (bt27 entries, real 1-minute option bars); the underlying's 1-minute bars come from the cached harness_local/sig files.
    node tools/run_orb_exit_grid_local.js check   # no network: counts the sessions that have cached 1-minute underlying bars. No result.
    node tools/run_orb_exit_grid_local.js run     # after 16:15 ET. Needs env ALPACA_KEY_ID and ALPACA_SECRET (never printed or saved). Cached, so a stopped run resumes.
+   node tools/run_orb_exit_grid_local.js bt67    # bt67 premium-stop levels (docs/orb-premium-stop-study-spec.md, FROZEN 2026-12-10): reads the bt66 cache only; no keys needed when the cache is complete.
    Set BT66_CACHE to the profit_target cache folder to reuse option bars from an earlier bt56 run. */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
-const S = require('../studies/study_orb_exit_grid.js');
+const S = require('../studies/study_orb_exit_grid.js'), T = require('../studies/study_orb_premium_stop.js');
 const REPO = path.join(__dirname, '..'), DIR = process.env.BT66_DIR || path.join(REPO, 'harness_local', 'orb_exit_grid'), CACHE = process.env.BT66_CACHE || path.join(DIR, 'cache');
 const FROM = '2024-03-01', TO = '2026-11-11', HOST = 'https://data.alpaca.markets';
 const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -52,7 +53,7 @@ function underDays(sym) {
   return out;
 }
 
-async function orbRows(sym, rows, skip, sessions, U) {
+async function orbRows(sym, rows, skip, sessions, U, mode) {
   /* bt27's data and entry steps (study_orb_exit.js), unchanged */
   const days = await cached('orb5m_' + sym, async () => {
     const out = {};
@@ -68,8 +69,10 @@ async function orbRows(sym, rows, skip, sessions, U) {
     for (let k = 3; k + 2 < B.length - 1; k += 3) { if (B[k].min > 900) break; if (B[k + 2].min !== B[k].min + 10) { skip('orb: gap in 15-minute candle'); break; } const c = B[k + 2].c, dir = c > orH ? 1 : c < orL ? -1 : 0; if (dir) { plan = { dir, k1: k + 3 }; break; } }
     if (plan) {
       plan.e = B[plan.k1].o; plan.tIn = B[plan.k1].t; plan.stop0 = plan.dir > 0 ? orL : orH; plan.R = Math.abs(plan.e - plan.stop0);
-      const t = S.orbExitTrade(plan, B, await optBars(occOf(sym, D, plan.dir, plan.e)), U[D] ? S.features(U[D]) : null);
-      if (t.skip) skip('orb: ' + t.skip); else rows.push({ sym, day: D, pin: t.pin, x: t.x, orc: t.orc });
+      const arr = await optBars(occOf(sym, D, plan.dir, plan.e));
+      if (mode === 'bt67') { const t = T.stopTrade(plan, B, arr); if (t.skip) skip('orb: ' + t.skip); else rows.push({ sym, day: D, pin: t.pin, g: t.g }); }
+      else { const t = S.orbExitTrade(plan, B, arr, U[D] ? S.features(U[D]) : null);
+      if (t.skip) skip('orb: ' + t.skip); else rows.push({ sym, day: D, pin: t.pin, x: t.x, orc: t.orc }); }
     }
     if (++n % 100 === 0) log(sym + ' ORB15 ' + n + ' of ' + list.length);
   }
@@ -80,7 +83,21 @@ async function main(cmd) {
     for (const sym of ['SPY', 'QQQ']) { const U = underDays(sym), days = Object.keys(U).filter(d => d >= FROM && d <= TO), full = days.filter(d => U[d].length >= 380); log(sym + ': ' + days.length + ' sessions with cached 1-minute bars (' + full.length + ' with 380+ bars) ' + days[0] + ' to ' + days[days.length - 1]); }
     return;
   }
-  if (cmd !== 'run') throw new Error('usage: node tools/run_orb_exit_grid_local.js check|run');
+  if (cmd === 'bt67') {
+    if (!fs.existsSync(CACHE)) throw new Error('No bt66 cache at ' + CACHE + '; run bt66 first.');
+    const rows = [], skipped = {}, skip = k => { skipped[k] = (skipped[k] || 0) + 1; }, sessions = new Set();
+    for (const sym of ['SPY', 'QQQ']) await orbRows(sym, rows, skip, sessions, {}, 'bt67');
+    const days = [...sessions].sort(), bySplit = { dev: days.filter(d => d < '2026-01-01'), conf: days.filter(d => d >= '2026-01-01') };
+    log('analysing ' + rows.length + ' trades');
+    const analysis = T.analyze(rows, bySplit, 2000);
+    const out = { key: 'bt67', ranAt: new Date().toISOString(), sha256: { spec: sha('docs/orb-premium-stop-study-spec.md'), study: sha('studies/study_orb_premium_stop.js'), runner: sha('tools/run_orb_exit_grid_local.js') }, sessions: { dev: bySplit.dev.length, conf: bySplit.conf.length }, skipped, analysis };
+    fs.writeFileSync(path.join(DIR, 'bt67.json'), JSON.stringify(out));
+    console.log('control gate (L0 matches bt27): ' + (analysis.gate.ok ? 'OK' : 'FAILED, treat results as unverified'));
+    for (const name of T.NAMES) { const a = analysis.results[name]; console.log(name.padEnd(34) + a.verdict.padEnd(18) + 'pooled $' + a.pooled.avg01 + ' / $' + a.pooled.avg03 + '  dev $' + a.periods.dev.avg01 + '  conf $' + a.periods.conf.avg01 + '  per day $' + a.pooled.perDay01 + '  worst trade $' + a.worstTrade01 + '  worst day $' + a.pooled.worstDay); }
+    console.log('done: ' + path.join(DIR, 'bt67.json'));
+    return;
+  }
+  if (cmd !== 'run') throw new Error('usage: node tools/run_orb_exit_grid_local.js check|run|bt67');
   if (!process.env.ALPACA_KEY_ID || !process.env.ALPACA_SECRET) throw new Error('Set ALPACA_KEY_ID and ALPACA_SECRET in this window first.');
   if (busy(Date.now())) throw new Error('Run this after 16:15 ET (3:15 PM Central).');
   fs.mkdirSync(CACHE, { recursive: true });
