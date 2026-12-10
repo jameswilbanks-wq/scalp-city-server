@@ -1,8 +1,8 @@
-# Exit audit on the live bid/ask paths (`bt69`) - DRAFT for James's approval, not frozen, no data read
+# Exit audit on the live bid/ask paths (`bt69`) - FROZEN 2026-12-10 (James: "add 20% and 30% then freeze"), no data read
 
 James, verbatim, 2026-12-10, to the three follow-up studies offered after bt66 (same grid on AUTO, exit audit on the real bid/ask paths, the -50% premium stop level): "yes to all three".
 
-Status: DRAFT. Research only. Descriptive: the sample is far too small for a verdict, and the spec says so before any data is read.
+Status: FROZEN 2026-12-10 (James: "add 20% and 30% then freeze"). Research only. Descriptive: the sample is far too small for a verdict, and the spec says so before any data is read.
 
 ## 1. Why
 Every backtest so far (bt27, bt66) used trade prices; the live books sell at the bid. The server has logged each open position's bid and ask about every 60 s since 2026-11-30 (kv `path:YYYY-MM-DD`, 9 sessions to 2026-12-10, labelled by book). This audit measures, on what actually happened: how far each trade ran in its favour and against it on the real bid, how much of the peak the live exit kept, and what the bt66 exits would have done on the same real bid paths.

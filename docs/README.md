@@ -11,9 +11,9 @@ Start with the core records, in order. Everything else is opened as the task nee
 | `auto-v2-v3-spec.md` | AUTO v2 (book rules) and v3 (quick trades) paper books |
 | `manual-limit-orders-spec.md` | DRAFT: limit orders James prices himself in the manual book (simulated, Alpaca paper fill rule); not approved, not built |
 | `exit-research-2026-12-10.md` | Web research and own-data audit on how to close out trades (Kaminski-Lo stop-loss theory, published 0DTE ORB, 0DTE retail cost evidence); feeds bt66 and later exit studies |
-| `orb-premium-stop-study-spec.md` | DRAFT bt67: ORB15 premium-stop level (-40/-60/-70/-80%) vs the live -50%, from the bt66 cache |
-| `auto-exit-grid-study-spec.md` | DRAFT bt68: AUTO momentum-fade exits and two removal tests, after bt56/bt57 (which cover AUTO targets and trails) |
-| `live-path-exit-audit-spec.md` | DRAFT bt69: descriptive audit of live trades on the logged bid/ask paths (kv path:*) |
+| `orb-premium-stop-study-spec.md` | bt67 (frozen 2026-12-10): ORB15 premium-stop level (-20/-30/-40/-60/-70/-80%) vs the live -50%, from the bt66 cache |
+| `auto-exit-grid-study-spec.md` | bt68 (frozen 2026-12-10): AUTO momentum-fade exits and two removal tests, after bt56/bt57 (which cover AUTO targets and trails) |
+| `live-path-exit-audit-spec.md` | bt69 (frozen 2026-12-10): descriptive audit of live trades on the logged bid/ask paths (kv path:*) |
 | `orb-exit-grid-study-spec.md` | bt66: ORB15 option-exit grid (arm x give-back trails, fixed takes, half-sales) and momentum-fade exits vs the live exits (frozen 2026-12-10); runner `tools/run_orb_exit_grid_local.js` |
 | `profit-target-study-spec.md` | bt56: profit targets vs current ORB15 and AUTO exits (frozen 2026-12-08); brief in `profit-target-study-handoff.md` |
 | `auto-trail-study-spec.md` | bt57: tighter trailing exits for AUTO (frozen 2026-12-08) |

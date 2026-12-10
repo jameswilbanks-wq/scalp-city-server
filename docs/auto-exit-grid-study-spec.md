@@ -1,8 +1,8 @@
-# AUTO option-exit grid (`bt68`) - DRAFT for James's approval, not frozen, no data read
+# AUTO option-exit grid (`bt68`) - FROZEN 2026-12-10 (James: "add 20% and 30% then freeze"), no data read
 
 James, verbatim, 2026-12-10, to the three follow-up studies offered after bt66 (same grid on AUTO, exit audit on the real bid/ask paths, the -50% premium stop level): "yes to all three".
 
-Status: DRAFT. Research only: no order, book, rule or sizing change. Paper only. Frozen only on James's approval.
+Status: FROZEN 2026-12-10 (James: "add 20% and 30% then freeze"). Research only: no order, book, rule or sizing change. Paper only. Never edited after a result.
 
 ## 1. Already known
 - AUTO v1 (`bt39`, stock history, no option prices) FAILED: it lost per trading day after cost in 2016-2023 and 2024-2026 and did not beat random entries. AUTO v2/v3/v1a are live paper variants with no test of their own.
