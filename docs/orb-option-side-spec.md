@@ -1,6 +1,6 @@
-# ORB15 option-side study (proposed `bt63`): DRAFT for James's approval, 2026-12-09
+# ORB15 option-side study (`bt63`): spec FROZEN 2026-12-09
 
-Status: DRAFT. Not frozen, nothing built. It becomes FROZEN only when James says so, and is never edited after a result is seen. Read-only: no live rule, order, sizing or limit change. The ORB15 paper book keeps running unchanged. A live change needs its own spec, a forward test and James's explicit yes.
+Status: FROZEN 2026-12-09. James, verbatim: "freeze it and start loser absorption spec". Never edited after a result is seen (a correction is a dated note beside it, or a new study). Read-only: no live rule, order, sizing or limit change. The ORB15 paper book keeps running unchanged. A live change needs its own spec, a forward test and James's explicit yes.
 
 Origin: James, 2026-12-09, "yes" to a separate study of the option side after bt62 showed the ORB15 signal on the underlying is slightly positive (+0.06 to +0.07 R per symbol-day, both periods, before option costs; nothing tested improved it) while the live book is -$68 per contract on 16 trades (bt59). Question: where does the money go between the signal and the paper P&L?
 

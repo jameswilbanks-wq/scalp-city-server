@@ -659,3 +659,6 @@ Built studies/study_orb_discovery.js, tools/run_orb_discovery_local.js, test/orb
 
 ### 2026-12-09, bt63 ORB15 option-side study drafted, not frozen (James: "yes")
 docs/orb-option-side-spec-DRAFT.md: five descriptive questions (premium stop source, what the premium stop costs or saves on saved bid paths, friction, size, historical premium stop value from bt27p). Review at 30 saved paths or 2027-01-31. A looser absorption flag (bt62 H1/H2 were near-empty) is a separate future spec, not part of this. Awaiting James's freeze; nothing built; ORB15 book unchanged.
+
+### 2026-12-09, bt63 FROZEN; bt64 looser-absorption spec drafted (James: "freeze it and start loser absorption spec")
+bt63: docs/orb-option-side-spec.md renamed from the draft and frozen, text unchanged. bt64: docs/orb-absorption-v2-spec-DRAFT.md, not frozen, nothing built. One number loosened (range limit 0.5x to 1.0x; flag rate 0.23% to 6.38% of bars, frequency only, no P&L seen). 2021-2026 is now all SEEN (bt62 used it), so the new development set is 2018-2020 fetched from Alpaca IEX, plus forward paper. Threshold 0.025 for two hypotheses. ORB15 book unchanged.
