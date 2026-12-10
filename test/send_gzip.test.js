@@ -3,7 +3,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm'), zlib = require('zlib');
 const SRV = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 function cut(src, name) { const i = src.indexOf('function ' + name + '('); assert.ok(i >= 0, name); let d = 0; for (let k = src.indexOf('{', i); k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}') { d--; if (d === 0) return src.slice(i, k + 1); } } throw new Error('unbalanced'); }
-const send = vm.runInNewContext(cut(SRV, 'send') + '\nsend', { zlib, JSON });
+const send = vm.runInNewContext(cut(SRV, 'send') + '\nsend', { zlib, JSON, bwNote() {}, BW: {}, setInterval() { return { unref() {} }; }, slog() {} });
 const res = ae => { const r = { head: null, body: null, req: { headers: ae === undefined ? {} : { 'accept-encoding': ae } }, writeHead(c, h) { r.head = [c, h]; }, end(b) { r.body = b; } }; return r; };
 const big = { rows: Array.from({ length: 400 }, (_, i) => ({ sym: 'SPY', n: i, note: 'repeated text repeated text' })) }, tests = []; const t = (n, f) => tests.push([n, f]);
 t('big JSON + gzip accepted: compressed, round-trips, much smaller, headers set', () => {
