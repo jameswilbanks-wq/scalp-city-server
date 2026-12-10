@@ -567,8 +567,8 @@ body.v3.b2 #bookBox .ft{flex:none}
         <button type="button" id="qm" aria-label="Fewer">&minus;</button><output id="qv">1</output><button type="button" id="qp" aria-label="More">+</button>
         <span style="margin-left:auto" id="buyHint">tap CALL or PUT twice to buy</span>
       </div>
-      <div id="limRow" hidden style="margin:2px 0 6px"><button type="button" id="limT" style="margin-left:0" aria-pressed="false" title="Market: buy now at the ask. Your price: the order waits until the ask comes down to your price.">Price: market</button></div><div class="limbox" id="limBox" hidden></div>
       <div class="pvn" id="pvHint" hidden>Tap a ticker name to see its chart before you buy.</div>
+      <div id="limRow" hidden style="margin:2px 0 6px"><button type="button" id="limT" style="margin-left:0" aria-pressed="false" title="Market: buy now at the ask. Your price: the order waits until the ask comes down to your price.">Price: market</button></div><div class="limbox" id="limBox" hidden></div>
       <div class="stab">
         <div class="sr hdr"><span>Ticker</span><span title="VWAP, ORB, EMA, MACD. 3 of 4 the same way sets the trend. The arrow is the overall momentum: green up, red down, slash = neutral or mixed.">Trend</span><span title="First half hour (SPY and QQQ only)">H&frac12;</span><span title="Stretch: RSI or Bollinger says price already ran too far">&#9873;</span><span></span><span></span></div>
         <div id="tickers"></div>
@@ -885,8 +885,7 @@ body.v3.b2 #bookBox .ft{flex:none}
     if(!p.limEdit)return '<button class="addb" data-a="lim" data-id="'+id+'" type="button">'+L('Sell at a price','Vender a un precio')+'</button>';
     var v=p.limV!=null?p.limV:(p.has?(+p.bid).toFixed(2):(+p.entry).toFixed(2));
     return '<div class="limbox">'+L('Sell ','Vender ')+(p.qty>1?'<input data-ln="'+id+'" type="number" min="1" max="'+p.qty+'" step="1" value="'+esc(p.limN||p.qty)+'" style="width:4em" aria-label="Contracts">'+L(' of '+p.qty,' de '+p.qty):'1')+L(' at $',' a $')+'<input data-lp="'+id+'" type="number" min="0.01" step="0.01" value="'+esc(v)+'" aria-label="Price"><br><button data-a="limgo" data-id="'+id+'" type="button">'+L('Place sell order','Poner orden')+'</button><button data-a="limno" data-id="'+id+'" type="button">'+L('Cancel','Cancelar')+'</button><div class="s">'+L('Fills only when the bid reaches your price; you get that bid. Guard stops and the 3:59 PM close still sell first.','Se llena solo cuando el bid llega a tu precio.')+'</div></div>'}
-  function actHTML(p){return actHTML0(p)+(p.busy||p.confirm||p.buying||p.addPick||p.addAsk?'':limHTML(p))}
-  function actHTML0(p){
+  function actHTML(p){
     var id=esc(p.id);
     if(p.buying)return '<div class="confirm"><button class="no" type="button" disabled>'+L('Buying...','Comprando...')+'</button></div>';
     if(p.addAsk&&addMax(p)>=p.addAsk)return '<div class="confirm"><button class="go buy" data-a="addyes" data-id="'+id+'" type="button">'+L('Yes, buy '+p.addAsk+' more now','Sí, comprar '+p.addAsk+' más ahora')+'</button><button class="no" data-a="no" data-id="'+id+'" type="button">'+L('Cancel','Cancelar')+'</button></div>';
@@ -970,7 +969,7 @@ body.v3.b2 #bookBox .ft{flex:none}
     var h=p.hist.length>1?p.hist:[p.entry,p.entry],mn=Math.min.apply(null,h.concat([p.entry])),mx=Math.max.apply(null,h.concat([p.entry])),r=(mx-mn)||1,d='';
     h.forEach(function(x,i){d+=(i?'L':'M')+(i/(h.length-1)*96).toFixed(1)+' '+(36-(x-mn)/r*34).toFixed(1)});
     var sp=fld(p,'sp');sp.setAttribute('d',d);sp.setAttribute('stroke',k==='dn'?'var(--down)':'var(--up)');
-    var ak=[p.qty,p.confirm,p.pick,p.busy,p.addPick,p.addAsk,p.buying,addMax(p),GUEST?'':tradeName(p),p.limEdit,p.lim?p.lim.px+'/'+p.lim.n:''].join('|');if(ak!==p.actKey){p.actKey=ak;fld(p,'act').innerHTML=actHTML(p)}
+    var ak=[p.qty,p.confirm,p.pick,p.busy,p.addPick,p.addAsk,p.buying,addMax(p),GUEST?'':tradeName(p),p.limEdit,p.lim?p.lim.px+'/'+p.lim.n:''].join('|');if(ak!==p.actKey){p.actKey=ak;fld(p,'act').innerHTML=actHTML(p)+(p.busy||p.confirm||p.buying||p.addPick||p.addAsk?'':limHTML(p))}
     if(!GUEST)holdPaint(p)}
   /* HOLD OVERNIGHT (James 2026-12-01): a switch per trade, off by default, only for an option that expires after today. Two taps to turn it on. */
   function nextSessTxt(){if(!S||!S.nextSess||!S.day)return L('the next trading day','el próximo día de mercado');var n=Math.round((Date.parse(S.nextSess+'T12:00:00Z')-Date.parse(S.day+'T12:00:00Z'))/864e5);return expDay(S.nextSess)+' ('+n+(n===1?' day':' days')+' from today)'}
