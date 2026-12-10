@@ -506,6 +506,15 @@ body.v3.b2 #bookBox .ft{flex:none}
       <div class="s" id="oSyms" style="grid-column:1/-1"></div>
       <div class="s" id="oList" style="grid-column:1/-1"></div>
     </div>
+    <div class="ascore" id="orb2Score" role="group" aria-label="ORB15-2 scoreboard" style="display:none">
+      <div class="ah"><span class="pill paper">ORB15-2</span><span class="s" id="o2State">Off today</span></div>
+      <div class="af"><div class="k">ORB15-2 today</div><div class="v num" id="o2Total">$0</div><div class="s">realized + open</div></div>
+      <div class="af"><div class="k">ORB15-2 open now</div><div class="v num" id="o2Open">$0</div><div class="s" id="o2OpenS">0 positions</div></div>
+      <div class="af"><div class="k">ORB15-2 closed today</div><div class="v num" id="o2Real">$0</div><div class="s" id="o2RealS">0 trades</div></div>
+      <div class="af"><div class="k">ORB15-2 win rate</div><div class="v num" id="o2Win">--</div><div class="s" id="o2WinS">of closed trades</div></div>
+      <div class="s" id="o2Models" style="grid-column:1/-1"></div>
+      <div class="s" id="o2List" style="grid-column:1/-1"></div>
+    </div>
     </div></details>
   </section>
   <div class="histline" id="hist"></div><div class="histline" id="allDay"></div><div class="histline" id="autoLine" style="display:none"></div>
@@ -1194,6 +1203,20 @@ body.v3.b2 #bookBox .ft{flex:none}
     var ho=H&&H.orb;$('oState').textContent=(c.on===false?'Off':c.state)+' · '+c.qty+' contract'+(c.qty===1?'':'s')+', '+(c.mode==='5'?'5-minute':'15-minute')+' range · simulated, before fees'+(ho&&ho.nDays?' · closed, all ORB days: '+money(ho.total,true)+' ('+ho.nDays+' day'+(ho.nDays===1?'':'s')+' it traded, '+money(ho.avgPerDay,true)+' a day)':'');
     $('oSyms').textContent=(c.syms||[]).map(function(s){return s.sym+': '+s.state+(s.why?' ('+s.why+')':'')}).join('  ·  ');
     $('oList').textContent=op.map(function(p){return p.desc+': in at $'+(+p.entry).toFixed(2)+', bid '+(p.bid==null?'waiting':'$'+(+p.bid).toFixed(2))+', '+(p.pl==null?'--':money(p.pl,true))+' · stock stop '+(+p.stopU).toFixed(2)+(p.be?' (moved to entry)':'')+', target '+(+p.tgtU).toFixed(2)+', out by 15:30'}).join('  ||  ')}
+  /* ORB15-2 SCOREBOARD (James 2026-12-10: "make sure and add scoreboard cards for any new book"): display only, James's page only, same shape as the ORB15 card. One line per entry model (momentum, momentum5, retest_am, retest_pm, sweep, rejection): trades taken, closed P&L, skipped and why. 1 contract, simulated, before fees. */
+  function orb2Score(){
+    var box=$('orb2Score'),c=S.orb2;if(!c){box.style.display='none';return}box.style.display='';
+    var op=c.open||[],cl=c.closed||[],unp=op.filter(function(p){return p.pl==null}).length;
+    var o=op.reduce(function(s,p){return s+(+p.pl||0)},0),r=cl.reduce(function(s,t){return s+(+t.pnl||0)},0),w=cl.filter(function(t){return t.pnl>0}).length;
+    function set(id,n){var e=$(id);e.textContent=money(n,true);e.className='v num '+cls(n)}
+    set('o2Total',r+o);set('o2Open',o);set('o2Real',r);
+    $('o2OpenS').textContent=op.length+' position'+(op.length===1?'':'s')+(unp?', '+unp+' waiting for a price':'');
+    $('o2RealS').textContent=cl.length+' trade'+(cl.length===1?'':'s');
+    $('o2Win').textContent=cl.length?Math.round(w/cl.length*100)+'%':'--';
+    $('o2WinS').textContent=cl.length?w+' won, '+(cl.length-w)+' lost':'of closed trades';
+    $('o2State').textContent=(c.on===false?'Off':c.state)+' · '+c.qty+' contract per entry, slide setups, UNTESTED · simulated, before fees';
+    $('o2Models').textContent=(c.models||[]).map(function(m){return m.model+': '+m.taken+' taken'+(m.taken?' ('+money(m.pnl,true)+' closed)':'')+', '+m.skipped+' skipped'+(m.why?' ('+m.why.replace(/^orb15-2 [a-z0-9_]+: /,'')+')':'')}).join('  ·  ');
+    $('o2List').textContent=op.map(function(p){return p.model+' '+p.desc+': in at $'+(+p.entry).toFixed(2)+', bid '+(p.bid==null?'waiting':'$'+(+p.bid).toFixed(2))+', '+(p.pl==null?'--':money(p.pl,true))+' · stock stop '+(+p.stopU).toFixed(2)+(p.be?' (moved to entry)':'')+', target '+(+p.tgtU).toFixed(2)+', out by 15:30'}).join('  ||  ')}
   /* WHEEL CARD (James 2026-12-04: "we need a scoreboard for this one also"; headline changed 2026-12-05: "yes build it"). Display only, numbers copied from kv wheelk (a snapshot written by hand from the Moomoo PAPER account; it can be hours old, the time is shown). Not part of the headline total. HEADLINE = account change versus start: what the account really gained or lost, with every put credit already in it. "Closed / open positions only" is the old number (marked open positions), which leaves out the credit of a put that was assigned or expired. The difference is shown as its own line so nothing is hidden; no option fees are assumed (Moomoo charges none), so any leftover there is a mark difference or unexplained, not fees. With no account figure in the snapshot it falls back to the old number. */
   function wheelCard(){
     if(!S.wheel)return;
@@ -1233,7 +1256,7 @@ body.v3.b2 #bookBox .ft{flex:none}
     $('mkt').textContent=S.market?L('Market open','Mercado abierto'):L('Market closed','Mercado cerrado');
     var lp=$('livePill'),fresh=S.tickAt&&Date.now()-S.tickAt<180000;lp.textContent=S.market?(fresh?L('Server scanning','Servidor activo'):L('Server quiet','Servidor sin respuesta')):L('Market closed','Mercado cerrado');lp.style.opacity=S.market&&fresh?1:.6;
     if(!GUEST)autoPaint();
-    if(!GUEST){autoScore();cskScore();orbScore();runTotals()}try{top3()}catch(e){}try{top5()}catch(e){}
+    if(!GUEST){autoScore();cskScore();orbScore();orb2Score();runTotals()}try{top3()}catch(e){}try{top5()}catch(e){}
     if(!GUEST){$('classic').style.display='flex';$('classic').href='/city?key='+encodeURIComponent(KEY);var c=$('cskOn'),cd=S.cd||{};c.style.display='';c.setAttribute('aria-checked',cd.on?'true':'false');$('cskState').textContent=cd.master===false?'CSK disabled':(cd.on?'CSK on':'CSK off');c.disabled=cd.master===false}
     $('whoPill').textContent=SON?'Paper account, his own stats':L('Paper account','Cuenta de práctica, tus propios resultados');
     if(!GUEST){var KL={tTotal:'Manual book today',tOpen:'Manual open now',tReal:'Manual closed today'};Object.keys(KL).forEach(function(i){$(i).parentNode.querySelector('.k').textContent=KL[i]});document.querySelector('.goals .gl').textContent='Manual goal';$('allDay').textContent='All books today, realized: '+money(S.dayAll||0,true)+' (Sweep, ORB, ORBN, X9, FP, CSK, CDR, auto and manual). The tiles above are the manual book only.'}
@@ -1260,7 +1283,7 @@ body.v3.b2 #bookBox .ft{flex:none}
   function bookPaint(){var box=$('bookBox'),B=S&&S.books;if(!box||GUEST||!document.body.classList.contains('v3')||!B)return;
     var feed=!B.on?'switched off on the server':!B.key?'not set up: BOOK_FEED_KEY is missing':B.feedAge!=null&&B.feedAge<8000?'book feed live':'no book feed from your PC: no new trades';
     var row=function(n,x){return '<div class="fr"><b>'+n+'</b><span class="fb '+(x.pnl<0?'u':'a')+'">'+money(x.pnl,true)+'</span><span class="ft">'+x.n+' closed, '+x.wins+' won, '+x.open+' open'+(x.note?' &middot; '+esc(x.note):'')+'</span></div>'};
-    box.hidden=false;box.innerHTML='<h3>More books (paper)<span>Auto v1a, v2, v3 and Gamma switch follow the Auto switch &middot; '+feed+(B.err?' &middot; error: '+esc(B.err):'')+'</span></h3>'+row('v2 book rules',B.v2)+row('v3 quick',B.v3)+(B.gsw?row('Gamma switch'+(B.gsw.paused?' (paused)':''),B.gsw):'')+[['orbn','ORBN'],['x9','X9'],['fp','FP']].map(function(o){return B[o[0]]?row(o[1],B[o[0]]):''}).join('');bCard('t3V','AUTO v1a',B.v1a,{goal:150,hist:H&&H.auto1a,after:'t3A'});bCard('t3O','ORB15',B.orb,{hist:H&&H.orb})}
+    box.hidden=false;box.innerHTML='<h3>More books (paper)<span>Auto v1a, v2, v3 and Gamma switch follow the Auto switch &middot; '+feed+(B.err?' &middot; error: '+esc(B.err):'')+'</span></h3>'+row('v2 book rules',B.v2)+row('v3 quick',B.v3)+(B.gsw?row('Gamma switch'+(B.gsw.paused?' (paused)':''),B.gsw):'')+[['orbn','ORBN'],['orb2','ORB15-2'],['x9','X9'],['fp','FP']].map(function(o){return B[o[0]]?row(o[1],B[o[0]]):''}).join('');bCard('t3V','AUTO v1a',B.v1a,{goal:150,hist:H&&H.auto1a,after:'t3A'});bCard('t3O','ORB15',B.orb,{hist:H&&H.orb});bCard('t3O2','ORB15-2',B.orb2,{after:'t3O'})}
   /* Own cards on the Books page (James 2026-12-09): AUTO v1a (stops for the day at +$150) and ORB15, in the same card shape as AUTO. Closed P&L, open count, win rate and the all-days average only; no open-trade P&L is sent for these books. */
   function bCard(id,title,x,o){var g=document.querySelector('#t3 .t3g'),c=$(id);if(!x||!g)return;
     if(!c){c=document.createElement('div');c.id=id;c.className='t3c';c.innerHTML='<div class="hd"><b>'+title+'</b><span class="pl" data-k="st"></span></div><div class="pn num" data-k="p">$0</div><div class="br" data-k="brw"><i data-k="bar" style="width:0"></i></div><div class="rw" data-k="grw"><span data-k="gl"></span><b data-k="g"></b></div><div class="rw"><span>Closed / open now</span><b data-k="co"></b></div><div class="rw"><span>Trades &middot; win rate</span><b data-k="tr"></b></div><div class="rw"><span data-k="al"></span><b data-k="av"></b></div>';var after=o.after&&$(o.after);if(after)g.insertBefore(c,after.nextSibling);else g.appendChild(c)}

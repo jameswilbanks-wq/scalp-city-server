@@ -1869,7 +1869,7 @@ async function bookLoop() { // 2 s: v3 order and exits; v2 exits every third pas
 }
 function bookOut(r) { // James's page only (display)
   const one = key => { const k = (r && r[key]) || { open: [], trades: [], pnl: 0 }; return { pnl: k.pnl || 0, n: k.trades.length, wins: k.trades.filter(t => t.pnl > 0).length, open: k.open.length, note: ((k.notes || []).slice(-1)[0] || {}).text || '' }; };
-  return { on: BOOK_ON, key: !!BOOK_FEED_KEY, feedAge: BOOK.feedAge(), orb: one('orbk'), orbn: one('orbnk'), x9: one('x9k'), fp: one('fpk'), v1a: one('auto1ak'), v2: one('auto2k'), v3: one('auto3k'), gsw: Object.assign(one('gswk'), { total: gswState ? gswState.pnl : null, paused: gswState ? gswState.paused : '' }), err: P.bookErr || '' };
+  return { on: BOOK_ON, key: !!BOOK_FEED_KEY, feedAge: BOOK.feedAge(), orb: one('orbk'), orbn: one('orbnk'), orb2: one('orb2k'), x9: one('x9k'), fp: one('fpk'), v1a: one('auto1ak'), v2: one('auto2k'), v3: one('auto3k'), gsw: Object.assign(one('gswk'), { total: gswState ? gswState.pnl : null, paused: gswState ? gswState.paused : '' }), err: P.bookErr || '' };
 }
 /* AUTO off-hours (James 2026-12-07, extended-hours options on SPY/QQQ): the early session 7:30-9:25 ET (entries, separate early board from extended-hours bars) and 9:25-9:30 / 16:00-16:15 (exits only). Weekdays only; a holiday has no calendar row, so autoCloseMin() is null and there is no entry. Nothing else in the tick is touched. */
 const wkdayET = ms => !['Sat', 'Sun'].includes(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(new Date(ms)));
@@ -2566,6 +2566,17 @@ function orbOut(r) {
     open: op.map(p => { const q = p.qty || 1, b = p.live && Number.isFinite(p.live.bid) ? p.live.bid : null; return { sym: p.sym, desc: leg(p) + ' x' + q, qty: q, dir: p.dir, entry: p.entryAsk, bid: b, pl: b === null ? null : Math.round((b - p.entryAsk) * 10000 * q) / 100, stopU: p.stopU, tgtU: p.tgtU, entryU: p.entryU, be: !!p.beT, t0: p.t0, liveT: (p.live && p.live.t) || null }; }),
     closed: tr.map(t => ({ sym: t.sym, desc: t.sym + ' ' + t.strike + (t.type === 'call' ? 'C' : 'P'), pnl: +t.pnl || 0, reason: t.reason || '', exitT: t.exitT || null })) };
 }
+/* ORB15-2 scoreboard payload (James 2026-12-10: "make sure and add scoreboard cards for any new book"). DISPLAY ONLY: reads r.orb2k, never writes. Totals as for ORB15 (bid - entry ask, times contracts, before fees) plus one line per entry model: trades taken, closed P&L, skipped and the last skip reason. */
+function orb2Out(r) {
+  const k = (r && r.orb2k) || { open: [], trades: [], pnl: 0, done: {} }, e = nowET(), op = k.open || [], tr = k.trades || [], leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P'), sigs = ((r && r.signals) || []).filter(x => x.trig === 'orb2');
+  const names = ['momentum'].concat(Object.keys(Orb15B.models)), done = Object.keys(k.done || {});
+  const models = names.map(m => { const taken = op.filter(p => p.model === m).length + tr.filter(z => z.model === m).length, fired = done.filter(d => d.endsWith(':' + m)).length, last = sigs.filter(x => x.action === 'skipped' && String(x.why || '').indexOf('orb15-2 ' + m + ':') === 0).slice(-1)[0];
+    return { model: m, taken, skipped: Math.max(0, fired - taken), pnl: Math.round(tr.filter(z => z.model === m).reduce((a, z) => a + (+z.pnl || 0), 0) * 100) / 100, why: last ? String(last.why).slice(0, 120) : '' }; });
+  const state = !ORB2_ON ? 'off' : (r && r.shut) ? 'stopped for today (' + r.shut + ')' : op.length ? 'in a trade' : !marketOpen(Date.now()) ? (e.min < 570 ? 'waits for the open' : 'market closed') : e.min < 585 ? 'range forming, first signals from 9:45' : e.min > 915 ? 'window over' : 'watching for slide setups';
+  return { on: ORB2_ON, qty: 1, state, pnl: k.pnl || 0, models,
+    open: op.map(p => { const b = p.live && Number.isFinite(p.live.bid) ? p.live.bid : null; return { sym: p.sym, model: p.model, desc: leg(p) + ' x1', entry: p.entryAsk, bid: b, pl: b === null ? null : Math.round((b - p.entryAsk) * 10000) / 100, stopU: p.stopU, tgtU: p.tgtU, be: !!p.beT, t0: p.t0 }; }),
+    closed: tr.map(t => ({ sym: t.sym, model: t.model, desc: t.sym + ' ' + t.strike + (t.type === 'call' ? 'C' : 'P'), pnl: +t.pnl || 0, reason: t.reason || '', exitT: t.exitT || null })) };
+}
 function deckOthers(r) { // every open position of the OTHER books, so the deck can show and close them (read and close only)
   const o = []; if (!r) return o; const leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P');
   if (r.pos) o.push({ book: 'main', label: 'Sweep', sym: r.pos.sym, desc: leg(r.pos) + ' x' + (r.pos.qty || 1), qty: r.pos.qty || 1, t0: r.pos.t0, entry: r.pos.entryAsk, bid: r.pos.live && r.pos.live.bid });
@@ -2599,7 +2610,7 @@ function deckOut(cfg) { // one light payload per page poll (today only); history
   if (!cfg.guest) out.bpx = Object.fromEntries(Object.entries(P.bookPx || {}).filter(([, v]) => Date.now() - v.t < 15000)); // live-book mid, James only
   if (!cfg.guest) out.prePx = P.prePx || {}; // gamma strip before the open; James only, same data terms as lpx
   if (!cfg.guest) out.nextSess = P.nextSess || null; // the next trading day, for the "Hold overnight" label
-  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
+  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.orb2 = orb2Out(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'orb2k', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
   if (!cfg.guest) { out.al = manAlertsSafe(r && r.mank); } // display only: the manual-trade alerts for the top board
   return out;
 }
