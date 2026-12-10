@@ -23,6 +23,7 @@ const BookAuto = require('./src/book_auto.js'); // AUTO v2 and v3 (James 2026-12
 const MA = require('./src/man_alerts.js'); // James 2026-12-02: "1,2, and 3 can be implimented": display-only warnings on the manual page (late entry, give-back, size); never touches an order; docs/EXPERIMENT_LOG.md 2026-12-02
 const manAlertsSafe = mk => { try { return MA.alerts(mk, nowET().min, Engine.et); } catch (e) { return []; } };
 const OG = require('./src/open_gap.js'); // open-gap LOG (James 2026-12-05 "yes, do 1 and 2", Nasdaq 23-hour session): prior regular close -> 09:30 open per symbol, logging only
+const ML = require('./src/manlimit.js'); // James's manual book: simulated limit orders (James 2026-12-10 "yes, build it"); pure rules, see docs/manual-limit-orders-spec.md
 const HO = require('./src/hold_overnight.js'); // James's manual book: hold a trade overnight (James 2026-12-01 "yes build and push"); pure rules, see docs/overnight-hold-spec.md
 const OL = require('./src/openlog.js');
 const OFL = process.env.ORB_FASTLOG !== '0' ? require('./src/orb_fastlog.js') : null; // ORB15 fast price log, logging only (James 2026-12-05); ORB_FASTLOG=0 turns it off
@@ -1703,7 +1704,7 @@ const MANCFG = { key: 'mank', book: 'man', busy: 'manBusy', guest: false, shut: 
 /* GUARDRAIL SETTINGS (James 2026-11-27: on/off plus editable percentages, and a close-at-gain choice). Defaults stay MAN.gLoss 30 / gGain 100 / gTrail 25 with the trailing-stop mode. Bounds are enforced here, not on the page. mode 'trail' = +gain% arms the trailing stop (v2, default); mode 'close' = sell at the bid at +gain% ('guard target'). */
 function cleanGuard(q) { const o = {}, n = (v, lo, hi) => { v = +v; return Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v * 10) / 10 : undefined; }; if (q.loss !== undefined) o.loss = n(q.loss, 5, 90); if (q.gain !== undefined) o.gain = n(q.gain, 10, 1000); if (q.trail !== undefined) o.trail = n(q.trail, 5, 60); if (q.mode !== undefined) o.mode = q.mode === 'close' ? 'close' : q.mode === 'trail' ? 'trail' : undefined; Object.keys(o).forEach(k => { if (o[k] === undefined) delete o[k]; }); return o; }
 function guardCfg(cfg) { const x = P[cfg.g] || {}, on = cfg.guest ? (P[cfg.gon] === undefined ? true : !!P[cfg.gon]) : manGuardOn(); return { on, loss: x.loss || MAN.gLoss, gain: x.gain || MAN.gGain, trail: x.trail || MAN.gTrail, mode: x.mode === 'close' ? 'close' : 'trail' }; }
-async function manualEnter(sym, side, qty, add) { return manualEnterB(MANCFG, sym, side, qty, add); }
+async function manualEnter(sym, side, qty, add, opt) { return manualEnterB(MANCFG, sym, side, qty, add, opt); }
 async function manualEnterSon(sym, side, qty) { return manualEnterB(SONCFG, sym, side, qty); }
 async function manualEnterGf(sym, side, qty) { return manualEnterB(GFCFG, sym, side, qty); }
 /* ONE TRADE PER OPTION (James 2026-11-30: "combine those two into one open trade, not two", then "all recommended"). Buying the SAME contract (same stock, call/put, strike, expiry) again adds to the open trade; a different contract is still its own trade. The price paid becomes the average, and every guardrail percentage uses it. A trailing stop that is already on STAYS on with its high. If it is not on yet, the high restarts at the add, so a high from before the add cannot switch the trail on and sell at once. Each buy is kept in p.lots. 3 per buy, 9 in one trade, 9 across a book's open trades. */
@@ -1730,7 +1731,8 @@ async function heldPick(p, cap) { // the exact contract already held, with the s
   if ((ask - bid) / ask > CFG.maxSpread || (CFG.usd && (ask - bid) * 100 > CFG.usd.maxSpread)) return { why: 'the gap between the buy and sell price is too wide right now' };
   return { qAge: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null, inst: p.inst, strike: p.strike, exp: p.exp, type: p.type, ask, bid, iv: +q.implied_volatility || null, delta: +q.delta || null };
 }
-async function manualEnterB(cfg, sym, side, qty, add) { // add (optional): t0 of an open trade; buys more of exactly that contract
+async function manualEnterB(cfg, sym, side, qty, add, opt) { // add (optional): t0 of an open trade; buys more of exactly that contract. opt (James's book only, LIMIT ORDERS 2026-12-10): {quote} returns the contract and its bid/ask without buying; {limit, inst} buys at the ask only if ask <= limit, else leaves a working order in r.mank.orders; {fill: {order, ask, bid}} is the fill of a working order (from manageManB): same checks, no re-pick, no busy lock, no await before the journal write
+  opt = opt || {}; const fillO = opt.fill || null; if (add && opt.limit != null && opt.limit !== '') return { ok: false, error: 'a price is for new trades only; Add contracts buys at the ask' };
   const r = P.rec, now = Date.now(), lg = cfg.guest ? () => {} : logSignal; // a guest book (son, gf) never writes into James's signal list
   if (!MAN_ON) return { ok: false, error: 'on-demand orders are switched off (MAN_ON=0)' };
   if (!r) return { ok: false, error: 'the journal is not loaded yet' };
@@ -1745,48 +1747,55 @@ async function manualEnterB(cfg, sym, side, qty, add) { // add (optional): t0 of
   const fullMsg = MAN.maxOpen + ' on-demand positions are already open; close one first';
   if (add) { const h = heldT(); if (!h || h.type !== side) return { ok: false, error: gone }; if (h.qty + qty > MAN.maxCombined) return { ok: false, error: tooMany(h.qty + qty) }; }
   else if (r[cfg.key].open.length >= MAN.maxOpen && !r[cfg.key].open.some(x => x.sym === sym && x.type === side)) return { ok: false, error: fullMsg }; // with room full, a buy can still go through if it turns out to be a contract already held
-  if (P[cfg.busy]) return { ok: false, error: 'another on-demand order is being placed, try again in a moment' };
-  P[cfg.busy] = true;
+  if (!fillO && P[cfg.busy]) return { ok: false, error: 'another on-demand order is being placed, try again in a moment' };
+  if (!fillO) P[cfg.busy] = true;
   try {
-    let bar = P.info[sym] && P.info[sym].bar; // SPY/QQQ are tracked by the server; the other symbols get a one-off minute-bar price
+    let bar = P.info[sym] && P.info[sym].bar; if (fillO) bar = { c: (bar && bar.c) || fillO.order.u, t: now }; // SPY/QQQ are tracked by the server; the other symbols get a one-off minute-bar price
     if (!bar && !CFG.syms.includes(sym)) { try { const bs = await pBars(sym); bar = bs && bs[bs.length - 1]; } catch (err) { return { ok: false, error: 'could not load a ' + sym + ' price (' + ((err && (err.code || err.message)) || 'error') + ')' }; } }
     const px = bar && bar.c, dir = side === 'call' ? 1 : -1, sig = { dir, trig: 'manual' };
     if (!(px > 0) || now - (bar.t + 60000) > 300000) return { ok: false, error: 'no fresh ' + sym + ' price yet (older than 5 minutes)' };
     const cap = MAN.idx.includes(sym) ? MAN.maxPrem : MAN.maxPremStk;
-    let pk; try { const h = add ? heldT() : null; if (add && !h) return { ok: false, error: gone }; pk = h ? await heldPick(h, cap) : await pickContract(sym, dir, px, cap, 0); } catch (err) { pk = { why: 'could not load option data (' + ((err && err.code) || 'error') + ')' }; }
+    let pk; if (fillO) pk = Object.assign({}, fillO.order.pk, { ask: fillO.ask, bid: fillO.bid }); else try { const h = add ? heldT() : null; if (add && !h) return { ok: false, error: gone }; pk = h ? await heldPick(h, cap) : await pickContract(sym, dir, px, cap, 0); } catch (err) { pk = { why: 'could not load option data (' + ((err && err.code) || 'error') + ')' }; }
     if (pk.why) { lg(sym, sig, px, 'skipped', 'on-demand ' + side + ': ' + pk.why); saveRec(); return { ok: false, error: pk.why }; }
     const wrong = contractMismatch(pk, side); if (wrong) { lg(sym, sig, px, 'skipped', 'on-demand ' + side + ': ' + wrong); saveRec(); return { ok: false, error: wrong }; }
+    if (opt.quote) return { ok: true, quote: true, sym, side, inst: pk.inst, type: pk.type, strike: pk.strike, exp: pk.exp, bid: pk.bid, ask: pk.ask };
+    const lim = !fillO && opt.limit != null && opt.limit !== '' ? +opt.limit : null;
+    if (lim != null) { if (opt.inst && opt.inst !== pk.inst) return { ok: false, error: 'the contract changed to ' + pk.type + ' ' + pk.strike + '; check the price again' }; const bad = ML.checkPx(lim, pk.ask * 2); if (bad) return { ok: false, error: bad }; }
+    const rest = lim != null && pk.ask > lim + 1e-9; // the ask is above his price: the order waits
+    const wk = cfg.key === 'mank' ? (r[cfg.key].orders || []).filter(o => o.st === 'w' && (!fillO || o !== fillO.order)) : [], wkQ = wk.reduce((n, o) => n + o.qty, 0); // working buys hold their room, so two orders cannot overfill
     if (P.rec !== r || r[cfg.shut]) return { ok: false, error: 'the trading day changed or stopped while the order was being placed' };
     const same = add ? heldT() : r[cfg.key].open.find(x => x.inst === pk.inst); // looked up again after the wait for the quote
     if (add && !same) return { ok: false, error: gone };
     if (same && (same.manual || same.sellQty)) return { ok: false, error: 'that trade is being sold right now; try again in a moment' };
     if (same && same.qty + qty > MAN.maxCombined) return { ok: false, error: tooMany(same.qty + qty) };
-    if (!same && r[cfg.key].open.length >= MAN.maxOpen) return { ok: false, error: fullMsg };
-    const total = r[cfg.key].open.reduce((n, x) => n + x.qty, 0) + qty; // James 2026-11-30: at most 9 contracts open per book, counted across all its open trades
+    if (!same && r[cfg.key].open.length + wk.length >= MAN.maxOpen) return { ok: false, error: wk.length ? fullMsg + ' or cancel a working order' : fullMsg };
+    const total = r[cfg.key].open.reduce((n, x) => n + x.qty, 0) + qty + wkQ; // James 2026-11-30: at most 9 contracts open per book, counted across all its open trades
     if (total > MAN.maxTotal) return { ok: false, error: 'that would make ' + total + ' contracts open; the limit is ' + MAN.maxTotal + ' across all open trades' };
-    const cost = Math.round(pk.ask * 100 * qty * 100) / 100;
+    const cost = Math.round((rest ? lim : pk.ask) * 100 * qty * 100) / 100;
     if (cost > MAN.maxCost) { const why = qty + 'x ' + sym + ' ' + pk.type + ' ' + pk.strike + ' costs $' + cost.toFixed(0) + ', over the $' + MAN.maxCost + ' per-order limit; try fewer contracts'; lg(sym, sig, px, 'skipped', 'on-demand ' + side + ': ' + why); saveRec(); return { ok: false, error: why }; }
     const corr = cfg.guest ? null : corrCapBlocks(r, sym, cost, !!same); // a guest book is simulated and kept out of James's correlation cap. Adding to a trade that is already open ignores the room held for unmade CSK entries (James 2026-12-09, option 3: the reserve refused his 1-contract add); the cap itself still applies
     if (corr) { const why = 'would push ' + sym + '-group open risk to $' + corr.next.toFixed(0) + ', over the $' + CORR_CAP_USD + ' correlation cap'; lg(sym, sig, px, 'skipped', 'on-demand ' + side + ': ' + why); saveRec(); return { ok: false, error: why }; }
+    if (rest) { const o = { id: 'o' + now + '-' + (r[cfg.key].orders || []).length, side, sym, qty, limit: lim, u: px, t: now, st: 'w', la: pk.ask, lb: pk.bid, pk: { inst: pk.inst, type: pk.type, strike: pk.strike, exp: pk.exp, iv: pk.iv, delta: pk.delta, qAge: pk.qAge } }; (r[cfg.key].orders = r[cfg.key].orders || []).push(o); lg(sym, sig, px, 'limit placed', 'on-demand limit buy ' + qty + 'x ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' at $' + lim.toFixed(2) + ' (ask $' + pk.ask.toFixed(2) + ')'); saveRec(); return { ok: true, working: true, id: o.id, sym, type: pk.type, strike: pk.strike, exp: pk.exp, qty, limit: lim, ask: pk.ask, bid: pk.bid }; }
+    const lnote = fillO ? ' (limit $' + fillO.order.limit.toFixed(2) + ', waited ' + Math.round((now - fillO.order.t) / 1000) + ' s)' : '';
     if (same) {
       mergeLot(same, pk, qty, now, px);
-      lg(sym, sig, px, 'entered', 'on-demand add ' + qty + 'x ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2) + ' (now ' + same.qty + ' at average $' + same.entryAsk.toFixed(2) + ')');
+      lg(sym, sig, px, 'entered', 'on-demand add ' + qty + 'x ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2) + lnote + ' (now ' + same.qty + ' at average $' + same.entryAsk.toFixed(2) + ')');
       saveRec();
       return { ok: true, sym, type: pk.type, strike: pk.strike, exp: pk.exp, sameDay: pk.exp === e.day, qty, ask: pk.ask, bid: pk.bid, cost, t0: same.t0, combined: true, total: same.qty, avg: same.entryAsk };
     }
     const p = { book: cfg.book, sym, dir, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, t0: now, entryAsk: pk.ask, entryBid: pk.bid, entryU: px, qAge: pk.qAge, qty, peak: pk.bid, iv: pk.iv, delta: pk.delta, flatMin: MAN.flat };
     r[cfg.key].open.push(p);
-    lg(sym, sig, px, 'entered', 'on-demand ' + qty + 'x ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2) + ' (cost $' + cost.toFixed(0) + ')');
+    lg(sym, sig, px, 'entered', 'on-demand ' + qty + 'x ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2) + lnote + ' (cost $' + cost.toFixed(0) + ')');
     saveRec();
     return { ok: true, sym, type: pk.type, strike: pk.strike, exp: pk.exp, sameDay: pk.exp === e.day, qty, ask: pk.ask, bid: pk.bid, cost, t0: now };
-  } finally { P[cfg.busy] = false; }
+  } finally { if (!fillO) P[cfg.busy] = false; }
 }
 /* PARTIAL CLOSE (James 2026-11-27: "close 1 contract when you have more than 1"): p.sellQty = n sells n contracts at the bid and journals one trade row (reason 'manual partial'); the rest stays open with peak and the trailing-stop arm intact. */
 async function manageManB(cfg, lazy) { // lazy (the 5 s manual loop only): save at once only when a trade row was added, otherwise at most every 10 s
-  const mk = P.rec && P.rec[cfg.key]; if (!mk || !mk.open.length) return;
+  const mk = P.rec && P.rec[cfg.key], ords = mk && cfg.key === 'mank' ? (mk.orders || []).filter(o => o.st === 'w') : []; if (!mk || !(mk.open.length || ords.length)) return; // working limit buys (James's book) are checked even with nothing open
   const n0 = mk.trades.length;
   try {
-    const qd = await rh('get_option_quotes', { instrument_ids: mk.open.map(x => x.inst) }), by = {};
+    const qd = await rh('get_option_quotes', { instrument_ids: mk.open.map(x => x.inst).concat(ords.map(o => o.pk.inst)) }), by = {};
     (qd.results || []).forEach(z => { if (z.quote) by[z.quote.instrument_id] = z.quote; });
     const e = nowET(), now0 = Date.now(), inSession = marketOpen(now0), closeMin = mk.open.some(x => x.hold) ? await autoCloseMin(e.day) : null, g = guardCfg(cfg), row = (p, bid, n, reason) => { const pnl = Math.round((bid - p.entryAsk) * 100 * n * 100) / 100, u = P.info[p.sym] && P.info[p.sym].bar && P.info[p.sym].bar.c; mk.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, pnl, peakBid: p.peak, reason, trailArmT: p.trailAt ? iso(p.trailAt) : null, inst: p.inst, trig: 'manual', qty: n, entryU: p.entryU, exitU: u || null, entryQAge: p.qAge, exitQAge: p.live.age, lots: p.lots ? p.lots.slice() : undefined }); mk.pnl = Math.round((mk.pnl + pnl) * 100) / 100; };
     for (const p of mk.open.slice()) {
@@ -1796,16 +1805,39 @@ async function manageManB(cfg, lazy) { // lazy (the 5 s manual loop only): save 
       const due = pl.due, wait = pl.wait; // a stale quote never blocks a manual close or the 15:59 flat
       if (!p.manual && !p.sellQty && !due && q.updated_at && Date.now() - Date.parse(q.updated_at) > 180000) continue;
       if (!wait) p.peak = Math.max(p.peak || 0, bid); p.live = { bid, ask: +q.ask_price, t: Date.now(), age: q.updated_at ? Date.now() - Date.parse(q.updated_at) : null }; try { OL.note(P.rec && P.rec.day, p, bid, +q.ask_price); } catch (e) {} // open-position price log, logging only (openlog.js)
-      if (p.sellQty) { const n = p.sellQty; p.sellQty = 0; if (Number.isInteger(n) && n >= 1 && n < p.qty) { row(p, bid, n, 'manual partial'); p.qty -= n; continue; } p.manual = true; }
+      if (p.sellQty) { const n = p.sellQty; p.sellQty = 0; if (Number.isInteger(n) && n >= 1 && n < p.qty) { row(p, bid, n, 'manual partial'); p.qty -= n; p.lim = null; continue; } p.manual = true; }
+      if (p.lim) { if (p.manual || due || !inSession) p.lim = null; else if (ML.sellHit(p.lim, bid, q.updated_at ? Date.parse(q.updated_at) : NaN, now0)) { const L = p.lim, n = Math.min(L.n, p.qty), lf = { limit: L.px, orderT: iso(L.t), waitS: Math.round((now0 - L.t) / 1000) }; p.lim = null; row(p, bid, n, 'limit sell'); Object.assign(mk.trades[mk.trades.length - 1], lf); if (n < p.qty) p.qty -= n; else mk.open = mk.open.filter(x => x !== p); continue; } } // LIMIT SELL (James 2026-12-10): fills at the bid once a fresh bid reaches his price; the 15:59 flat or a market close cancels it
       if (!p.manual && !due && !wait && g.on && !p.trailAt && g.mode === 'trail' && bid >= p.entryAsk * (1 + g.gain / 100)) { p.trailAt = Date.now(); p.trailArmBid = bid; } // +gain% ARMS the trailing stop, it does not sell (James 2026-11-27)
       const reason = p.manual ? 'manual' : due ? 'time' : (!g.on || wait) ? null : p.trailAt ? (bid <= p.peak * (1 - g.trail / 100) ? 'trail stop' : null) : g.mode === 'close' && bid >= p.entryAsk * (1 + g.gain / 100) ? 'guard target' : bid <= p.entryAsk * (1 - g.loss / 100) ? 'guard stop' : null;
-      if (reason) { row(p, bid, p.qty, reason); mk.open = mk.open.filter(x => x !== p); }
+      if (reason) { row(p, bid, p.qty, reason); if (p.lim) mk.trades[mk.trades.length - 1].limCancelled = p.lim.px; mk.open = mk.open.filter(x => x !== p); } // a guard or trail stop replaces a working sell order
+    }
+    for (const o of ords) { // LIMIT BUYS (James 2026-12-10): fill at the ask once a fresh ask is at or below his price; all of today's checks run again at the fill
+      if (o.st !== 'w') continue; const q = by[o.pk.inst]; if (q) { o.la = +q.ask_price; o.lb = +q.bid_price; }
+      const v = ML.buyStep(o, q, now0, e.min, inSession); if (v.expire) { o.st = 'x'; o.why = v.expire; o.endT = now0; continue; } if (v.fill == null) continue;
+      const res = await manualEnterB(cfg, o.sym, o.side, o.qty, '', { fill: { order: o, ask: v.fill, bid: +q.bid_price } }); o.endT = now0;
+      if (res && res.ok) { o.st = 'f'; o.fillPx = v.fill; } else { o.st = 'c'; o.why = (res && res.error) || 'refused at the fill'; }
     }
     if (!cfg.guest) { try { MA.log(mk, e.min, Engine.et, now0); } catch (err) { /* alerts are logging only */ } }
     if (lazy && mk.trades.length === n0) saveRecSoon(); else saveRec();
   } catch (err) { if (/\b429\b/.test(String(err && err.message))) MF.pausedUntil = Date.now() + 60000; /* never disturb another book; after a rate limit the 5 s loop rests, the 20 s tick carries on */ }
 }
 async function manageMan() { return manageManB(MANCFG); }
+function manLimitSell(sym, t0, n, px) { // James's book only: a working sell order on one open trade (p.lim); manageManB fills it
+  const mk = P.rec && P.rec.mank, p = mk && mk.open.find(x => x.sym === sym && String(x.t0) === String(t0));
+  if (!p) return { ok: false, error: 'that position is not open (it may have just closed)' };
+  if (!marketOpen(Date.now())) return { ok: false, error: 'market is closed' };
+  if (p.manual || p.sellQty) return { ok: false, error: 'that trade is being sold right now' };
+  n = n == null || n === '' ? p.qty : +n; if (!Number.isInteger(n) || n < 1 || n > p.qty) return { ok: false, error: 'contracts must be 1 to ' + p.qty };
+  const bad = ML.checkPx(px); if (bad) return { ok: false, error: bad };
+  p.lim = { px: +px, n, t: Date.now() }; saveRec(); slog('man_limit_sell', { sym, px: +px, n });
+  return { ok: true, px: +px, n, bid: p.live ? p.live.bid : null };
+}
+function manCancel(id, sym, t0) { // James's book only: cancel a working buy (id) or the sell order on one trade (sym + t0)
+  const mk = P.rec && P.rec.mank; if (!mk) return { ok: false, error: 'the journal is not loaded yet' };
+  if (id) { const o = (mk.orders || []).find(x => x.id === id); if (!o || o.st !== 'w') return { ok: false, error: 'that order is no longer working (it may have just filled)' }; o.st = 'c'; o.why = 'cancelled by you'; o.endT = Date.now(); saveRec(); return { ok: true }; }
+  const p = mk.open.find(x => x.sym === sym && String(x.t0) === String(t0)); if (!p || !p.lim) return { ok: false, error: 'no working sell order on that trade' };
+  p.lim = null; saveRec(); return { ok: true };
+}
 /* HOLD OVERNIGHT switch (James 2026-12-01). One open trade of James's manual book: on = keep it past 15:59 ET (only if it expires after today), off = sold at 15:59 ET as before. Off by default on every new trade. */
 function setHold(sym, t0, on) {
   const r = P.rec, mk = r && r.mank; sym = String(sym).toUpperCase();
@@ -1825,7 +1857,7 @@ function setHold(sym, t0, on) {
 const MAN_FAST_MS = process.env.MAN_FAST_MS === undefined ? 5000 : +process.env.MAN_FAST_MS || 0, MF = { n: 0, last: null, pausedUntil: 0 };
 async function fastMan() {
   const mk = P.rec && P.rec.mank, now = Date.now();
-  if (P.busy || !P.ctl.running || !S.connected || !mk || !mk.open.length || !marketOpen(now) || P.rec.day !== nowET().day) return;
+  if (P.busy || !P.ctl.running || !S.connected || !mk || !(mk.open.length || (mk.orders || []).some(o => o.st === 'w')) || !marketOpen(now) || P.rec.day !== nowET().day) return;
   if (!P.lastTick || now - P.lastTick > TICK_MS - 1500 || now < MF.pausedUntil) return;
   P.busy = true; P.busySince = now; P.stage = 'fastMan';
   try { await manageManB(MANCFG, true); MF.n++; MF.last = new Date().toISOString(); } catch (e) { /* the 20 s tick will retry */ } finally { P.busy = false; P.busySince = 0; P.stage = ''; }
@@ -2585,7 +2617,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && u.pathname === '/api/autoday') { const on = u.searchParams.get('on'); if (on !== '1' && on !== '0') return send(res, 400, { ok: false, error: 'on must be 1 or 0' }); if (!P.rec) return send(res, 503, { ok: false, error: 'no record for today yet' }); if (on === '1' && !AUTO_ON) return send(res, 200, { ok: false, error: 'auto trading is disabled on the server (AUTO_ON=0)' }); P.rec.autoOn = on === '1'; try { saveRec(); } catch (e) { slog('auto_day_save_error', { e: String((e && e.message) || e).slice(0, 80) }); } slog('auto_day', { on: P.rec.autoOn }); return send(res, 200, { ok: true, on: P.rec.autoOn, master: AUTO_ON }); }
     if (req.method === 'POST' && u.pathname === '/api/manguard') { const on = u.searchParams.get('on'); if (on !== '1' && on !== '0') return send(res, 400, { ok: false, error: 'on must be 1 or 0' }); P.manGuard = on === '1'; const ga = guardApply(u, P.manG); if (ga.error) return send(res, 400, { ok: false, error: ga.error }); P.manG = ga.g; try { await kset('man_guard', Object.assign({ on: P.manGuard, at: new Date().toISOString() }, P.manG)); } catch (e) { slog('man_guard_save_error', { e: String((e && e.message) || e).slice(0, 80) }); } slog('man_guard', { on: P.manGuard }); { const gc = guardCfg(MANCFG); return send(res, 200, { ok: true, on: P.manGuard, loss: gc.loss, gain: gc.gain, trail: gc.trail, mode: gc.mode }); } }
     if (req.method === 'POST' && u.pathname === '/api/hold') return send(res, 200, setHold(u.searchParams.get('sym') || '', u.searchParams.get('t0') || '', u.searchParams.get('on'))); // James's key only (the son and gf keys never get past the checks above)
-    if (req.method === 'POST' && u.pathname === '/api/ondemand') { const sy = (u.searchParams.get('sym') || '').toUpperCase(); if (!/^[A-Z.]{1,6}$/.test(sy)) return send(res, 400, { ok: false, error: 'bad symbol' }); return send(res, 200, await manualEnter(sy, (u.searchParams.get('side') || '').toLowerCase(), u.searchParams.get('qty'), u.searchParams.get('add') || '')); }
+    if (req.method === 'POST' && u.pathname === '/api/ondemand') { const sy = (u.searchParams.get('sym') || '').toUpperCase(); if (!/^[A-Z.]{1,6}$/.test(sy)) return send(res, 400, { ok: false, error: 'bad symbol' }); return send(res, 200, await manualEnter(sy, (u.searchParams.get('side') || '').toLowerCase(), u.searchParams.get('qty'), u.searchParams.get('add') || '', { limit: u.searchParams.get('limit'), inst: u.searchParams.get('inst') || '', quote: u.searchParams.get('quote') === '1' })); }
+    if (req.method === 'POST' && u.pathname === '/api/manlimit') { const sy = (u.searchParams.get('sym') || '').toUpperCase(); if (!/^[A-Z.]{1,6}$/.test(sy)) return send(res, 400, { ok: false, error: 'bad symbol' }); return send(res, 200, manLimitSell(sy, u.searchParams.get('t0') || '', u.searchParams.get('n'), u.searchParams.get('px'))); } // James's key only, like /api/hold
+    if (req.method === 'POST' && u.pathname === '/api/mancancel') return send(res, 200, manCancel(u.searchParams.get('id') || '', (u.searchParams.get('sym') || '').toUpperCase(), u.searchParams.get('t0') || ''));
     return send(res, 404, 'Not found', 'text/plain');
   } catch (e) { return send(res, 500, { error: String(e && e.message || e) }); }
 });
@@ -2598,7 +2632,7 @@ const GF_KEY = process.env.GF_KEY || '';
 const gfAuthed = (u, req) => !!GF_KEY && GF_KEY !== ADMIN_KEY && GF_KEY !== (process.env.SON_KEY || '') && (u.searchParams.get('key') === GF_KEY || req.headers['x-key'] === GF_KEY);
 function guardQ(u) { const q = {}; ['loss', 'gain', 'trail', 'mode'].forEach(k => { const v = u.searchParams.get(k); if (v !== null) q[k] = v; }); return q; }
 function guardApply(u, cur) { const q = guardQ(u), c = cleanGuard(q), bad = Object.keys(q).filter(k => c[k] === undefined); return bad.length ? { error: 'out of range or invalid: ' + bad.join(', ') + ' (loss 5-90, gain 10-1000, trail 5-60, mode trail or close)' } : { g: Object.assign({}, cur, c) }; }
-const openOut = o => ({ sym: o.sym, type: o.type, strike: o.strike, exp: o.exp, qty: o.qty, entryAsk: o.entryAsk, t0: o.t0, peak: o.peak || null, trail: !!o.trailAt, flat: o.flatMin, live: o.live || null, buys: o.lots ? o.lots.length : 1, hold: o.hold === true, from: o.heldFrom || null });
+const openOut = o => ({ lim: o.lim || null, sym: o.sym, type: o.type, strike: o.strike, exp: o.exp, qty: o.qty, entryAsk: o.entryAsk, t0: o.t0, peak: o.peak || null, trail: !!o.trailAt, flat: o.flatMin, live: o.live || null, buys: o.lots ? o.lots.length : 1, hold: o.hold === true, from: o.heldFrom || null });
 const closedOut = t => ({ sym: t.sym, type: t.type, strike: t.strike, qty: t.qty, entryT: t.entryT, exitT: t.exitT, entryAsk: t.entryAsk, exitBid: t.exitBid, pnl: t.pnl, reason: t.reason });
 function autoOut(r) { // James's page only: the auto book, its switch and why it last skipped something
   const k = (r && r.autok) || { open: [], trades: [], pnl: 0 };
@@ -2718,6 +2752,7 @@ function deckOut(cfg) { // one light payload per page poll (today only); history
   if (!cfg.guest) out.prePx = P.prePx || {}; // gamma strip before the open; James only, same data terms as lpx
   if (!cfg.guest) out.nextSess = P.nextSess || null; // the next trading day, for the "Hold overnight" label
   if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.closedOthers = deckClosedOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.orb2 = orb2Out(r); out.gfd = gfdOut(r); out.auto2 = auto2Out(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.sscv = { ssc2: sscOut(SSCP2), ssc3: sscOut(SSCP3), ssc3q: sscOut(SSCP3Q) }; out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'orb2k', 'gfdk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
+  if (!cfg.guest) out.ords = ((r && r.mank && r.mank.orders) || []).map(o => ({ id: o.id, sym: o.sym, type: o.pk.type, strike: o.pk.strike, qty: o.qty, limit: o.limit, t: o.t, st: o.st, fillPx: o.fillPx || null, why: o.why || '', bid: o.lb, ask: o.la })); // James's limit buys today, display only
   if (!cfg.guest) { out.al = manAlertsSafe(r && r.mank); } // display only: the manual-trade alerts for the top board
   return out;
 }

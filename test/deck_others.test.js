@@ -4,7 +4,8 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 const m = src.match(/function deckOthers\(r\) \{[\s\S]*?\r?\n\}/);
 assert.ok(m, 'deckOthers not found');
-const deckOthers = new Function(m[0] + '; return deckOthers;')();
+const ob = src.match(/const OTHER_BOOKS = [^\n]*/)[0];
+const deckOthers = new Function(ob + '\n' + m[0] + '; return deckOthers;')();
 const spread = (sym, creditNat, live) => ({ sym, ks: 742, kl: 744, t0: 1, creditNat, live });
 const out = deckOthers({ csk: { open: [
   spread('SPY', 0.19, { closeNat: 0.21, closeMid: 0.16, t: 5 }),

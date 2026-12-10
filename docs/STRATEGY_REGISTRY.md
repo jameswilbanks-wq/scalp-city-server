@@ -244,7 +244,7 @@ James asked whether the active strategies do meaningfully better on SPY or QQQ, 
 Entry, strikes, width, stop and slots are unchanged and still decided by the simulated book. The real layer only mirrors them with orders. One behavioural difference, approved as D2: real spreads near the money are closed at 15:40 ET instead of held to expiry. Off until `CSK_REAL_ON=1`.
 
 ## 2026-11-24 — MAN (on-demand order) is not a strategy
-Discretionary paper trades by James (call or put, SPY or QQQ, 1 to 3 contracts, same-day, buy at ask, sell at bid). No backtest, no edge claim, excluded from every strategy evaluation. Listed here so its trades are never mistaken for book results.
+Discretionary paper trades by James (call or put, SPY or QQQ, 1 to 3 contracts, same-day, buy at ask, sell at bid; since 2026-12-10 he can also set a price: a simulated limit order that fills only when the ask/bid reaches it). No backtest, no edge claim, excluded from every strategy evaluation. Listed here so its trades are never mistaken for book results.
 
 ## 2026-11-24 — PAUSED: X9, ORB, ORBN (James)
 No new entries (`X9_ON=0`, `ORB_ON=0`, `ORBN_ON=0` in Render env). Rules and journals unchanged; to be fixed or re-specified first. Resume only with James's yes.

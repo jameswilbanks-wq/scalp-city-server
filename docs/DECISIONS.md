@@ -713,3 +713,9 @@ Display only, no trading change. The server sends `books.roster` (`rosterOut`): 
 
 ### 2026-12-10, ORB exit grid and momentum-fade study bt66 frozen and built (James: "freeze and build and test")
 James asked for a test of the best ORB exit after ORB15 and ORB15-2 round-tripped open gains (ORB15 +105% peak, +15% at 10:48 ET). Found first: bt27 had already tested premium trails and locks and they lost, so a live trail was NOT built. Spec `docs/orb-exit-grid-study-spec.md` frozen with interpretations (section 8); harness, runner and test built, full suite 117/117. Nothing live changed. Next: James runs the local runner after 16:15 ET; result goes to EXPERIMENT_LOG, and any exit change needs his explicit yes.
+
+### 2026-12-10, Manual book: limit orders James prices himself (James: "is there a way to make buying and selling more like real where you pick the price you want and see if it gets accepted?" then "a", then "yes, build it")
+Option A (our own simulated limit orders) chosen over real orders on the Alpaca paper account. Same fill rule as Alpaca paper: a buy fills when a fresh ask (<= 30 s old) is at or below his price, at that ask; a sell when the bid reaches it, at that bid. Buy orders expire 15:55 ET; guard stops, trail and the 15:59 flat still sell first. All of today's limits run at placement and again at the fill; working buys hold their room. James's book only; bots, son and gf unchanged. Market stays the default. Spec `docs/manual-limit-orders-spec.md`. Known limit: mid-price orders fill less often than in real markets (no market-maker improvement, no queue).
+
+### 2026-12-10, Deck "Closed today" now lists other books' closed trades (James: "ORB15-2 isn't showing up in the closed today section")
+Display only. Adds the closed trades of AUTO v1a, v2, v3, Gamma switch, 9AM, ORB15, ORBN, ORB15-2, Gamma Fade, X9 and FP with a label. Not included: CSK, CDR, Sweep and the SPY scalpers (they keep their own cards).
