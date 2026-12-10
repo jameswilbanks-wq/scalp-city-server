@@ -360,10 +360,10 @@ bt53 baseline (current rules, P1 = every leg filled 0.02 worse than its bar clos
 bt53 filters (P1): F1 NOT SUPPORTED, F2 and F4 INCONCLUSIVE (survivors under 15 in holdout cells), F3 SUPPORTED by the frozen rule. READ THIS WITH CARE: every filtered set is still deeply negative (average -$7 to -$18 per condor, PF 0.05-0.43). The per-session figures rise only because a filter that drops trades drops losing trades while the baseline loses on average; per-trade averages barely move (F3 SPY train -17.73 against -17.20). So F3 'SUPPORTED' is an artefact of the pass rule on a losing baseline, not evidence of an edge. Lesson for future specs: compare filtered per-trade results against the baseline and against randomly removed trades, not per-session totals alone.
 Not modelled: knock-on effects of skipped trades, the live book's daily budget and correlation cap, quote staleness. Reading: with realistic bid/ask, the CDR rules lose money in both periods and both symbols, and none of the tested filters turns that around. No rule change proposed; any change needs its own spec and James's yes.
 
-## 2026-12-08 - bt56 profit targets (spec FROZEN, built, NOT yet run)
+## 2026-12-08 - bt56 profit targets (spec FROZEN, built; RESULT below, 2026-12-10)
 James, verbatim: "Run docs/profit-target-study-handoff.md. Read-only study, don't push until after the close." Spec `docs/profit-target-study-spec.md` frozen before any option data was read; `studies/study_profit_target.js`, runner `tools/run_profit_target_local.js` (local; James runs it with his data keys after 16:15 ET), `test/profit_target.test.js`. ORB15 (bt27 entries) and AUTO (signals rebuilt from cached bars, from 10:00 ET), 16 target variants each, 32 in all. The run path was smoke-tested on made-up data only. No result yet; no rule changed.
 
-## 2026-12-08 - bt57 AUTO trailing exits (spec FROZEN, built, NOT yet run)
+## 2026-12-08 - bt57 AUTO trailing exits (spec FROZEN, built; RESULT below, 2026-12-10)
 James: "if you notice several of the auto trades today have given back a good % of gains" then "yes, add that to tonights". Four trails added to the AUTO control exits, same trades and option bars as bt56, run by the same command. The four were first tried on 5 AUTO trades of 2026-12-08 (best looked: keep 70% from +15%, $68 to $132, in-sample). No rule changed.
 
 ## 2026-12-09 - Book stack forward log (forward paper, log only)
@@ -426,3 +426,11 @@ Spec `docs/live-path-exit-audit-spec.md` (FROZEN 2026-12-10). Run once on the se
 - ORB15 (6): live -$14.67/trade, avg peak +45%, worst -41%. Best replay A +30%/30% -$19.50 (worse). Spread in $0.09 (3.9% of mid), above the $0.01-$0.03 the backtests assumed.
 - ORB15-2 (2, one day): live +$491/trade, peaks +229%, kept 99%. Every replay lower.
 - Read: sample far too small for any exit change. Gap found: AUTO books are not in the path log, so this audit cannot cover them (AUTO-3 shadow paths exist in kv autosh3:*, outside this spec). Re-run monthly by James's say-so as a new dated key.
+
+## 2026-12-10 - bt56 + bt57 RESULT: no profit target or trail supported; the AUTO entries lose money on real option prices
+Run by James locally 2026-12-10 22:18Z (`node tools/run_profit_target_local.js run`); bt56 spec sha256 0e4d0404..., bt57 spec b0f8322b..., study 11f60758..., runner a8e70d83.... 453 dev + 217 confirmation sessions. ORB control gate PASSED (reproduced bt27 exactly). Skipped: ORB 4 (as bt66); AUTO 86 (79 premium over $400, 6 no usable entry price, 1 no option price). $ per contract, entry at the bar open, exits at bar closes (trade prices, not bid/ask).
+- ORB15 (bt56): control +$9.09 dev / +$8.78 conf per trade at $0.01 (+$18.08 / +$17.36 per day). All 16 targets ("add" = on top of the live exits, "replace" = instead of the 1.25R target; $10/$20/$30/$50/$100 and 10/25/50%) NOT SUPPORTED: every one is between -$1.12 and +$4.93 dev and -$6.87 to +$1.23 conf, all below control. Win rates rise to 43-80%, the average falls (same as bt27/bt66).
+- AUTO (bt56 control = AUTO exits on 4,625 trades): -$3.54 per trade dev (95% interval -$5.13 to -$1.99), -$5.01 conf (-$7.13 to -$2.68) at $0.01; -$23.40 and -$36.35 per trading day; at $0.03 -$7.54 / -$9.01 per trade. 26% winners, profit factor 0.77 / 0.73. The loss is significant in BOTH periods.
+- AUTO targets (bt56): all 16 NOT SUPPORTED. Best: add $10 (-$2.38 dev / -$3.61 conf) and add 10% (-$2.64 / -$3.59): they lose about $1 less per trade, still clearly negative.
+- AUTO trails (bt57): all four NOT SUPPORTED. keep 70% from +15% -$2.77 / -$4.59; keep 50% from +15% -$3.12 / -$4.53; keep 75% from +25% -$3.02 / -$4.49; keep 80% from +10% -$3.08 / -$4.17. Win rate 37-51%, still losing.
+- Read: no ORB15 exit change. For AUTO no exit tested turns it positive: the problem is the entries, not the exits (bt39 found the same on stock prices). bt68 (AUTO fade exits, frozen) can at best make AUTO lose less. kv bt56/bt57 not saved yet (James's say-so).
