@@ -434,3 +434,12 @@ Run by James locally 2026-12-10 22:18Z (`node tools/run_profit_target_local.js r
 - AUTO targets (bt56): all 16 NOT SUPPORTED. Best: add $10 (-$2.38 dev / -$3.61 conf) and add 10% (-$2.64 / -$3.59): they lose about $1 less per trade, still clearly negative.
 - AUTO trails (bt57): all four NOT SUPPORTED. keep 70% from +15% -$2.77 / -$4.59; keep 50% from +15% -$3.12 / -$4.53; keep 75% from +25% -$3.02 / -$4.49; keep 80% from +10% -$3.08 / -$4.17. Win rate 37-51%, still losing.
 - Read: no ORB15 exit change. For AUTO no exit tested turns it positive: the problem is the entries, not the exits (bt39 found the same on stock prices). bt68 (AUTO fade exits, frozen) can at best make AUTO lose less. kv bt56/bt57 not saved yet (James's say-so).
+
+## 2026-12-10 - bt68 RESULT: no AUTO exit change supported; fades help a little, AUTO still loses
+Spec `docs/auto-exit-grid-study-spec.md` (FROZEN 2026-12-10). Run by Claude 2026-12-10 23:47Z from bt56's cache only (`node tools/run_profit_target_local.js bt68`, commit 0988ea3); sha256 spec 0c4dea26..., study 750079ba..., runner 132d0593.... Same AUTO trades as bt56; control gate PASSED (L0 reproduced bt56's four AUTO cells exactly). Stated at the build: bt66 has D3 at 5/10/15 minutes and the spec said "D1-D5", so all three D3 lengths were run (9 variants, not 7).
+Pooled per trade at $0.01 / $0.03 (dev | conf at $0.01; per day; 95% interval of the difference to L0):
+- L0 (AUTO v3 exits): -$4.04 / -$8.04 (-$3.54 | -$5.01; -$27.54/day, interval of the average -$5.33 to -$2.77); 26% winners.
+- D1 two bars against: -$3.29 / -$7.29 (-$2.69 | -$4.47; -$22.48/day; difference +$0.24 to +$1.21). Best variant.
+- D2 through EMA9 -$3.62 (+$0.07 to +$0.79); D3 stall 5 min -$3.47 (+$0.05 to +$1.08); D3 10 min -$3.66 (+$0.10 to +$0.64); D3 15 min -$3.84 (+$0.02 to +$0.37); D4 RSI -$3.60 (-$0.09 to +$0.92); D5 volume -$3.94 (-$0.10 to +$0.28).
+- Removals: no break-even (= v2) -$4.34 (-$0.84 to +$0.23); no +50% give-back -$4.16 (-$0.71 to +$0.51). Both slightly worse than L0, not significantly: keep both.
+- Verdict: all 9 NOT SUPPORTED. Five fades pass criterion 2 (difference interval above zero: a real but small gain of $0.40-$0.75 per trade) but none is $5 better in every cell (criterion 1), none survives dropping its best 5 trades (criterion 3), and every variant still loses money. An exit cannot fix AUTO; see docs/auto-entry-ideas-2026-12-10.md. kv bt68 saved (compact).
