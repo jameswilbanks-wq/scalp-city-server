@@ -34,5 +34,10 @@ t('cap off (0) or a symbol outside the group is never blocked', () => {
 t('source guard: only the CSK entry check passes prio=true; every other book uses the reserve', () => {
   const calls = SRC.split('\n').filter(l => /corrCapBlocks\(r, s,/.test(l)); assert.strictEqual(calls.length, 6, 'six call sites'); assert.strictEqual(calls.filter(l => /, true\)/.test(l)).length, 1); assert.ok(calls.find(l => /, true\)/.test(l)).includes("'call spread:"));
 });
+t('CSK entry ignores manual positions in the cap (James 2026-12-09), other books still count them', () => {
+  const w = build(750, 1200), rec = { csk: { done: {}, open: [] }, mank: { open: [{ sym: 'SPY', entryAsk: 2.35, qty: 4 }] } };
+  assert.ok(w.corrCapBlocks(rec, 'SPY', 700, true), 'with the manual 4-lot $940 counted, +700 is over 1200'); assert.strictEqual(w.corrCapBlocks(rec, 'SPY', 700, true, true), null, 'ignored for CSK');
+  assert.ok(require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8').split(/\r?\n/).some(l => /corrCapBlocks\(r, s, addRisk, true, true\)/.test(l)), 'cskLook passes noManual');
+});
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.error('FAIL ' + n + '\n' + (e && e.stack || e)); process.exitCode = 1; } } console.log(pass + '/' + tests.length + ' passed'); })();
 assert.ok(require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8').includes('corrCapBlocks(r, sym, cost, !!same)'), 'a manual add to an open trade ignores the CSK reserve (prio), a new manual trade still sees it');

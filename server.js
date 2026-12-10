@@ -895,7 +895,7 @@ async function cskLook() {
       const sB = +a.bid_price, sA = +a.ask_price, lB = +b.bid_price, lA = +b.ask_price, nat = Math.round((sB - lA) * 100) / 100, mid = Math.round(((sB + sA) / 2 - (lB + lA) / 2) * 1000) / 1000;
       if (!(nat >= 0.03)) { logSignal(s, fake, px, 'skipped', 'call spread: credit under 3 cents at the bid/ask (' + nat.toFixed(2) + ', mid ' + mid.toFixed(2) + ')'); continue; }
       const width = lg.strike - sh.strike, addRisk = Math.max(0, width * 100 - nat * 100);
-      { const corr = corrCapBlocks(r, s, addRisk, true); if (corr) { logSignal(s, fake, px, 'skipped', 'call spread: would push ' + s + '-group open risk to $' + corr.next.toFixed(0) + ', over the $' + CORR_CAP_USD + ' correlation cap'); continue; } }
+      { const corr = corrCapBlocks(r, s, addRisk, true, true); /* noManual: James 2026-12-09 "1": CSK ignores his manual positions in the cap, as AUTO does */ if (corr) { logSignal(s, fake, px, 'skipped', 'call spread: would push ' + s + '-group open risk to $' + corr.next.toFixed(0) + ', over the $' + CORR_CAP_USD + ' correlation cap'); continue; } }
       r.csk.open.push({ sym: s, exp: today, ks: sh.strike, kl: lg.strike, instS: sh.id, instL: lg.id, t0: Date.now(), entryU: px, sBid: sB, sAsk: sA, lBid: lB, lAsk: lA, creditNat: nat, creditMid: mid, qAge: age, width, slot: slot.n });
       try { await cskRealEnter(r, r.csk.open[r.csk.open.length - 1]); } catch (err) { P.cskRealErr = String(err && err.message || err).slice(0, 120); }
       logSignal(s, fake, px, 'entered', 'sold call spread ' + sh.strike + '/' + lg.strike + ' exp ' + today + ' for $' + nat.toFixed(2) + ' at the bid/ask (mid $' + mid.toFixed(2) + ')');
