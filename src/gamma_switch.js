@@ -3,7 +3,7 @@
    Below the gamma flip: trade a confirmed wall break. Above it: trade the bounce off stacked walls. Signals come from the live book (book_auto.js). */
 'use strict';
 const B = require('./book_auto.js');
-const K = Object.freeze({ MAX_DAY: 10, FIRST: 585, LAST: 900, LATE: 955, ITM: 1, SPREAD: 0.02, PREM: 400, FILL_MS: 10000, STOP: 0.20, ARM: 0.10, FLOOR: 0.05, FLIP_MS: 5000, FEED_MS: 8000, FRESH_MS: 15000, STALE_MS: 180000, PAUSE_USD: -500, PAUSE_N: 100 });
+const K = Object.freeze({ MAX_DAY: 10, FIRST: 585, LAST: 900, LATE: 955, ITM: 1, SPREAD: 0.02, PREM: 400, FILL_MS: 10000, STOP: 0.20, ARM: 0.10, FLOOR: 0.05, FLIP_MS: 5000, FEED_MS: 8000, FRESH_MS: 15000, STALE_MS: 180000, PAUSE_USD: -500, PAUSE_N: 100, FLIP_MAX: 0.015 });
 const r2 = v => Math.round(v * 100) / 100;
 const book = r => { const k = r.gswk = r.gswk || { open: [], trades: [], pnl: 0 }; k.notes = k.notes || []; return k; };
 
@@ -11,6 +11,8 @@ const book = r => { const k = r.gswk = r.gswk || { open: [], trades: [], pnl: 0 
    so net gamma decides; when it disagrees with "below the flip = negative", the reading is unclear and nothing is traded. */
 function regime(g, price) {
   if (!g || !(price > 0) || !g.netUSD) return null;
+  /* PREP 2026-12-11 (not live until James approves): net gamma was negative on all 4 recorded days and the flip sat 1-5% away from the price (SPY 729-738 vs 702-709 on 12-11), so the book was always 'run' and the gamma side told us nothing. A flip farther than FLIP_MAX from the price, or none within the scan, is an unclear reading: no trade. */
+  if (!(g.flip > 0) || Math.abs(g.flip - price) / price > K.FLIP_MAX) return null;
   if (g.flip > 0 && (price < g.flip) !== (g.netUSD < 0)) return null;
   return g.netUSD < 0 ? 'run' : 'stall';
 }

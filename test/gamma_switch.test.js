@@ -8,7 +8,7 @@ const assert = require('assert'), G = require('../src/gamma_switch.js');
     pick: async () => ({ inst: 'i', strike: 700, exp: 'D', type: 'call', ask: 2.02, bid: 2.00 }), quotes: async () => ({ i: q }) });
   const syms = control => ({ SPY: { price: 700, control, walls: [] } });
   const brk = { sym: 'SPY', kind: 'EATEN', side: 'sellers', level: 699.9 }, stk = { sym: 'SPY', kind: 'STACK', side: 'buyers', level: 699.9 };
-  assert.deepStrictEqual([G.regime({ flip: 701, netUSD: -5 }, 700), G.regime({ flip: 699, netUSD: 5 }, 700), G.regime({ flip: null, netUSD: -5 }, 700), G.regime({ flip: 699, netUSD: -5 }, 700), G.regime(null, 700)], ['run', 'stall', 'run', null, null], 'flip and net gamma disagreeing is unclear');
+  assert.deepStrictEqual([G.regime({ flip: 701, netUSD: -5 }, 700), G.regime({ flip: 699, netUSD: 5 }, 700), G.regime({ flip: null, netUSD: -5 }, 700), G.regime({ flip: 699, netUSD: -5 }, 700), G.regime(null, 700), G.regime({ flip: 734.55, netUSD: -3.8e9 }, 704.94)], ['run', 'stall', null, null, null, null], 'flip and net gamma disagreeing is unclear');
   await x.onFeed(syms(0.6), [stk]); assert.strictEqual(x.pending('SPY'), null, 'below the flip a stack bounce is not traded');
   await x.onFeed(syms(0.6), [brk]); assert.strictEqual(x.pending('SPY').limit, 2.01);
   now += 11000; await x.tick(); assert.deepStrictEqual([r.gswk.open[0].entryAsk, r.gswk.open[0].fillIn], [2.02, 'market'], 'no taker: pays the ask, trade not skipped');
