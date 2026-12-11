@@ -37,11 +37,18 @@ function trades(from, to, skip) {
       for (const s of S.signals(today)) {
         if (s.skip) { skip(s.model + ': filter (' + s.skip.replace(/[0-9.]+/g, '#') + ')'); continue; }
         const u = S.underExit(today, s); if (u.skip) { skip(s.model + ': ' + u.skip); continue; }
-        out.push({ sym, day, model: s.model, s, u });
+        out.push({ sym, day, model: s.model, s, u, f: realFactor(sym, day, today) });
       }
     }
   }
   return { list: out, sessions: [...sess].sort() };
+}
+/* FIX 2026-12-11 (after the first run's control gate failed): harness_local/sig/cache holds DIVIDEND-ADJUSTED prices (adjustment 'all', SIP feed), e.g. SPY 2024-03-01 9:30 at 492.83 vs the real 508.98,
+   so strikes were picked from adjusted prices. A dividend adjustment scales a whole day by one factor, so signals, stops, targets and R are unchanged; only the strike needs the real price.
+   Factor = the real 9:30 open (bt56's unadjusted rawopen_<sym> cache) / the cached 9:30 open. A day without a real open is skipped ('no real price'). */
+const RAWOPEN = {}; function realFactor(sym, day, today) {
+  if (!RAWOPEN[sym]) { const f = path.join(REPO, 'harness_local', 'profit_target', 'cache', 'rawopen_' + sym + '.gz'); RAWOPEN[sym] = fs.existsSync(f) ? JSON.parse(zlib.gunzipSync(fs.readFileSync(f))) : {}; }
+  const raw = RAWOPEN[sym][day], b = today.find(x => x.min === 570); return raw > 0 && b && b.o > 0 ? raw / b.o : null;
 }
 function counter() { const o = {}; return { o, add: k => { o[k] = (o[k] || 0) + 1; } }; }
 function findCached(occ) { for (const d of READ_CACHES) { const f = path.join(d, occ + '.gz'); if (fs.existsSync(f)) return JSON.parse(zlib.gunzipSync(fs.readFileSync(f))); } return null; }
@@ -79,7 +86,7 @@ async function main(cmd) {
     for (const m of ['orb15'].concat(S.MODELS)) { const a = b.rB[m] || []; console.log('  ' + m.padEnd(10) + ' trades ' + String(a.length).padStart(5) + '  avg R ' + (a.length ? (a.reduce((s, v) => s + v, 0) / a.length).toFixed(3) : '-')); }
     return;
   }
-  const k = counter(), T = trades(A_FROM, A_TO, k.add), occs = [...new Set(T.list.map(t => S.occOf(t.sym, t.day, t.s.dir, t.s.bar.c)))], missing = occs.filter(o => !findCached(o));
+  const k = counter(), T = trades(A_FROM, A_TO, k.add), occs = [...new Set(T.list.filter(t => t.f).map(t => S.occOf(t.sym, t.day, t.s.dir, t.s.bar.c * t.f)))], missing = occs.filter(o => !findCached(o));
   if (cmd === 'check') {
     log('Layer A ' + A_FROM + ' to ' + A_TO + ': ' + T.sessions.length + ' sessions, ' + T.list.length + ' trades (incl. the ORB15 control), ' + occs.length + ' option contracts, ' + missing.length + ' not cached yet');
     const by = {}; T.list.forEach(t => { by[t.model] = (by[t.model] || 0) + 1; }); console.log('  trades by model: ' + JSON.stringify(by));
@@ -92,7 +99,8 @@ async function main(cmd) {
   }
   const rows = []; let n = 0;
   for (const t of T.list) {
-    const o = S.optTrade(t.s, t.u, await optBars(S.occOf(t.sym, t.day, t.s.dir, t.s.bar.c)));
+    if (!t.f) { k.add(t.model + ': no real price'); continue; }
+    const o = S.optTrade(t.s, t.u, await optBars(S.occOf(t.sym, t.day, t.s.dir, t.s.bar.c * t.f)));
     if (o.skip) k.add(t.model + ': ' + o.skip); else rows.push({ sym: t.sym, day: t.day, model: t.model, g: Math.round(o.g * 100) / 100, why: o.why, pin: o.pin });
     if (++n % 200 === 0) log(n + ' of ' + T.list.length + ' trades priced');
   }
@@ -100,6 +108,8 @@ async function main(cmd) {
   const sess = { dev: T.sessions.filter(d => d < '2026-01-01'), conf: T.sessions.filter(d => d >= '2026-01-01') };
   const analysis = S.analyze(rows, b.rB, sess);
   const out = { key: 'bt70', ranAt: new Date().toISOString(), sha256: { spec: sha('docs/orb15-2-backtest-spec.md'), study: sha('studies/study_orb15_2.js'), runner: sha('tools/run_orb15_2_local.js'), orb15b: sha('src/orb15b.js'), orb15: sha('src/orb15.js') }, sessions: { dev: sess.dev.length, conf: sess.conf.length, layerB: b.sessions }, skipped: k.o, layerBSkipped: b.skipped, analysis };
+  out.fix = 'strikes from real prices (dividend-adjusted cache corrected, 2026-12-11); first run (adjusted strikes) kept as bt70_run1_adjusted_strikes.json';
+  if (fs.existsSync(path.join(DIR, 'bt70.json')) && !fs.existsSync(path.join(DIR, 'bt70_run1_adjusted_strikes.json'))) fs.renameSync(path.join(DIR, 'bt70.json'), path.join(DIR, 'bt70_run1_adjusted_strikes.json'));
   fs.writeFileSync(path.join(DIR, 'bt70.json'), JSON.stringify(out)); fs.writeFileSync(path.join(DIR, 'rows.json'), JSON.stringify(rows));
   console.log('control gate (C0 vs bt27 L0 ' + S.BT27.avg01 + ' on ' + S.BT27.n + '): C0 ' + analysis.gate.avg01 + ' on ' + analysis.gate.n + ' -> ' + (analysis.gate.ok ? 'OK' : 'FAILED, treat results as unverified'));
   for (const m of ['orb15'].concat(S.MODELS)) { const a = analysis.results[m]; console.log(m.padEnd(10) + a.verdict.padEnd(15) + 'n ' + a.pooled01.n + '  $/trade ' + a.pooled01.avg + ' / ' + a.pooled03.avg + '  dev ' + a.dev01.avg + ' (' + a.dev01.n + ')  conf ' + a.conf01.avg + ' (' + a.conf01.n + ')  per day ' + a.pooled01.perDay + '  ci ' + JSON.stringify(a.ci993) + '  win ' + a.pooled01.win + '%  drop5 ' + a.pooled01.dropBest5 + '  layerB R ' + a.layerB.avgR + ' (' + a.layerB.n + ')'); }
