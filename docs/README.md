@@ -16,6 +16,7 @@ Start with the core records, in order. Everything else is opened as the task nee
 | `orb15-2-backtest-spec.md` | bt70 (frozen 2026-12-10): ORB15-2's six live entry models on real option prices 2024-2026 (plus underlying R 2016-2023), each and as a book, vs ORB15 |
 | `auto-entry-ideas-2026-12-10.md` | IDEAS ONLY (James: "give me ideas for better entries to save for later"): nine AUTO entry ideas, cheapest first; none tested |
 | `live-path-exit-audit-spec.md` | bt69 (frozen 2026-12-10): descriptive audit of live trades on the logged bid/ask paths (kv path:*) |
+| `FUTURE.md` | Backlog of ideas James wants built later (not approved to build): day-type book selector (2026-12-11) |
 | `orb-exit-grid-study-spec.md` | bt66: ORB15 option-exit grid (arm x give-back trails, fixed takes, half-sales) and momentum-fade exits vs the live exits (frozen 2026-12-10); runner `tools/run_orb_exit_grid_local.js` |
 | `profit-target-study-spec.md` | bt56: profit targets vs current ORB15 and AUTO exits (frozen 2026-12-08); brief in `profit-target-study-handoff.md` |
 | `auto-trail-study-spec.md` | bt57: tighter trailing exits for AUTO (frozen 2026-12-08) |
