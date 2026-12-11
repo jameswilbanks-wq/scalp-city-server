@@ -312,7 +312,7 @@ Live-book rules, built on James's "build both"; AUTO unchanged. Rules: `auto-v2-
 Live-reacting book on the gamma side and the live order book. Rules and pause: docs/gamma-switch-proposal.md. No backtest exists (the live book has no history). Journal `gswk`, kv `gswitch`.
 
 ## AUTO v1a (paper, forward only, from 2026-12-09)
-AUTO entries with +$50 take, -$10 cut and a +$150 daily shut-off. Journal `auto1ak`. See DECISIONS 2026-12-08.
+Since 2026-12-10: AUTO v1's entries and exits plus bt68's "two bars against" exit (once the option bid is up 20%+, sell after two finished 1-minute closes against the trade). No daily shut-off. Compared head to head with AUTO v1 (`autok`). Backtest (bt68): -$3.29 vs v1's -$4.04 per trade, still a loss, NOT SUPPORTED. Journal `auto1ak`. See DECISIONS 2026-12-10. Before: +$50 take, -$10 cut, +$150 daily shut-off (2026-12-08 to 2026-12-10).
 
 ## 9AM sweep book `9am` (paper, forward only, from 2026-12-09 pushed after the close)
 First-hour (09:30-10:30 ET) range sweep then displacement, both directions, SPY and QQQ. Rules and entry/stop/target: docs/9am-spec-DRAFT.md. Journal `am9k`. Study bt58 (docs/am9-study-spec.md): NOT SUPPORTED on 2021-2026 underlying prices (see EXPERIMENT_LOG). Not in the correlation cap. Off switch `AM9=0`.

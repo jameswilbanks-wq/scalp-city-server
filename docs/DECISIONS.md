@@ -724,3 +724,10 @@ Display only. Adds the closed trades of AUTO v1a, v2, v3, Gamma switch, 9AM, ORB
 James, to "add the AUTO books to the path log?" and "re-run bt69?": "2. yes 3. yes".
 - src/auto_live.js (AUTO, AUTO-1a, AUTO-2), src/book_auto.js (AUTO-3), src/gamma_switch.js (GSW) now call openlog.note on each quote they already fetch. LOGGING ONLY: no extra API call, no decision reads it; failures swallowed. openlog MAX_POS 60 -> 120 per day. AM9 not added (not asked).
 - server.js bt69 hook: every 28 days (kv bt69last) it writes a new dated row bt69:YYYY-MM-DD over sessions before the run day; never overwrites. First automatic run on or after 2027-01-07. Spec unchanged (frozen); "re-run monthly by James's say-so" is now that standing yes.
+
+## 2026-12-10 - AUTO v1a: James's exits out, bt68's two-bar exit in; compared with AUTO v1
+James: "can we impliment this one Sell when the stock moves against you two bars in a row ... remove all the exit strategies i made up for auto v1a and let's add this exit for auto v1a. we will keep auto v1 as is and compare the two as they both trade the same", then "keep v1 as is. for v1a drop my 50 take and -10 cut. keep v1s exits and add the two bar exit" and "Remove it" (the +$150 daily shut-off).
+- src/auto_1a.js: the +$50 take, -$10 cut and +$150 gate are removed; new exit = bt68 D1. server.js wires it with the ticker's finished 1-minute bars (P.bars). AUTO v1 (`autok`) unchanged.
+- Evidence (bt68, backtest only): -$3.29 vs -$4.04 per trade, difference +$0.24 to +$1.21; still a loss, NOT SUPPORTED. This is a forward paper comparison, not a proven improvement.
+- Stated limits: the books will not trade exactly the same: each allows one open trade per ticker and waits 15 minutes after an exit, so a different exit can shift later entries; v1a also keeps its own open-risk cap. Live checks the +20% on the current bid, the backtest on the bar's option close.
+- Deck: the v1a Books card no longer shows the $150 goal bar.
