@@ -760,3 +760,6 @@ Gamma switch: option A, FLIP_MAX 1.5% (src/gamma_switch.js regime): a flip farth
 
 ## 2026-12-11 - Iron condor (CDR) PAUSED (James: "can we pause/retire iron condor")
 Paused with the Render env var CDR_ON=0 (reversible: delete it or set 1; no code change). The Books page lists it as paused. Not retired in code: the journal, tests and docs stay. Say "retire" if you want it removed from the roster for good (like FP).
+
+## 2026-12-11 - All four scalper books PAUSED (James: "also pause all the ones that say scalper")
+SPY scalper, SPY scalper v2, SPY scalper v3 and QQQ scalper v3 paused with the Render env var SPYSCALP=0 (the master switch for all four; reversible: delete it or set 1). No code change; journals stay. The Books page lists them as paused.
