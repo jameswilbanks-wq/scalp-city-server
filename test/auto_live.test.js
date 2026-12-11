@@ -45,7 +45,7 @@ t('the first reading of the day never triggers; a NEW direction buys exactly one
   const h = harness({ rec: { autoOn: true } });
   await h.pass(600, { SPY: up(5) }); assert.strictEqual(h.rec.autok.open.length, 0, 'already pointing up at the first look');
   await h.pass(601, { SPY: flatRow }); await h.pass(602, { SPY: up(4) });
-  const p = h.rec.autok.open[0]; assert.ok(p); assert.strictEqual(p.qty, 1); assert.strictEqual(p.type, 'call'); assert.strictEqual(p.flatMin, 974); assert.strictEqual(h.picks[0][3], 400, 'premium cap'); assert.strictEqual(h.logs[0][1].trig, 'auto');
+  const p = h.rec.autok.open[0]; assert.ok(p); assert.strictEqual(p.qty, 1); assert.strictEqual(p.type, 'call'); assert.strictEqual(p.flatMin, 974); assert.strictEqual(h.picks[0][3], Infinity, 'no premium cap (James 2026-12-10, paper testing)'); assert.strictEqual(h.logs[0][1].trig, 'auto');
   await h.pass(603, { SPY: up(4) }); await h.pass(602, { SPY: up(4) }); assert.strictEqual(h.rec.autok.open.length, 1); assert.strictEqual(h.picks.length, 1);
 });
 t('a down trigger buys a put; stale, stretched or old rows are ignored', async () => {

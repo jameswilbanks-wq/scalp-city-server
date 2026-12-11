@@ -18,7 +18,28 @@ Approved limits and suspension rules. Strategy mechanics are in STRATEGY_REGISTR
 - Max spread cost 10%.
 - **Open issue:** a SPY 0DTE contract typically costs ~$115-230 and a $2-wide spread risks up to $200 — these per-contract/per-spread costs already approach or exceed the planned $150 cap, so the cap needs revisiting before live, not just activating as-is.
 
-## Correlation-aware exposure cap across books (added 2026-11-14, $500 confirmed by James same day)
+## Paper testing: bot $ limits removed (James 2026-12-10, until live)
+
+James: "since we are in data gathering mode and testing mode let's remove all the limits each bot has so that no trade is prevented from executing due to some $ limit we have set. we will set the $ limits later when we go live." He chose: max option price caps, combined open-risk caps, total-loss pauses, CDR's per-trade and daily budget; bots only. **Restore (or set live values) before any live trading.**
+
+| Book | Limit removed | Was | Where (restore here) |
+|---|---|---|---|
+| AUTO v1, v1a, v2 | max option price (pick + skip) | $400 (`auto_rules.K.MAX_PREM`, kept for the studies) | `src/auto_live.js` pick call and the removed `cost > R.K.MAX_PREM` skip |
+| AUTO v1 | SPY/QQQ open-risk cap | $500 (`corrCapBlocks`) | `server.js` `const AUTO = AutoLive.create(... corrBlocks` |
+| AUTO v1a, v2 | own open-risk cap | $500 each | `server.js` AUTO1A / AUTO2 `corrBlocks` |
+| AUTO v3 | max option price | $400 (`K.PREM`) | `src/book_auto.js` `d.pick` |
+| 9AM | max option price | $400 (`K.PREM`) | `src/am9.js` `d.pick` |
+| Gamma switch | max option price; total-loss pause | $400; pause at -$500 total or losing on average after 100 trades | `src/gamma_switch.js` `d.pick` and the trade-close line (`K.PAUSE_USD`, `K.PAUSE_N` kept) |
+| Gamma Fade | max option price; total-loss pause | $400; same pause | `server.js` `gfdLook` pick (`GFD.PREM`) and close line (`GFD.PAUSE_USD`, `GFD.PAUSE_N` kept) |
+| ORB15, ORB15-2 | max option price | $250 (`CFG.maxPrem` via a 0 argument) | `server.js` ORB / ORB2 `pickContract(..., Infinity)` |
+| Main bot (Sweep) | max option price; open-risk cap | $250 ($600 extended hours, `EXT_MAXPREM`); $500 | `server.js` main tick `pickContract` and its `corrCapBlocks` line |
+| CSK | open-risk cap | $500 | `server.js` cskLook |
+| Iron condor (CDR) | per-condor risk; daily budget; open-risk cap | $200 (`CDR.tradeMax`); $400 (`CDR.dailyMax`); $500 | `server.js` cdrLook |
+| X9, FP (paused/retired) | max option price; open-risk cap | $250; $500 | `server.js` x9Look / fpLook |
+
+Kept: every daily loss stop (AUTO v3 -$100, 9AM -$150, CDR $280 of losses, SPY scalpers -$40, main bot -$50 when `ENFORCE_LIMITS=1`), trade-count limits, every per-trade exit, the real-order day limits (`CSK_REAL_DAYLIMIT`, `CDR_REAL_DAYLIMIT`), the shadow logs' caps, and ORBN's $150 cap (ORBN is paused). Manual book: its $500 SPY/QQQ cap stays but now counts only James's own manual trades (`manCapBlocks`); bots and the CSK reserve no longer count against it. Manual max cost / max premium unchanged. `ORB_CAP` (env, off) still gates ORB15's old cap.
+
+## Correlation-aware exposure cap across books (added 2026-11-14, $500 confirmed by James same day; bots exempt since 2026-12-10, see above)
 
 Each book below caps its own risk, but before 2026-11-14 nothing capped the *combined* open risk when several books are open on the same correlated symbols at once (SPY and QQQ move together). `server.js` now sums estimated max-loss dollars across sweep/ORB/X9/FP (long single-leg premium) + CSK (credit-spread width minus credit) + CDR (its own pre-computed risk) for symbols in `CORR_GROUPS` (default `SPY,QQQ`), and skips any new entry in any book that would push that group's combined open risk over `CORR_CAP_USD`.
 

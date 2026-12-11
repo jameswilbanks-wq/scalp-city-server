@@ -96,11 +96,11 @@ function create(d) {
       const side = c.side === 1 ? 'call' : 'put', tag = c.sym + ' ' + side;
       const why = offWhy(r, early) || blocked(dayState(k, d.minOf), c.sym, d.minOf(d.now())); if (why) { note(k, tag + ': skipped, ' + why); continue; }
       const no = d.gate && d.gate(c.sym, c.side); if (no) { note(k, tag + ': skipped, ' + no); continue; }
-      let pk; try { pk = await d.pick(c.sym, c.side, c.price, R.K.MAX_PREM); } catch (e) { pk = { why: 'could not load option data' }; }
+      let pk; try { pk = await d.pick(c.sym, c.side, c.price, Infinity /* James 2026-12-10: no price cap while paper testing; R.K.MAX_PREM stays for the studies */); } catch (e) { pk = { why: 'could not load option data' }; }
       if (pk.why) { note(k, tag + ': skipped, ' + pk.why); continue; }
       if (pk.exp !== r.day) { note(k, tag + ': skipped, no same-day option (nearest expires ' + pk.exp + ')'); continue; } // the shared picker returns the nearest listed expiry, which is not always today
       const cost = r2(pk.ask * 100);
-      if (cost > R.K.MAX_PREM) { note(k, tag + ': skipped, costs $' + cost.toFixed(0) + ', over the $' + R.K.MAX_PREM + ' limit'); continue; }
+      
       const now = d.now(), m = d.minOf(now), late = d.rec() !== r ? 'the day changed' : offWhy(r, early) || blocked(dayState(k, d.minOf), c.sym, m) || (!inWindow(m, early, H) ? 'too late in the day' : null); // everything is checked again after the wait for the option quote
       if (late) { note(k, tag + ': skipped, ' + late); continue; }
       const corr = d.corrBlocks(r, c.sym, cost); if (corr) { note(k, tag + ': skipped, SPY/QQQ open risk would be $' + corr.next.toFixed(0) + ', over the combined cap'); continue; }

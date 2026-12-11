@@ -36,7 +36,7 @@ function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, gex(sym) 
         if (!reg) { note(k, c.sym + ': no clear gamma reading'); continue; }
         if (!allowed(reg, c.kind) || why(r, k, c.sym, d.now()) || !B.agrees(x.control, dir)) continue;
         if (B.stack(x, dir === 1 ? 'sellers' : 'buyers')) { note(k, tag + ': skipped, a stack of walls is in the way'); continue; }
-        let pk; try { pk = await d.pick(c.sym, dir, x.price - dir * K.ITM, K.PREM); } catch (e) { pk = { why: 'could not load option data' }; }
+        let pk; try { pk = await d.pick(c.sym, dir, x.price - dir * K.ITM, Infinity /* James 2026-12-10: no price cap while paper testing */); } catch (e) { pk = { why: 'could not load option data' }; }
         if (pk.why) { note(k, tag + ': skipped, ' + pk.why); continue; }
         if (pk.exp !== r.day) { note(k, tag + ': skipped, no same-day option'); continue; }
         if (pk.ask - pk.bid > K.SPREAD + 1e-9) { note(k, tag + ': skipped, bid-ask over 2 cents'); continue; }
@@ -86,7 +86,7 @@ function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, gex(sym) 
         const pnl = r2((q.bid - p.entryAsk) * 100);
         k.trades.push({ sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, qty: 1, entryT: new Date(p.t0).toISOString(), entryAsk: p.entryAsk, signalAsk: p.signalAsk, fillIn: p.fillIn, exitT: new Date(now).toISOString(), exitBid: q.bid, exitAsk: q.ask, pnl, peakBid: p.peak, reason, inst: p.inst, trig: 'gsw', kind: p.kind, level: p.level, reg: p.reg, flip: p.flip, exitQAge: q.age });
         k.pnl = r2(k.pnl + pnl); k.open = k.open.filter(x => x !== p); delete against[p.sym + p.t0];
-        const st = d.state(); if (st) { st.n++; st.pnl = r2(st.pnl + pnl); if (st.pnl <= K.PAUSE_USD) st.paused = 'down $500 in total'; else if (st.n >= K.PAUSE_N && st.pnl < 0) st.paused = 'losing on average after 100 trades'; d.saveState(); }
+        const st = d.state(); if (st) { st.n++; st.pnl = r2(st.pnl + pnl); /* total-loss pause removed James 2026-12-10 (paper testing) */ d.saveState(); }
       }
       d.save();
     } finally { busy = false; }

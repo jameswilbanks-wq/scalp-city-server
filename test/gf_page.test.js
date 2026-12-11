@@ -44,7 +44,7 @@ t('a GF_KEY that repeats the son or admin key, or is empty, is ignored', async (
   assert.ok(!/console\.log\([^)]*GF_KEY|slog\([^)]*GF_KEY|send\([^)]*GF_KEY/.test(SRC), 'the key is never logged or returned');
 });
 
-const CODE = ['const USE_ALPACA = false;', fn('contractMismatch'), line('const MAN_ON'),line('const MANCFG'), ...['corrGroupOpenRiskUSD', 'cskReservedUSD', 'manGuardOn', 'cleanGuard', 'guardCfg', 'corrCapBlocks', 'manualEnter', 'mergeLot', 'heldPick', 'manualEnterB','manualEnterSon', 'manualEnterGf', 'manageMan', 'manageManB', 'manageSon', 'manageGf', 'manualCloseBook'].map(fn), "const MANUAL_BOOKS = { man: ['mank', manageMan], son: ['sonk', manageSon], gf: ['gfk', manageGf] };"].join('\n');
+const CODE = ['const USE_ALPACA = false;', fn('contractMismatch'), line('const MAN_ON'),line('const MANCFG'), ...['corrGroupOpenRiskUSD', 'cskReservedUSD', 'manGuardOn', 'cleanGuard', 'guardCfg', 'corrCapBlocks', 'manCapBlocks', 'manualEnter', 'mergeLot', 'heldPick', 'manualEnterB','manualEnterSon', 'manualEnterGf', 'manageMan', 'manageManB', 'manageSon', 'manageGf', 'manualCloseBook'].map(fn), "const MANUAL_BOOKS = { man: ['mank', manageMan], son: ['sonk', manageSon], gf: ['gfk', manageGf] };"].join('\n');
 function book() {
   const env = { bid: 2.0, ask: 2.1, min: 700 }, sig = [], P = { busy: false, info: { SPY: { bar: { c: 710, t: Date.now() - 30000 } } }, rec: { shut: '', csk: { done: {}, open: [] }, x9k: { open: [] }, orbk: { open: [] } } };
   const pick = async (sym, dir) => ({ qAge: 1, inst: 'o-' + sym + '-' + dir,strike: 710, exp: '2026-11-30', type: dir > 0 ? 'call' : 'put', ask: env.ask, bid: env.bid });

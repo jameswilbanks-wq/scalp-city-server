@@ -37,8 +37,8 @@ t('exits: target +30%, stop -20%, floor after +10%, 15:30 flat, nothing in betwe
   x = await run(1.19); assert.strictEqual(x.rec.gfdk.trades[0].reason, 'stop'); x = await run(1.55, { peak: 1.7 }); assert.strictEqual(x.rec.gfdk.trades[0].reason, 'floor'); x = await run(1.6, { peak: 1.7 }); assert.strictEqual(x.rec.gfdk.trades.length, 0, 'still above +5%');
   x = await run(1.45, { peak: 1.5 }); assert.strictEqual(x.rec.gfdk.trades.length, 0, 'never armed, not at the stop'); x = await run(1.5, { min: 930 }); assert.strictEqual(x.rec.gfdk.trades[0].reason, 'eod'); x = await run(1.96, { qt: Date.now() - 400000 }); assert.strictEqual(x.rec.gfdk.trades.length, 0, 'stale quote');
 });
-t('pause: down $500 in total, or an average below zero after 100 trades', async () => {
-  let x = await run(1.19, { pnl: -480 }); assert.ok(/^down \$/.test(x.st.paused), x.st.paused); x = await run(1.96, { n: 99, pnl: -100 }); assert.ok(/average below zero after 100/.test(x.st.paused), x.st.paused); x = await run(1.96, { n: 5, pnl: 10 }); assert.strictEqual(x.st.paused, '');
+t('no total-loss pause (James 2026-12-10, paper testing): down $500, or losing on average after 100 trades, no longer pauses; n and pnl still counted', async () => {
+  let x = await run(1.19, { pnl: -480 }); assert.strictEqual(x.st.paused, ''); assert.ok(x.st.pnl < -480); x = await run(1.96, { n: 99, pnl: -100 }); assert.strictEqual(x.st.paused, ''); assert.strictEqual(x.st.n, 100); x = await run(1.96, { n: 5, pnl: 10 }); assert.strictEqual(x.st.paused, '');
 });
 t('wiring: James-only payload and card, Books-page card, tick call in its own try/catch, open-position count, signal check is the module, display-only functions, Moomoo/broker order code absent', () => {
   assert.ok(/if\(!GUEST\)\{autoScore\(\);cskScore\(\);orbScore\(\);orb2Score\(\);gfdScore\(\);auto2Score\(\);runTotals\(\)\}/.test(HTML)); assert.ok(/id="gfdScore"/.test(HTML) && ['gdTotal', 'gdOpen', 'gdReal', 'gdWin', 'gdLv', 'gdList', 'gdState'].every(i => HTML.includes('id="' + i + '"')));

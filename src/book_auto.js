@@ -75,7 +75,7 @@ function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, latest(sy
       if (why3(r, k, d.now()) || !agrees(feed.syms[c.sym].control, dir)) return;
       if (stack(feed.syms[c.sym], dir === 1 ? 'sellers' : 'buyers')) { note(k, tag + ': skipped, a stack of walls is in the way'); return; }
       let u = feed.syms[c.sym].price; try { const q = (await d.latest([c.sym]))[c.sym]; if (q && d.now() - q.t <= 20000) u = q.p; } catch (e) { /* the book price is used */ }
-      let pk; try { pk = await d.pick(c.sym, dir, u - dir * K.ITM, K.PREM); } catch (e) { pk = { why: 'could not load option data' }; }
+      let pk; try { pk = await d.pick(c.sym, dir, u - dir * K.ITM, Infinity /* James 2026-12-10: no price cap while paper testing */); } catch (e) { pk = { why: 'could not load option data' }; }
       if (pk.why) { note(k, tag + ': skipped, ' + pk.why); return; }
       if (pk.exp !== r.day) { note(k, tag + ': skipped, no same-day option'); return; }
       if (pk.ask - pk.bid > K.SPREAD + 1e-9) { note(k, tag + ': skipped, bid-ask over 2 cents'); return; }

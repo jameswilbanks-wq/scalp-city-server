@@ -731,3 +731,8 @@ James: "can we impliment this one Sell when the stock moves against you two bars
 - Evidence (bt68, backtest only): -$3.29 vs -$4.04 per trade, difference +$0.24 to +$1.21; still a loss, NOT SUPPORTED. This is a forward paper comparison, not a proven improvement.
 - Stated limits: the books will not trade exactly the same: each allows one open trade per ticker and waits 15 minutes after an exit, so a different exit can shift later entries; v1a also keeps its own open-risk cap. Live checks the +20% on the current bid, the backtest on the bar's option close.
 - Deck: the v1a Books card no longer shows the $150 goal bar.
+
+## 2026-12-10 - Bot $ limits removed for paper testing
+James: "since we are in data gathering mode and testing mode let's remove all the limits each bot has so that no trade is prevented from executing due to some $ limit we have set. we will set the $ limits later when we go live." Choices (asked): max option price caps, combined open-risk caps, total-loss pauses; bots only; manual cap counts only his own manual trades; CDR's $200/trade and $400/day removed too. Daily loss stops kept (not chosen).
+Full list with old values and restore points: RISK_POLICY.md "Paper testing: bot $ limits removed".
+Effects stated: with no price cap every bot buys the strike nearest its target even when it costs more (before, a costly strike was skipped or a cheaper one picked), so AUTO's forward trades no longer match bt56/bt68, which skipped 79 trades over $400. Gamma switch and Gamma Fade were not paused at the change (GSW -$139 over 20 trades, GFD +$3 over 1).

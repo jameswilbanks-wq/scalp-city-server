@@ -20,6 +20,6 @@ const assert = require('assert'), G = require('../src/gamma_switch.js');
   q = { bid_price: '2.25', ask_price: '2.27' }; now += 2000; await x.tick(); assert.strictEqual(r.gswk.open.length, 1);
   q = { bid_price: '2.10', ask_price: '2.12' }; now += 2000; await x.tick(); assert.strictEqual(r.gswk.trades[1].reason, 'locked');
   st.pnl = -499; await x.onFeed(syms(0.6), [stk]); q = { bid_price: '1.99', ask_price: '2.01' }; now += 2000; await x.tick(); q = { bid_price: '1.50', ask_price: '1.52' }; now += 2000; await x.tick();
-  assert.strictEqual(r.gswk.trades[2].reason, 'stop'); assert.ok(st.paused); await x.onFeed(syms(0.6), [stk]); assert.strictEqual(x.pending('SPY'), null, 'paused');
+  assert.strictEqual(r.gswk.trades[2].reason, 'stop'); assert.ok(!st.paused, 'no total-loss pause (James 2026-12-10, paper testing)');
   console.log('gamma switch: all passed');
 })().catch(e => { console.error(e); process.exit(1); });

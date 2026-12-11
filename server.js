@@ -441,6 +441,11 @@ function cskReservedUSD(rec) {
   let n = 0; for (const sl of slots) if (e.min < sl.min + 20) for (const sy of CSK.syms) if (CORR_GROUPS.includes(sy) && !done[sy + sl.tag]) n++;
   return n * Math.max(0, CSK.width * 100 - 40);
 }
+function manCapBlocks(book, sym, add) { // manual book only (James 2026-12-10): its own open trades in the SPY/QQQ group
+  if (!CORR_CAP_USD || !CORR_GROUPS.includes(sym)) return null;
+  const cur = ((book && book.open) || []).filter(p => CORR_GROUPS.includes(p.sym)).reduce((t, p) => t + (p.entryAsk || 0) * 100 * (p.qty || 1), 0), next = Math.round((cur + (add || 0)) * 100) / 100;
+  return next > CORR_CAP_USD ? { cur, next } : null;
+}
 function corrCapBlocks(rec, sym, addRiskUSD, prio, noManual) { // noManual: James 2026-12-02, AUTO ignores his manual trades in the cap ("not allow my manual orders to stop any trigger of an auto order")
   if (!CORR_CAP_USD || !CORR_GROUPS.includes(sym)) return null;
   const cur = corrGroupOpenRiskUSD(rec, noManual) + (prio ? 0 : cskReservedUSD(rec)), next = Math.round((cur + (addRiskUSD || 0)) * 100) / 100;
@@ -793,7 +798,7 @@ async function orbLook() {
     if (!sig || r.orbk.done[s]) continue;
     r.orbk.done[s] = true; // one per symbol per day, taken or skipped
     if (Date.now() - (inf.bar.t + 60000) > 150000) { logSignal(s, sig, inf.bar.c, 'skipped', 'orb5 signal was more than 2 minutes old when seen'); continue; }
-    let pk; try { pk = await pickContract(s, sig.dir, inf.bar.c, 0); } catch (e) { pk = { why: 'could not load option data (' + ((e && e.code) || 'error') + ')' }; }
+    let pk; try { pk = await pickContract(s, sig.dir, inf.bar.c, Infinity /* James 2026-12-10: no $ caps on bots while paper testing */); } catch (e) { pk = { why: 'could not load option data (' + ((e && e.code) || 'error') + ')' }; }
     if (pk.why) { logSignal(s, sig, inf.bar.c, 'skipped', 'orb5: ' + pk.why); continue; }
     { const corr = ORB_CAP_ON ? corrCapBlocks(r, s, (pk.ask || 0) * 100 * ORB_QTY) : null; if (corr) { logSignal(s, sig, inf.bar.c, 'skipped', 'orb5: would push ' + s + '-group open risk to $' + corr.next.toFixed(0) + ', over the $' + CORR_CAP_USD + ' correlation cap'); continue; } }
     const risk = Math.abs(inf.bar.c - sig.stopPx);
@@ -888,7 +893,7 @@ async function orb2Look() {
       if (c.why) { logSignal(s, lsig, inf.bar.c, 'skipped', 'orb15-2 ' + c.model + ': ' + c.why); continue; }
       if (Date.now() - (inf.bar.t + 60000) > 150000) { logSignal(s, lsig, inf.bar.c, 'skipped', 'orb15-2 ' + c.model + ' signal was more than 2 minutes old when seen'); continue; }
       const risk = Math.abs(inf.bar.c - sig.stopPx); if (!(risk > 0.0001 * inf.bar.c) || (sig.dir > 0 ? sig.stopPx >= inf.bar.c : sig.stopPx <= inf.bar.c)) { logSignal(s, lsig, inf.bar.c, 'skipped', 'orb15-2 ' + c.model + ': no usable stop distance'); continue; }
-      let pk; try { pk = await pickContract(s, sig.dir, inf.bar.c, 0); } catch (e) { pk = { why: 'could not load option data (' + ((e && e.code) || 'error') + ')' }; }
+      let pk; try { pk = await pickContract(s, sig.dir, inf.bar.c, Infinity /* James 2026-12-10: no $ caps on bots while paper testing */); } catch (e) { pk = { why: 'could not load option data (' + ((e && e.code) || 'error') + ')' }; }
       if (pk.why) { logSignal(s, lsig, inf.bar.c, 'skipped', 'orb15-2 ' + c.model + ': ' + pk.why); continue; }
       r.orb2k.open.push({ book: 'orb2', model: c.model, sym: s, dir: sig.dir, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, t0: Date.now(), sigT: inf.bar.t, entryAsk: pk.ask, entryBid: pk.bid, entryU: inf.bar.c, qAge: pk.qAge, stopU: sig.stopPx, tgtU: inf.bar.c + sig.dir * ORB_R * risk, riskU: Math.round(risk * 100) / 100, trig: 'orb5', orbV: '15', be: ORB_BE, peak: pk.bid, iv: pk.iv, delta: pk.delta, flatMin: 930, vwap: c.f.vwap, brkVol: c.f.brkVol, orVol: c.f.orVol }); // trig 'orb5' only so exitReason() applies the identical, already validated ORB exit rules
       logSignal(s, lsig, inf.bar.c, 'entered', 'orb15-2 ' + c.model + ' ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2) + ', stop ' + sig.stopPx.toFixed(2) + ', target ' + (inf.bar.c + sig.dir * ORB_R * risk).toFixed(2));
@@ -924,7 +929,7 @@ async function gfdLook() {
       if (c.why) { skip(c.why); continue; }
       if (Date.now() - (c.candle.t + 120000) > 150000) { skip('signal was more than 2 minutes old when seen'); continue; }
       if (k.open.some(p => p.sym === s)) { skip('already in a ' + s + ' trade'); continue; }
-      let pk; try { pk = await pickContract(s, c.dir, px - c.dir * GFD.ITM, GFD.PREM, 0); } catch (err) { pk = { why: 'could not load option data (' + ((err && err.code) || 'error') + ')' }; }
+      let pk; try { pk = await pickContract(s, c.dir, px - c.dir * GFD.ITM, Infinity, 0); } catch (err) { pk = { why: 'could not load option data (' + ((err && err.code) || 'error') + ')' }; }
       if (pk.why) { skip(pk.why); continue; }
       if (pk.ask - pk.bid > GFD.SPREAD + 1e-9) { skip('bid-ask over 2 cents'); continue; }
       k.done[dk] = true; // one entry per wall per day
@@ -948,7 +953,7 @@ async function manageGfd() {
       const pnl = Math.round((bid - p.entryAsk) * 10000) / 100;
       k.trades.push({ book: 'gfd', sym: p.sym, type: p.type, strike: p.strike, exp: p.exp, entryT: iso(p.t0), entryAsk: p.entryAsk, entryBid: p.entryBid, exitT: iso(Date.now()), exitBid: bid, exitAsk: p.live.ask, spreadIn: Math.round((p.entryAsk - p.entryBid) * 100) / 100, spreadOut: Math.round((p.live.ask - bid) * 100) / 100, delta: p.delta, iv: p.iv, pnl, peakBid: p.peak, reason, trig: 'gfd', model: 'fade', level: p.level, wall: p.wall, rsi: p.rsi, rsiExt: p.rsiExt, crosses: p.crosses, inst: p.inst, qty: 1, entryU: p.entryU, entryQAge: p.qAge, exitQAge: p.live.age });
       k.pnl = Math.round((k.pnl + pnl) * 100) / 100; k.open = k.open.filter(x => x !== p);
-      const st = await gfdState(); st.n++; st.pnl = Math.round((st.pnl + pnl) * 100) / 100; if (!st.paused && (st.pnl <= GFD.PAUSE_USD || (st.n >= GFD.PAUSE_N && st.pnl / st.n < 0))) st.paused = st.pnl <= GFD.PAUSE_USD ? 'down $' + Math.abs(st.pnl) + ' in total' : 'average below zero after ' + st.n + ' trades'; kset('gfdstate', st).catch(() => {});
+      const st = await gfdState(); st.n++; st.pnl = Math.round((st.pnl + pnl) * 100) / 100; /* total-loss pause removed James 2026-12-10 (paper testing); n and pnl still counted */ kset('gfdstate', st).catch(() => {});
     }
     saveRec();
   } catch (err) { /* never disturb any other book */ }
@@ -979,7 +984,7 @@ async function cskLook() {
       const sB = +a.bid_price, sA = +a.ask_price, lB = +b.bid_price, lA = +b.ask_price, nat = Math.round((sB - lA) * 100) / 100, mid = Math.round(((sB + sA) / 2 - (lB + lA) / 2) * 1000) / 1000;
       if (!(nat >= 0.03)) { logSignal(s, fake, px, 'skipped', 'call spread: credit under 3 cents at the bid/ask (' + nat.toFixed(2) + ', mid ' + mid.toFixed(2) + ')'); continue; }
       const width = lg.strike - sh.strike, addRisk = Math.max(0, width * 100 - nat * 100);
-      { const corr = corrCapBlocks(r, s, addRisk, true, true); /* noManual: James 2026-12-09 "1": CSK ignores his manual positions in the cap, as AUTO does */ if (corr) { logSignal(s, fake, px, 'skipped', 'call spread: would push ' + s + '-group open risk to $' + corr.next.toFixed(0) + ', over the $' + CORR_CAP_USD + ' correlation cap'); continue; } }
+      /* SPY/QQQ open-risk cap removed for bots, James 2026-12-10 (paper testing) */
       r.csk.open.push({ sym: s, exp: today, ks: sh.strike, kl: lg.strike, instS: sh.id, instL: lg.id, t0: Date.now(), entryU: px, sBid: sB, sAsk: sA, lBid: lB, lAsk: lA, creditNat: nat, creditMid: mid, qAge: age, width, slot: slot.n });
       try { await cskRealEnter(r, r.csk.open[r.csk.open.length - 1]); } catch (err) { P.cskRealErr = String(err && err.message || err).slice(0, 120); }
       logSignal(s, fake, px, 'entered', 'sold call spread ' + sh.strike + '/' + lg.strike + ' exp ' + today + ' for $' + nat.toFixed(2) + ' at the bid/ask (mid $' + mid.toFixed(2) + ')');
@@ -1172,7 +1177,7 @@ async function cdrSelect(sym, bounds) {
     if (![sp.id, lp.id, sc.id, lc.id].every(fresh)) continue;
     const legIds = { sp: sp.id, lp: lp.id, sc: sc.id, lc: lc.id }, credit = CDRP.entryCredit(q, legIds), creditMid = CDRP.entryCreditMid(q, legIds);
     const risk = (w - credit) * 100 + CDR.fee;
-    if (!(credit >= 0.20 && credit < w && credit / w >= 0.20 && risk <= CDR.tradeMax)) continue;
+    if (!(credit >= 0.20 && credit < w && credit / w >= 0.20)) continue;
     const ratio = credit / w; if (!best || ratio > best.ratio) best = { shortPut: sp, longPut: lp, shortCall: sc, longCall: lc, width: w, credit, creditMid, risk, ratio };
   }
   return best || { why: 'no condor met the credit/risk thresholds' };
@@ -1190,8 +1195,8 @@ async function cdrLook() {
     const px = bars[bars.length - 1].c, fake = { dir: 0, trig: 'condor' };
     let pick; try { pick = await cdrSelect(s, bounds); } catch (err) { pick = { why: 'could not load option data (' + ((err && err.code) || 'error') + ')' }; }
     if (pick.why) { logSignal(s, fake, px, 'skipped', 'condor: ' + pick.why); continue; }
-    if (cdrReserved(k) + pick.risk > CDR.dailyMax) { logSignal(s, fake, px, 'skipped', 'condor: would exceed the $' + CDR.dailyMax + ' daily budget'); continue; }
-    { const corr = corrCapBlocks(r, s, pick.risk); if (corr) { logSignal(s, fake, px, 'skipped', 'condor: would push ' + s + '-group open risk to $' + corr.next.toFixed(0) + ', over the $' + CORR_CAP_USD + ' correlation cap'); continue; } }
+    /* $200 per-condor and $400 daily budget removed, James 2026-12-10 (paper testing) */
+    
     if (AI_OVERLAY_ON) { const nowS = Date.now() / 1000; aiShadowLog(k, 'entry', s, { now: nowS, market_at: nowS, market_open: true, position_units: 0, position_revision: s + ':' + e.day, base_exit: false, entries_allowed: true, risk_budget_usd: Math.round((CDR.dailyMax - cdrReserved(k)) * 100) / 100, candidate: { id: s + '-' + e.day + '-' + pick.shortPut.strike, description: 'Iron condor ' + pick.longPut.strike + '/' + pick.shortPut.strike + '/' + pick.shortCall.strike + '/' + pick.longCall.strike + ' exp ' + e.day + ', $' + pick.width + ' wings, credit $' + pick.credit.toFixed(2) + ', max risk $' + pick.risk.toFixed(2), risk_usd: pick.risk }, facts: [{ id: 'range', observed_at: nowS, max_age_seconds: 300, text: s + ' opening-range bounds ' + bounds.low.toFixed(2) + '-' + bounds.high.toFixed(2) + ' (this book\'s chop filter already confirmed choppy); current price ' + px.toFixed(2) + ', position back in the middle half of the range (entry condition).' }, { id: 'candidate_math', observed_at: nowS, max_age_seconds: 300, text: 'Condor credit $' + pick.credit.toFixed(2) + ' on $' + pick.width + ' wings (' + (pick.ratio * 100).toFixed(0) + '% credit/width), max defined risk $' + pick.risk.toFixed(2) + '. No news feed is wired into this system; absence of a news fact does not mean no news exists.' }] }); }
     k.open.push({ sym: s, exp: e.day, low: bounds.low, high: bounds.high, width: pick.width, credit: pick.credit, risk: pick.risk,
       ksp: pick.shortPut.strike, klp: pick.longPut.strike, ksc: pick.shortCall.strike, klc: pick.longCall.strike,
@@ -1332,9 +1337,9 @@ async function x9Look() {
     const sig = Engine.x9At(bars, q); if (!sig) continue;
     const id = s + ':' + b.t; if (r.x9k.last === id) continue; r.x9k.last = id;
     if (Date.now() - (b.t + X9.tf * 60000) > 150000) { logSignal(s, sig, b.c, 'skipped', 'x9 signal was more than 2 minutes old when seen'); continue; }
-    let pk; try { pk = await pickContract(s, sig.dir, b.c, 0); } catch (err) { pk = { why: 'could not load option data (' + ((err && err.code) || 'error') + ')' }; }
+    let pk; try { pk = await pickContract(s, sig.dir, b.c, Infinity); } catch (err) { pk = { why: 'could not load option data (' + ((err && err.code) || 'error') + ')' }; }
     if (pk.why) { logSignal(s, sig, b.c, 'skipped', 'x9: ' + pk.why); continue; }
-    { const corr = corrCapBlocks(r, s, (pk.ask || 0) * 100); if (corr) { logSignal(s, sig, b.c, 'skipped', 'x9: would push ' + s + '-group open risk to $' + corr.next.toFixed(0) + ', over the $' + CORR_CAP_USD + ' correlation cap'); continue; } }
+    /* bot open-risk cap removed James 2026-12-10 */
     r.x9k.open.push({ sym: s, dir: sig.dir, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, t0: Date.now(), sigT: b.t, entryAsk: pk.ask, entryBid: pk.bid, entryU: b.c, qAge: pk.qAge, e9: Math.round(b.e9 * 100) / 100, trig: 'x9', peak: pk.bid, iv: pk.iv, delta: pk.delta, flatMin: CFG.dte === 0 ? 935 : 950 });
     logSignal(s, sig, b.c, 'entered', 'x9 ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' @ ask $' + pk.ask.toFixed(2) + ' (EMA9 ' + b.e9.toFixed(2) + ' crossed ' + (sig.dir > 0 ? 'above' : 'below') + ' VWAP(OHLC/4) ' + b.vwap4.toFixed(2) + ')');
   }
@@ -1412,9 +1417,9 @@ async function fpLook() {
     if (!plan) continue;
     st.last = b.t;
     const sig = { dir: plan.dir, trig: 'fp' };
-    let pk; try { pk = await pickContract(s, plan.dir, b.c, 0); } catch (err) { pk = { why: 'could not load option data (' + ((err && err.code) || 'error') + ')' }; }
+    let pk; try { pk = await pickContract(s, plan.dir, b.c, Infinity); } catch (err) { pk = { why: 'could not load option data (' + ((err && err.code) || 'error') + ')' }; }
     if (pk.why) { logSignal(s, sig, b.c, 'skipped', 'fp ' + plan.kind + ': ' + pk.why); continue; }
-    { const corr = corrCapBlocks(r, s, (pk.ask || 0) * 100); if (corr) { logSignal(s, sig, b.c, 'skipped', 'fp ' + plan.kind + ': would push ' + s + '-group open risk to $' + corr.next.toFixed(0) + ', over the $' + CORR_CAP_USD + ' correlation cap'); continue; } }
+    /* bot open-risk cap removed James 2026-12-10 */
     r.fpk.open.push({ sym: s, kind: plan.kind, dir: plan.dir, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, t0: Date.now(), sigT: b.t, entryAsk: pk.ask, entryBid: pk.bid, entryU: b.c, stopU: plan.stopU, tgtU: plan.tgtU, fair: st.fair, qAge: pk.qAge, trig: 'fp', peak: pk.bid });
     logSignal(s, sig, b.c, 'entered', 'fp ' + (plan.kind === 'cont' ? 'continuation' : 'reversion to the open ' + st.fair.toFixed(2)) + ': ' + pk.type + ' ' + pk.strike + ' @ ask $' + pk.ask.toFixed(2) + ', stop ' + plan.stopU.toFixed(2) + ', target ' + plan.tgtU.toFixed(2));
   }
@@ -1551,7 +1556,7 @@ async function lookForEntry() {
     if (r.pos || i > 0) { logSignal(s, sig, inf.bar.c, 'skipped', r.pos ? 'a position is already open' : 'another symbol signaled first'); continue; }
     if (Date.now() < r.blockUntil) { logSignal(s, sig, inf.bar.c, 'skipped', 'cooling down after a stop'); continue; }
     let sx = null; if (SWEEPX_ON && sig.trig === 'sweep') { try { sx = { f: sweepxFeatures(P.bars[s] || [], inf.bar, sig.dir), blocks: [] }; } catch (e) { sx = null; } } // SWEEPX features, journaled for every sweep signal
-    let pk; try { pk = await pickContract(s, sig.dir, inf.bar.c, P.extNow && EXT_SYMS.includes(s) && !CFG.syms.includes(s) ? EXT_MAXPREM : 0); } catch (e) { pk = { why: 'could not load option data (' + ((e && e.code) || 'error') + ')' }; }
+    let pk; try { pk = await pickContract(s, sig.dir, inf.bar.c, Infinity /* main bot: $250 and extended-hours $600 caps removed James 2026-12-10 */); } catch (e) { pk = { why: 'could not load option data (' + ((e && e.code) || 'error') + ')' }; }
     if (pk.why) { if (sx) { try { sx.blocks = sweepxBlocks(sx.f, null); sweepxRecord(r, s, sig, inf, sx, 'no_contract', { why: pk.why.slice(0, 100) }); } catch (e) {} } logSignal(s, sig, inf.bar.c, 'skipped', pk.why); continue; }
     if (sx) { // SWEEPX gates (fail open on any error): a blocked signal is logged and journaled with its features, nothing else changes
       try {
@@ -1559,7 +1564,7 @@ async function lookForEntry() {
         if (sx.blocks.length) { sweepxRecord(r, s, sig, inf, sx, 'blocked'); logSignal(s, sig, inf.bar.c, 'skipped', 'sweepx blocked [' + sx.blocks.join(',') + ']: spread $' + sx.spread.toFixed(2) + ', time ' + Math.floor(sx.f.tmin / 60) + ':' + String(sx.f.tmin % 60).padStart(2, '0') + ' ET, rvol ' + (sx.f.rvol === null ? 'n/a' : sx.f.rvol) + ', key levels hit ' + (sx.f.keyHit.length ? sx.f.keyHit.join('+') : (sx.f.keyNA ? 'n/a' : 'none'))); continue; }
       } catch (e) { sx.blocks = []; }
     }
-    { const corr = corrCapBlocks(r, s, (pk.ask || 0) * 100 * QTY); if (corr) { logSignal(s, sig, inf.bar.c, 'skipped', 'would push ' + s + '-group open risk to $' + corr.next.toFixed(0) + ', over the $' + CORR_CAP_USD + ' correlation cap'); continue; } }
+    /* bot open-risk cap removed James 2026-12-10 */
     r.pos = { sym: s, dir: sig.dir, type: pk.type, strike: pk.strike, exp: pk.exp, inst: pk.inst, t0: Date.now(), sigT: inf.bar.t, entryAsk: pk.ask, entryBid: pk.bid, entryU: inf.bar.c, qAge: pk.qAge, qBid: pk.bid, qAsk: pk.ask, trough: pk.bid, qty: QTY,
       trailR: SWEEP_RUN && sig.trig === 'sweep' && sig.stopPx !== undefined && Math.abs(inf.bar.c - sig.stopPx) > 0.0001 * inf.bar.c ? Math.abs(inf.bar.c - sig.stopPx) : undefined, stopU: sig.stopPx !== undefined ? sig.stopPx : inf.bar.c - sig.dir * Math.max(sig.atr, 0.05), trig: sig.trig, lvl: sig.lvl, peak: pk.bid, iv: pk.iv, delta: pk.delta, flatMin: P.extNow && !CFG.syms.includes(s) ? P.extNow.flat : CFG.dte === 0 ? 935 : 950, ext: P.extNow && !CFG.syms.includes(s) ? P.extNow.name : undefined };
     if (SWEEP_REAL_ORDERS && sig.trig === 'sweep') {
@@ -1773,7 +1778,7 @@ async function manualEnterB(cfg, sym, side, qty, add, opt) { // add (optional): 
     if (total > MAN.maxTotal) return { ok: false, error: 'that would make ' + total + ' contracts open; the limit is ' + MAN.maxTotal + ' across all open trades' };
     const cost = Math.round((rest ? lim : pk.ask) * 100 * qty * 100) / 100;
     if (cost > MAN.maxCost) { const why = qty + 'x ' + sym + ' ' + pk.type + ' ' + pk.strike + ' costs $' + cost.toFixed(0) + ', over the $' + MAN.maxCost + ' per-order limit; try fewer contracts'; lg(sym, sig, px, 'skipped', 'on-demand ' + side + ': ' + why); saveRec(); return { ok: false, error: why }; }
-    const corr = cfg.guest ? null : corrCapBlocks(r, sym, cost, !!same); // a guest book is simulated and kept out of James's correlation cap. Adding to a trade that is already open ignores the room held for unmade CSK entries (James 2026-12-09, option 3: the reserve refused his 1-contract add); the cap itself still applies
+    const corr = cfg.guest ? null : manCapBlocks(r[cfg.key], sym, cost); /* James 2026-12-10: the manual $500 cap counts only his own manual trades, never the bots' */ // a guest book is simulated and kept out of James's correlation cap. Adding to a trade that is already open ignores the room held for unmade CSK entries (James 2026-12-09, option 3: the reserve refused his 1-contract add); the cap itself still applies
     if (corr) { const why = 'would push ' + sym + '-group open risk to $' + corr.next.toFixed(0) + ', over the $' + CORR_CAP_USD + ' correlation cap'; lg(sym, sig, px, 'skipped', 'on-demand ' + side + ': ' + why); saveRec(); return { ok: false, error: why }; }
     if (rest) { const o = { id: 'o' + now + '-' + (r[cfg.key].orders || []).length, side, sym, qty, limit: lim, u: px, t: now, st: 'w', la: pk.ask, lb: pk.bid, pk: { inst: pk.inst, type: pk.type, strike: pk.strike, exp: pk.exp, iv: pk.iv, delta: pk.delta, qAge: pk.qAge } }; (r[cfg.key].orders = r[cfg.key].orders || []).push(o); lg(sym, sig, px, 'limit placed', 'on-demand limit buy ' + qty + 'x ' + pk.type + ' ' + pk.strike + ' exp ' + pk.exp + ' at $' + lim.toFixed(2) + ' (ask $' + pk.ask.toFixed(2) + ')'); saveRec(); return { ok: true, working: true, id: o.id, sym, type: pk.type, strike: pk.strike, exp: pk.exp, qty, limit: lim, ask: pk.ask, bid: pk.bid }; }
     const lnote = fillO ? ' (limit $' + fillO.order.limit.toFixed(2) + ', waited ' + Math.round((now - fillO.order.t) / 1000) + ' s)' : '';
@@ -1910,12 +1915,12 @@ async function autoLatest(syms) { // latest stock trade per symbol (IEX, free fe
   Object.keys(d.trades || {}).forEach(k => { const z = d.trades[k]; if (z && +z.p > 0) out[k] = { p: +z.p, t: Date.parse(z.t) }; });
   return out;
 }
-const AUTO = AutoLive.create({ master: AUTO_ON, now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), marketOpen: () => marketOpen(Date.now()), earlyOpen: () => autoEarlyNow(Date.now()), minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, closeMin: autoCloseMin, levels: autoLevels, latest: autoLatest, quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0), corrBlocks: (r, sym, cost) => corrCapBlocks(r, sym, cost, false, true) });
+const AUTO = AutoLive.create({ master: AUTO_ON, now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), marketOpen: () => marketOpen(Date.now()), earlyOpen: () => autoEarlyNow(Date.now()), minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, closeMin: autoCloseMin, levels: autoLevels, latest: autoLatest, quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0), corrBlocks: () => null /* open-risk cap removed James 2026-12-10 (paper testing) */ });
 async function manageAuto() { return AUTO.manage(); }
 /* AUTO v1a. PAPER, SIMULATED FILLS. Since 2026-12-10 (James: "keep v1 as is. for v1a drop my 50 take and -10 cut. keep v1s exits and add the two bar exit", and "Remove it" for the +$150 daily shut-off): AUTO v1's signals, hours and exits plus bt68's "two bars against" exit (src/auto_1a.js); its own journal r.auto1ak and own open-risk limit. Was (2026-12-08 to 2026-12-10): +$50 take, -$10 cut, off for the day at +$150. */
 const A1A = require('./src/auto_1a.js');
 const AUTO1A = AutoLive.create({ key: 'auto1ak', name: 'auto1a', master: AUTO_ON, now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), marketOpen: () => marketOpen(Date.now()), earlyOpen: () => autoEarlyNow(Date.now()), minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, closeMin: autoCloseMin, levels: autoLevels, latest: autoLatest, quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0),
-  corrBlocks: (r, sym, cost) => { const next = ((r.auto1ak && r.auto1ak.open) || []).reduce((a, p) => a + p.entryAsk * 100, cost); return next > CORR_CAP_USD ? { next } : null; }, extraExit: p => A1A.exit(p, P.bars[p.sym], Date.now()) });
+  corrBlocks: () => null /* open-risk cap removed James 2026-12-10 */, extraExit: p => A1A.exit(p, P.bars[p.sym], Date.now()) });
 async function fast1a() { // every 2 s while a v1a trade is open, so the $10 cut is seen quickly; backs off on a quote rate limit like the AUTO fast check
   const now = Date.now(), r = P.rec; if (!P.ctl.running || !S.connected || now < AF.pausedUntil || !r || r.day !== nowET().day || !marketOpen(now) || !(r.auto1ak && r.auto1ak.open.length)) return;
   try { await AUTO1A.manage(); } catch (e) { if (/429/.test(String(e && e.message))) AF.pausedUntil = Date.now() + 60000; }
@@ -1934,7 +1939,7 @@ const GSW = GammaSwitch.create({ now: () => Date.now(), rec: () => P.rec, save: 
   gex: s => { const g = P.lvxSt && P.lvxSt[s] && P.lvxSt[s].gex; return g && Engine.et(g.asOf).day === nowET().day ? g : null; },
   quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0), state: () => gswState, saveState: () => { kset('gswitch', gswState).catch(() => {}); } });
 const AUTO2 = AutoLive.create({ key: 'auto2k', name: 'auto2', regularOnly: true, master: BOOK_ON, now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), marketOpen: () => marketOpen(Date.now()), earlyOpen: () => false, minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, closeMin: autoCloseMin, levels: autoLevels, latest: autoLatest, quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0),
-  corrBlocks: (r, sym, cost) => { const next = ((r.auto2k && r.auto2k.open) || []).reduce((a, p) => a + p.entryAsk * 100, cost); return next > 500 ? { next } : null; }, gate: BOOK.gate, extraExit: BOOK.wallExit });
+  corrBlocks: () => null /* open-risk cap removed James 2026-12-10 */, gate: BOOK.gate, extraExit: BOOK.wallExit });
 /* 9AM BOOK (James 2026-12-09: "build this strategy out for us to create a new book called 9am"; docs/9am-spec-DRAFT.md). PAPER, SIMULATED FILLS, journal r.am9k. Not in the correlation cap (James: no). AM9=0 turns it off. */
 const AM9_ON = process.env.AM9 !== '0';
 const AM9 = Am9.create({ now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), minOf: ms => Engine.et(ms).min,

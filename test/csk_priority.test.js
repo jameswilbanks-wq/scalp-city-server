@@ -31,13 +31,13 @@ t('priority: before slot 2 an extra X9 entry is blocked when it would eat the ro
 t('cap off (0) or a symbol outside the group is never blocked', () => {
   assert.strictEqual(build(600, 0).corrCapBlocks({ csk: { done: {} } }, 'SPY', 9999), null); assert.strictEqual(build(600).corrCapBlocks({ csk: { done: {} } }, 'NVDA', 9999), null);
 });
-t('source guard: only the CSK entry check passes prio=true; every other book uses the reserve', () => {
-  const calls = SRC.split('\n').filter(l => /corrCapBlocks\(r, s,/.test(l)); assert.strictEqual(calls.length, 6, 'six call sites'); assert.strictEqual(calls.filter(l => /, true\)/.test(l)).length, 1); assert.ok(calls.find(l => /, true\)/.test(l)).includes("'call spread:"));
+t('source guard (James 2026-12-10, paper testing): only ORB15 (behind ORB_CAP=on) still calls the open-risk cap; every other bot has none', () => {
+  const calls = SRC.split('\n').filter(l => /corrCapBlocks\(r, s,/.test(l)); assert.strictEqual(calls.length, 1, 'one call site'); assert.ok(calls[0].includes('ORB_CAP_ON'));
 });
 t('CSK entry ignores manual positions in the cap (James 2026-12-09), other books still count them', () => {
   const w = build(750, 1200), rec = { csk: { done: {}, open: [] }, mank: { open: [{ sym: 'SPY', entryAsk: 2.35, qty: 4 }] } };
   assert.ok(w.corrCapBlocks(rec, 'SPY', 700, true), 'with the manual 4-lot $940 counted, +700 is over 1200'); assert.strictEqual(w.corrCapBlocks(rec, 'SPY', 700, true, true), null, 'ignored for CSK');
-  assert.ok(require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8').split(/\r?\n/).some(l => /corrCapBlocks\(r, s, addRisk, true, true\)/.test(l)), 'cskLook passes noManual');
+  assert.ok(require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8').split(/\r?\n/).some(l => /corrCapBlocks\(r, s, addRisk/.test(l)) === false, 'James 2026-12-10: CSK has no open-risk cap while paper testing');
 });
 (async () => { for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.error('FAIL ' + n + '\n' + (e && e.stack || e)); process.exitCode = 1; } } console.log(pass + '/' + tests.length + ' passed'); })();
-assert.ok(require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8').includes('corrCapBlocks(r, sym, cost, !!same)'), 'a manual add to an open trade ignores the CSK reserve (prio), a new manual trade still sees it');
+assert.ok(require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8').includes('manCapBlocks(r[cfg.key], sym, cost)'), 'James 2026-12-10: the manual cap counts only his own manual trades (no bots, no CSK reserve)');

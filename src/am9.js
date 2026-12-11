@@ -80,7 +80,7 @@ function create(d) { // d: { now, rec, save, minOf, on(r) -> why|null, bars(sym)
       if (m > sig.deadline) { k.done[sym] = 'the zone was not retested in time'; note(k, tag + ': no trade, ' + k.done[sym]); d.save(); continue; }
       if (gate(r, k)) continue;
       const q = d.price(sym); if (!q || now - q.t > K.PX_MS || !touched(sig, q.p)) continue;
-      let pk; try { pk = await d.pick(sym, dir, q.p - dir * K.ITM, K.PREM); } catch (e) { pk = { why: 'could not load option data' }; }
+      let pk; try { pk = await d.pick(sym, dir, q.p - dir * K.ITM, Infinity /* James 2026-12-10: no price cap while paper testing */); } catch (e) { pk = { why: 'could not load option data' }; }
       if (pk.why) { note(k, tag + ': skipped, ' + pk.why); continue; }
       if (pk.exp !== r.day) { note(k, tag + ': skipped, no same-day option'); continue; }
       if (pk.ask - pk.bid > K.SPREAD + 1e-9) { note(k, tag + ': skipped, bid-ask over 2 cents'); continue; }
