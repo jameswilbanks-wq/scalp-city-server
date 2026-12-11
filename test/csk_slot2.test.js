@@ -42,11 +42,11 @@ t('analyze: deterministic, S6 is a reference without criteria, combined day sums
   assert.ok(Math.abs(a.res.combined.S0.avgDay - 2 * a.res.SPY.cells.S0.all.avgDay) < 0.02);
   assert.ok(S.verdict(a).length > 10);
 });
-t('source guard: only reads market data (two GET paths via ap, no order, broker, network or secret of its own), saves only kv bt36/bt36p, launched exactly once from server.js after bt35', () => {
+t('source guard: only reads market data (two GET paths via ap, no order, broker, network or secret of its own), saves only kv bt73/bt73p, launched exactly once from server.js after bt35', () => {
   const fs = require('fs'), path = require('path'), SRC = fs.readFileSync(path.join(__dirname, '..', 'studies/study_csk_slot2.js'), 'utf8'), SERVER = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const code = SRC.replace(/\/\*[\s\S]*?\*\//g, ''); assert.ok(!/rh\(|apTrade|\/v2\/orders|place_|fetch\(|https?:\/\/|process\.env|api[_-]?key|secret/i.test(code), 'no order, network or secret access of its own');
   assert.deepStrictEqual([...code.matchAll(/ap\('([^']+)'/g)].map(m => m[1]).sort(), ['/v1beta1/options/bars', '/v2/stocks/']);
-  assert.ok(/opts\.key \|\| 'bt36'/.test(code)); assert.strictEqual((SERVER.match(/study_csk_slot2\.js/g) || []).length, 1);
-  const l = SERVER.split('\n').find(x => /study_csk_slot2\.js/.test(x)); assert.ok(/kget\('bt36'\)/.test(l) && /kget\('bt35'\)/.test(l) && /kset\('bt36'/.test(l));
+  assert.ok(/opts\.key \|\| 'bt73'/.test(code)); assert.strictEqual((SERVER.match(/study_csk_slot2\.js/g) || []).length, 1);
+  const l = SERVER.split('\n').find(x => /study_csk_slot2\.js/.test(x)); assert.ok(/kget\('bt73'\)/.test(l) && /kget\('bt35'\)/.test(l) && /kset\('bt73'/.test(l));
 });
 (async () => { let ok = 0; for (const [n, f] of tests) { try { await f(); ok++; console.log('ok - ' + n); } catch (e) { console.log('FAIL - ' + n + '\n  ' + ((e && e.stack) || e)); process.exitCode = 1; } } console.log(ok + '/' + tests.length + ' passed'); })();

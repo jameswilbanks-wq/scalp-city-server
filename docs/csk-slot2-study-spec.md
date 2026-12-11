@@ -48,3 +48,6 @@ Reported, not judged: slot-2-only average and worst, skipped days' slot-2 outcom
 3. Historical results only; nothing is called profit; stop fills optimistic. S6 is a reference, not a candidate (removing slot 2 is a bigger change than filtering it; if S6 beats S0 that is reported plainly).
 4. Study dates overlap the data bt35 already saw (slot 1). Slot 2 at 12:30 has never been scored historically, so this is its first look; the 2026 lock period doubles as the check, and no variant or threshold is added after seeing results.
 5. No server change. Wiring the one-shot into server.js and deploying needs James's go and an after-hours push with no open CSK/AUTO position.
+
+## 8. Amendment 2026-12-11 (storage key only; variants, rules and criteria unchanged)
+James, 2026-12-11: "go on step 2" (the 12:30 slot study from docs/csk-down-days-plan-2026-12-11.md). The study was never run: kv `bt36` holds an unrelated GLD study, so the launcher found it and returned. The results are now saved to kv `bt73` (partial rows `bt73p`). No variant, threshold or criterion was added or changed, and no data had been pulled before this amendment. The control window in section 5 is still sessions to 2026-11-10; the pull runs to the last full session before the run.
