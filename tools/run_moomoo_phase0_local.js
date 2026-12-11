@@ -176,4 +176,4 @@ async function main() {
 if (require.main === module) {
   main().then(() => process.exit(0), e => { console.error('STOPPED: ' + noIds(e.message)); process.exit(1); });
 }
-module.exports = { call, checkScope, ALLOWED };
+module.exports = { call, checkScope, signIn, ALLOWED, OUT, REDIRECT };

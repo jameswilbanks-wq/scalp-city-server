@@ -2253,6 +2253,38 @@ const LVX_API = {
 const etWeekday = ms => !/^S/.test(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(ms));
 function preOpen(ms) { const m = LX.etOf(ms).min; return etWeekday(ms) && m >= 480 && m < 570; } // 8:00-9:30 ET, gamma reading before the open
 const freshPx = (sym, now) => { const x = P.prePx && P.prePx[sym]; return x && now - x.t < 600000 ? x.p : null; };
+/* MOOMOO CLOUD ORDER-BOOK FEED, SHADOW ONLY (James 2026-12-11: "yes" to "build the cloud order-book feed and run it alongside your PC's feed"). The server reads the
+   SPY/QQQ order book from Moomoo's cloud (read-only quote:read token, src/moomoo_cloud.js) and runs the PC panel's own rules on it (src/book_watch.js, a port of
+   tools/book_panel.py). NOTHING trades on it: AUTO v2/v3 still use only the PC feed. Each minute in regular hours it records, beside the PC feed, price, side in
+   control and walls for both, plus every call and finished stack, in kv bookcmp:YYYY-MM-DD (saved every 5 minutes). Needs MOOMOO_REFRESH and MOOMOO_CLIENT_ID
+   (James sets them on Render; the token is never logged). Connected 9:20-16:05 ET on weekdays. CLOUDBOOK=0 turns it off. Switching AUTO v2/v3 to it needs James's yes. */
+const MC = require('./src/moomoo_cloud.js'), BKW = require('./src/book_watch.js');
+const CLOUDBOOK_ON = process.env.CLOUDBOOK !== '0' && !!process.env.MOOMOO_REFRESH && !!process.env.MOOMOO_CLIENT_ID;
+const CB = { w: { SPY: new BKW.Watcher('SPY'), QQQ: new BKW.Watcher('QQQ') }, calls: [], stacks: [], day: null, rec: null, n: 0, said: '' };
+const regHours = ms => etWeekday(ms) && Engine.et(ms).min >= 570 && Engine.et(ms).min < 960;
+CB.feed = MC.create({ clientId: process.env.MOOMOO_CLIENT_ID, refresh: process.env.MOOMOO_REFRESH, syms: ['US.SPY', 'US.QQQ'], onBook: (sym, bids, asks, ms) => {
+  const w = CB.w[sym]; if (!w) return; const t = ms / 1000, reg = regHours(ms);
+  let calls = w.update(t, bids, asks); if (!reg) { calls = []; w.reset(); } // nothing seen on the thin pre-market book carries into 9:30 (as the panel)
+  calls.forEach(c => CB.calls.push(Object.assign(c, { t: Math.round(t * 10) / 10, control: w.control() })));
+  (reg ? w.track(t, calls) : w.flush()).forEach(r => CB.stacks.push(r));
+  if (CB.calls.length > 600) CB.calls.splice(0, CB.calls.length - 600); if (CB.stacks.length > 300) CB.stacks.splice(0, CB.stacks.length - 300);
+} });
+const cbCap = (a, n) => { if (a.length > n) a.splice(0, a.length - n); return a; };
+async function cbTick() {
+  const now = Date.now(), e = Engine.et(now), want = CLOUDBOOK_ON && etWeekday(now) && e.min >= 560 && e.min < 965;
+  if (want) CB.feed.start(); else CB.feed.stop();
+  const s0 = CB.feed.state(), said = JSON.stringify([s0.on, s0.connected, s0.err]); if (said !== CB.said) { CB.said = said; console.log('cloudbook ' + JSON.stringify({ on: s0.on, connected: s0.connected, msgs: s0.msgs, err: s0.err, scope: s0.scope, keys: s0.keys })); }
+  if (!want || !regHours(now)) return;
+  if (CB.day !== e.day) { const old = await kget('bookcmp:' + e.day); CB.day = e.day; CB.rec = old || { rows: [], callsPc: [], callsCloud: [], stacksCloud: [] }; }
+  const pc = P.pcBook && now - P.pcBook.at <= 10000 ? P.pcBook.msg : null, row = { t: new Date(now).toISOString().slice(11, 16), conn: s0.connected, clAgeS: s0.lastAgeS, pcAgeS: P.pcBook ? Math.round((now - P.pcBook.at) / 1000) : null, syms: {} };
+  for (const s of ['SPY', 'QQQ']) {
+    const w = CB.w[s], cl = w.last !== null && now / 1000 - w.last <= 5 ? w.summary() : null, p = pc && pc.syms && pc.syms[s], ks = x => new Set(((x && x.walls) || []).map(z => z.side + ':' + z.level)), a = ks(p), b = ks(cl);
+    row.syms[s] = { pcPx: p ? p.price : null, clPx: cl ? cl.price : null, pcCtl: p ? p.control : null, clCtl: cl ? cl.control : null, pcWalls: a.size, clWalls: b.size, both: [...a].filter(x => b.has(x)).length };
+  }
+  const r = CB.rec; r.rows.push(row); cbCap(r.rows, 420); r.callsCloud.push(...CB.calls.splice(0)); cbCap(r.callsCloud, 800); r.stacksCloud.push(...CB.stacks.splice(0)); cbCap(r.stacksCloud, 300);
+  r.callsPc.push(...(P.pcCalls || []).splice(0)); cbCap(r.callsPc, 800); r.keys = s0.keys; r.msgs = s0.msgs;
+  if (++CB.n % 5 === 0 || e.min >= 959) await kset('bookcmp:' + e.day, r);
+}
 async function lvxTick() {
   if (P.lvxBusy || !USE_ALPACA) return; P.lvxBusy = true; P.lvxSt = P.lvxSt || {};
   try {
@@ -2696,6 +2728,7 @@ const server = http.createServer(async (req, res) => {
       P.bookPx = P.bookPx || {}; ['SPY', 'QQQ'].forEach(k => { const pr = +(msg && msg.syms && msg.syms[k] && msg.syms[k].price); if (pr > 0) P.bookPx[k] = { p: pr, t: Date.now() }; }); // live mid from the panel, shown on the SPY/QQQ order-flow chart (James 2026-12-09), display only
       P.stackSeen = P.stackSeen || new Set(); const sr = SL.clean(msg && msg.stacks).filter(r => !P.stackSeen.has(r.id)); // finished stacks, log only
       if (sr.length) { const day = nowET().day; kget('stack:' + day).then(cur => { const m = SL.merge(cur && cur.rows, sr); return m ? kset('stack:' + day, { rows: m }) : null; }).then(() => sr.forEach(r => P.stackSeen.add(r.id))).catch(e => { P.bookErr = String(e && e.message || e).slice(0, 120); }); }
+      P.pcBook = { msg, at: Date.now() }; P.pcCallSeen = P.pcCallSeen && P.pcCallSeen.size < 5000 ? P.pcCallSeen : new Set(); P.pcCalls = P.pcCalls || []; (Array.isArray(msg && msg.calls) ? msg.calls : []).forEach(c => { const id = [c.sym, c.kind, c.side, c.level, c.t].join('|'); if (!P.pcCallSeen.has(id)) { P.pcCallSeen.add(id); P.pcCalls.push(c); } }); if (P.pcCalls.length > 800) P.pcCalls.splice(0, P.pcCalls.length - 800); // kept for the cloud-feed comparison (bookcmp:), log only
       BOOK.onFeed(msg).catch(e => { P.bookErr = String(e && e.message || e).slice(0, 120); }); return send(res, 200, { ok: true });
     }
     if (u.pathname === '/oauth/callback') {
@@ -2972,6 +3005,7 @@ const SSCP3Q = SSC3_ON ? require('./src/spy_scalp_paper.js').create(Object.assig
   setInterval(() => { tick(); }, TICK_MS);
   setInterval(() => { sigTick(); }, 60000); setTimeout(() => { sigTick(); }, 15000); // signal board: display only
   setInterval(() => { lvxTick(); }, 60000); setTimeout(() => { lvxTick(); }, 25000); // extended price levels: display only
+  setInterval(() => { cbTick().catch(err => { P.cbErr = MC.noIds(err && err.message || err); }); }, 60000); setTimeout(() => { cbTick().catch(() => {}); }, 30000); // Moomoo cloud order book: shadow log only
   setInterval(() => { expTick(); }, 600000); setTimeout(() => { expTick(); }, 35000); // expiry dates shown beside the buy buttons: display only
   if (GFBS) { setInterval(() => { GFBS.tick(); }, 30000); setTimeout(() => { GFBS.tick(); }, 20000); } // GFB shadow log: logging only
   if (OVR) { setInterval(() => { OVR.tick(); }, 5000); } if (EXR) { setInterval(() => { EXR.tick(); }, 5000); } if (SSCP3) { setInterval(() => { SSCP3.tick(); }, 1000); } if (SSCP3Q) { setInterval(() => { SSCP3Q.tick(); }, 1000); } // variant ssc3: full session, SPY and QQQ engines; simulated only
