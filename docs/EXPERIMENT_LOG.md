@@ -474,3 +474,15 @@ Spec `docs/ocs-backtest-spec.md` frozen and pushed (ddee174, sha 7098b113) befor
 
 ## 2026-12-11 - GPF (Gamma pin fly): no backtest run
 The book's center is the Absolute Gamma strike, which needs each day's open interest per strike and implied vols at 13:30. No history of either exists here (the `gex:` and `oid:` daily logs only started 2026-12-08/10), and the reel gives no stop or target to choose between, so no study was run. Status: UNTESTED, forward paper from 2026-12-11. Judge on forward paper after about 30 trades: average P&L over all days, how often the close lands inside the credit (pin), and whether `kAll` would have pinned better than the same-day level.
+
+## 2026-12-11 - bt72 RESULT: no AUTO entry filter supported
+Spec docs/auto-entry-study-spec.md (FROZEN 2026-12-11, James "3. freeze it", then "go"). Run locally from bt56's cache (`node tools/run_profit_target_local.js bt72`; saved at harness_local/profit_target/bt72.json, kv bt72 not saved). 4,626 AUTO trades (bt56 has 4,625; SPY dev cell 1,415 vs 1,414 and -$2.84 vs -$2.85, other cells identical): the control gate is marked FAILED by one trade, so treat as verified to within one trade. Costs $0.01 per leg, dev 2024-03 to 2025-12, confirmation 2026.
+- Control: dev -$3.54 per trade (-$23.82 per day), conf -$5.01 (-$36.35 per day), as bt56.
+- E1 only with the ORB15 break: dev -$3.78, conf -$4.65 (difference intervals include zero). NOT SUPPORTED.
+- E2 best single hour (12:00-12:59 ET, chosen on development): dev -$1.44 (n 510), conf -$1.96 (n 278); better than control and better than 86-88% of random draws, but the difference intervals include zero and it is still a loss. NOT SUPPORTED (the closest). The best 2-hour block (11:00-12:59): dev -$2.19, conf -$4.66. NOT SUPPORTED.
+- E3a skip 5-agreeing: no trade in the 4,626 has 5 agreeing (3 or 4 only), so it changes nothing. E3b skip any stretched flag: dev -$3.54, conf -$5.24, 160 trades dropped. NOT SUPPORTED.
+- E6a first signal per symbol per day: dev -$3.73, conf -$7.75. E6b stop a symbol after its first loss: dev -$3.72, conf -$7.45. Both worse in confirmation. NOT SUPPORTED.
+- E9 (opposite direction): NOT RUN, needs option bars that were never downloaded (no Alpaca key on this PC).
+- Variants tried: all eight above (E2 twice, E3 twice, E6 twice). One definition bug found and fixed before any E3b number was read: the first run dropped every E3b trade because of a wrong test on the stretched flag; the study was then rerun in full. Random baseline = same-size random draws from the control trades of the period (my choice at the build; the spec did not define it).
+- Read: AUTO keeps losing under every entry filter tried; the 12:00 hour is the only one worth a forward watch (weak: dev-chosen, small, interval includes zero). The live AUTO forward hint in the ideas doc said 12-13 was better too, which agrees but is not independent evidence. Ideas 4 to 8 in docs/auto-entry-ideas-2026-12-10.md are untested.
+

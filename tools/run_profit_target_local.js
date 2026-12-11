@@ -79,7 +79,7 @@ async function autoRows(sym, rows, skip, rows57, dayFn) {
     const o = data[D], f = raw[D] / o.bars[0].o;
     if (o.bars[0].min !== 570 || !(f > 0.9 && f < 1.15)) { skip('auto: no price factor for the day'); continue; }
     const trades = await (dayFn || S.autoDay)(o, (price, side) => optBars(occOf(sym, D, side, price * f)), why => skip('auto: ' + why));
-    trades.forEach(t => { rows.push({ book: 'auto', sym, day: D, pin: t.pin, g: t.g }); rows57.push({ book: 'auto', sym, day: D, pin: t.pin, g: t.tr }); });
+    trades.forEach(t => { rows.push({ book: 'auto', sym, day: D, pin: t.pin, g: t.g, m: t.m }); rows57.push({ book: 'auto', sym, day: D, pin: t.pin, g: t.tr }); });
     if (++n % 100 === 0) log(sym + ' AUTO ' + n + ' of ' + list.length);
   }
 }
@@ -108,7 +108,32 @@ async function main(cmd) {
     console.log('done: ' + path.join(DIR, 'bt68.json'));
     return;
   }
-  if (cmd !== 'run') throw new Error('usage: node tools/run_profit_target_local.js check|run|bt68');
+  if (cmd === 'bt72') { /* AUTO entry variants (docs/auto-entry-study-spec.md, FROZEN 2026-12-11): bt56's cache only, after bt56 ran. E9 (opposite side) needs option bars that were never downloaded: not run. */
+    const T = require('../studies/study_auto_entry.js'), f56 = path.join(DIR, 'bt56.json');
+    if (!fs.existsSync(f56)) throw new Error('Run bt56 first (node tools/run_profit_target_local.js run).');
+    const rows = [], orb = {}, skipped = {}, skip = k => { skipped[k] = (skipped[k] || 0) + 1; }, sessions = new Set();
+    for (const sym of ['SPY', 'QQQ']) {
+      await orbRows(sym, [], () => {}, sessions);
+      const days = await cached('orb5m_' + sym, async () => { throw new Error('orb5m_' + sym + ' is not cached: run bt56 first'); }); /* bt56's own plan: first 15-minute candle that closes beyond the 9:30-9:44 range */
+      Object.keys(days).sort().forEach(D => { const B = days[D]; if (B.length < 70 || B[0].min !== 570 || B[1].min !== 575 || B[2].min !== 580) return; const orH = Math.max(B[0].h, B[1].h, B[2].h), orL = Math.min(B[0].l, B[1].l, B[2].l);
+        for (let k = 3; k + 2 < B.length - 1; k += 3) { if (B[k].min > 900) break; if (B[k + 2].min !== B[k].min + 10) break; const c = B[k + 2].c, dir = c > orH ? 1 : c < orL ? -1 : 0; if (dir) { orb[sym + '|' + D] = { dir, t: B[k + 3].t }; break; } } });
+      const tmp = []; await autoRows(sym, tmp, skip, [], T.autoDay72);
+      tmp.forEach(r => rows.push({ sym: r.sym, day: r.day, pin: r.pin, g: r.g[0], m: r.m }));
+    }
+    const days = [...sessions].sort(), bySplit = { dev: days.filter(d => d < '2026-01-01'), conf: days.filter(d => d >= '2026-01-01') };
+    log('analysing ' + rows.length + ' AUTO trades');
+    const analysis = T.analyze(rows, orb, bySplit, 2000), b56 = JSON.parse(fs.readFileSync(f56, 'utf8')).analysis.auto.control.cells, c = analysis.results.control.periods;
+    const gate = ['SPY|dev', 'SPY|conf', 'QQQ|dev', 'QQQ|conf'].map(k => { const [sy, pr] = k.split('|'), r = rows.filter(x => x.sym === sy && (x.day < '2026-01-01' ? 'dev' : 'conf') === pr); return { cell: k, bt56: [b56[k].n, b56[k].avg01], here: [r.length, Math.round(100 * r.reduce((a, x) => a + x.g - 2, 0) / r.length) / 100] }; });
+    const gateOk = gate.every(x => x.bt56[0] === x.here[0] && Math.abs(x.bt56[1] - x.here[1]) <= 0.02);
+    const out = { key: 'bt72', ranAt: new Date().toISOString(), sha256: { spec: sha('docs/auto-entry-study-spec.md'), study: sha('studies/study_auto_entry.js'), runner: sha('tools/run_profit_target_local.js') }, sessions: { dev: bySplit.dev.length, conf: bySplit.conf.length }, skipped, controlGate: { ok: gateOk, gate }, e9: 'NOT RUN: needs option bars for the opposite side, never downloaded (no Alpaca key on this PC)', analysis, rows };
+    fs.writeFileSync(path.join(DIR, 'bt72.json'), JSON.stringify(out));
+    console.log('control gate (control reproduces bt56 AUTO cells): ' + (gateOk ? 'OK' : 'FAILED, treat results as unverified') + ' ' + JSON.stringify(gate));
+    console.log('hours chosen on development: ' + JSON.stringify(analysis.hours));
+    for (const name of T.NAMES) { const a = analysis.results[name], d = a.periods.dev, f = a.periods.conf; console.log(name.padEnd(40) + a.verdict.padEnd(18) + 'dev n ' + d.n + ' $' + d.avg01 + ' (ctl $' + d.ctl01 + ', diff ' + JSON.stringify(d.ci95delta) + ', beats random ' + d.beatsRandom + ')  conf n ' + f.n + ' $' + f.avg01 + ' (ctl $' + f.ctl01 + ', diff ' + JSON.stringify(f.ci95delta) + ', beats random ' + f.beatsRandom + ')  per day dev $' + d.perDay01 + ' conf $' + f.perDay01); }
+    console.log('done: ' + path.join(DIR, 'bt72.json'));
+    return;
+  }
+  if (cmd !== 'run') throw new Error('usage: node tools/run_profit_target_local.js check|run|bt68|bt72');
   if (!process.env.ALPACA_KEY_ID || !process.env.ALPACA_SECRET) throw new Error('Set ALPACA_KEY_ID and ALPACA_SECRET in this window first.');
   if (busy(Date.now())) throw new Error('Run this after 16:15 ET (3:15 PM Central).');
   fs.mkdirSync(CACHE, { recursive: true });
