@@ -146,6 +146,20 @@ Never had a real edge in any study (`bt`, `bt2`). Retired alongside EMA.
 - Simulated fills (sell at the bid, buy at the ask), 1 spread, no broker order. Own journal `ocsk`, own try/catch. `OCS_ON=0` stops entries; `OCS_SYMS` (SPY).
 **Results:** `bt71` (docs/ocs-backtest-spec.md, frozen before any P&L; James: "you run the backtest and pick the one that is the best in your opinion"). **Stop decision: NO STOP** (both candidate stops lost money vs holding, in dev and confirmation). The strategy itself was negative on average in every cut: modeled SPY 2016-2026 -$3.47/trade (-$2.95/day over all sessions), real cached prices -$9.67/trade (47 trades, check only). Hypothetical, not profits. Kept on paper as James asked; see EXPERIMENT_LOG 2026-12-11.
 
+## GPF: Gamma pin fly (own book): ACTIVE, UNTESTED (added 2026-12-11)
+
+**Source:** @sniperprosystem reel "One SPX trade at 1:30 PM. Then we walk away." Captions read word by word twice (James: "study it once, then again to make sure you get all the details of this new book correct then build and push. I'm walking away so do it without my input").
+**Reel script (captions, paraphrased):** one 0DTE SPX trade at 1:30 PM Eastern, then walk away; it is an iron butterfly, a bet on where SPX closes rather than its direction; at 1:30 the gamma levels update, he finds the Absolute Gamma level and sells a call credit spread and a put credit spread with the same sold strike there; then theta does the work as premium melts through the afternoon and price tends to drift back toward that level; he calls it a low-risk lotto pin trade he posts daily. On screen: SPX 1:30 PM ET chart, Absolute Gamma 7400 (also Call Resistance), +GEX levels 7405/7410/7375, Zero Gamma 7300.
+**Reel rules:** one trade a day at 1:30 PM ET; 0DTE iron butterfly centered on the Absolute Gamma strike; no exit (hold, let theta work); no stop, no target stated.
+**As built (src/gamma_fly.js, server gpfLook/gpfManage):**
+- SPY stands in for SPX (Claude's choice, as for OCS). One fly a day, same-day expiry, regular 16:00-close days only.
+- From 13:30 ET the book waits for the first gamma reading taken at or after 13:30 (the levels loader refreshes about every 10 minutes); given up at 13:45 with a logged reason (Claude's).
+- **Absolute Gamma (Claude's definition; the reel does not define it):** the strike with the largest UNSIGNED gamma x open interest x 100 x S^2 x 1%, calls plus puts, Black-Scholes gamma from Alpaca's implied vols and the previous day's open interest, **same-day expiry only**. `kAll` (same measure over the loader's 0-7 day window) is logged on each trade for comparison.
+- Sells short call + short put at that strike, buys the call and put **$2** away (wing width is Claude's; `GPF_WING`). Credit at the natural price (bids of the shorts minus asks of the wings) must be at least $0.03 and under the wing.
+- **No profit target, no stop** (the reel: "sit back and let theta do the work"). Held to the close and settled at SPY's last price: cost = min(wing, |last - strike|). Max loss = wing - credit.
+- Simulated fills, 1 fly, no broker order. Own journal `gpfk`, own try/catch. `GPF_ON=0` stops entries.
+**Results:** none. No backtest: the level needs historical open interest per strike, which this project does not have (the daily `gex:`/`oid:` logs started 2026-12-08). Forward paper only; see EXPERIMENT_LOG 2026-12-11.
+
 ## CSK — call credit spreads (own book) — ACTIVE
 
 **The only 0DTE idea with a full real-price validation so far.**

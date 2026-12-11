@@ -79,7 +79,7 @@ t('page card: totals, open line, win rate; no payload hides it', () => {
   assert.strictEqual(page({}).ocsScore.style.display, 'none');
 });
 t('wiring: tick loop, James-only payload, Books card and roster, open-position check, day total; card code is display only; no broker order', () => {
-  assert.ok(/await ocsLook\(\); await ocsManage\(\)/.test(SRV)); assert.ok(/OCS_SYMS = \(process\.env\.OCS_SYMS \|\| 'SPY'\)/.test(SRV), 'one trade a day: SPY only'); assert.ok(/out\.ocs = ocsOut\(r\)/.test(SRV)); assert.ok(/ocsk: n\('ocsk'\)/.test(SRV)); assert.ok(/'orb2k', 'ocsk', 'gfdk'/.test(SRV));
+  assert.ok(/await ocsLook\(\); await ocsManage\(\)/.test(SRV)); assert.ok(/OCS_SYMS = \(process\.env\.OCS_SYMS \|\| 'SPY'\)/.test(SRV), 'one trade a day: SPY only'); assert.ok(/out\.ocs = ocsOut\(r\)/.test(SRV)); assert.ok(/ocsk: n\('ocsk'\)/.test(SRV)); assert.ok(/'orb2k', 'ocsk', 'gpfk', 'gfdk'/.test(SRV));
   assert.ok(/\['ocs', 'ORB credit spread', OCS_ON/.test(SRV)); assert.ok(/ocs: \(\(\) => \{ const o = one\('ocsk'\)/.test(SRV)); assert.ok(/\['t3OC','ocs','ORB credit spread',B\.ocs/.test(HTML)); assert.ok(/if\(!GUEST\)ocsScore\(\);/.test(HTML));
   assert.ok(/id="ocsScore"/.test(HTML) && ['ocTotal', 'ocOpen', 'ocReal', 'ocWin', 'ocSyms', 'ocList', 'ocState'].every(i => HTML.includes('id="' + i + '"')));
   for (const f of [cut(SRV, 'ocsOut'), cut(HTML, 'ocsScore')]) assert.ok(!/saveRec|kset|apTrade|alpacaBuy|alpacaSell|\.push\(|closePaper|exitReason|fetch\(/.test(f), 'display only');
