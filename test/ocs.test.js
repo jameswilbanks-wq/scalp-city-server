@@ -20,6 +20,7 @@ t('rules: range, first 2-minute candle close beyond it up or down, too early, la
 t('rules: short leg |delta| nearest 0.30 on the right side, $1 long leg, settle capped at width, take profit needs two fresh reads at half the credit', () => {
   const c = [{ id: 'a', strike: 98, delta: -0.22 }, { id: 'b', strike: 99, delta: -0.31 }, { id: 'c', strike: 101, delta: 0.29 }, { id: 'd', strike: 100.5, delta: NaN }];
   assert.strictEqual(O.pickShort(c, 1, 100).id, 'b'); assert.strictEqual(O.pickShort(c, -1, 100).id, 'c'); assert.strictEqual(O.pickShort([], 1, 100), null);
+  const T1 = 3 / 24 / 365, dP = O.impliedDelta('put', 100, 99, 0.55, T1), dC = O.impliedDelta('call', 100, 101, 0.55, T1); assert.ok(dP < -0.2 && dP > -0.45 && dC > 0.2 && dC < 0.45 && Number.isNaN(O.impliedDelta('put', 100, 99, 0, T1)) && Number.isNaN(O.impliedDelta('put', 100, 99, 99, T1)), 'delta from the quote mid, no feed delta needed');
   assert.strictEqual(O.longStrike(99, 1), 98); assert.strictEqual(O.longStrike(101, -1), 102);
   assert.strictEqual(O.settle(1, 99, 1, 100), 0); assert.strictEqual(+O.settle(1, 99, 1, 98.6).toFixed(2), 0.4); assert.strictEqual(O.settle(1, 99, 1, 90), 1); assert.strictEqual(+O.settle(-1, 101, 1, 101.3).toFixed(2), 0.3);
   const p = { creditMid: 0.4 }; assert.strictEqual(O.tpHit(p, 0.2, true), false); assert.strictEqual(O.tpHit(p, 0.2, true), true);

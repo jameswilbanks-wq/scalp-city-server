@@ -1066,7 +1066,7 @@ async function ocsLook() {
     try {
       const ch = await getChain(s), today2 = e.day; if (!ch.dates.includes(today2)) { logSignal(s, fake, px, 'skipped', 'orb credit spread: no same-day expiry'); continue; }
       const list = await getInst(ch, today2, type), near = list.filter(x => sg.dir > 0 ? (x.strike < px && x.strike > px * 0.97) : (x.strike > px && x.strike < px * 1.03)).slice(0, 60);
-      const q = near.length ? await cskQuotes(near.map(x => x.id)) : {}, sh = OCS.pickShort(near.map(x => ({ id: x.id, strike: x.strike, delta: q[x.id] ? +q[x.id].delta : NaN })), sg.dir, px);
+      const q = near.length ? await cskQuotes(near.map(x => x.id)) : {}, Tyr = Math.max(960 - e.min - 1, 30) / (365 * 1440), dl = x => { const z = q[x.id]; if (!z) return NaN; const own = +z.delta; if (Number.isFinite(own) && own !== 0) return own; return OCS.impliedDelta(type, px, x.strike, (+z.bid_price + +z.ask_price) / 2, Tyr); }, sh = OCS.pickShort(near.map(x => ({ id: x.id, strike: x.strike, delta: dl(x) })), sg.dir, px);
       if (!sh) { logSignal(s, fake, px, 'skipped', 'orb credit spread: no ' + type + ' with a delta near 0.30'); continue; }
       const kl = OCS.longStrike(sh.strike, sg.dir), lg = list.find(x => Math.abs(x.strike - kl) < 0.01); if (!lg) { logSignal(s, fake, px, 'skipped', 'orb credit spread: long strike ' + kl + ' not listed'); continue; }
       const q2 = await cskQuotes([sh.id, lg.id]), a = q2[sh.id], b = q2[lg.id]; if (!a || !b) { logSignal(s, fake, px, 'skipped', 'orb credit spread: no quotes'); continue; }
@@ -1125,7 +1125,7 @@ async function gpfLook() {
   const fake = { dir: 0, trig: 'gpf' }, px = P.info[s] && P.info[s].bar ? +P.info[s].bar.c : 0, skip = why => { k.done[s] = true; logSignal(s, fake, px, 'skipped', 'gamma pin fly: ' + why); saveRec(); };
   if ((await autoCloseMin(e.day)) !== 960) { if (e.min > GPF.K.LATE) skip('not a regular 16:00 close day'); return; } // unknown calendar: retried next tick
   const lv = GPF.level(P.lvxSt && P.lvxSt[s], px, Date.now(), e.day);
-  if (!lv) { if (e.min > GPF.K.LATE) skip('no gamma reading from 13:30 on by 13:45'); return; } // waits for the 13:30 gamma update
+  if (!lv) { if (e.min > GPF.K.LATE) skip('no gamma reading from 13:30 on by 13:45 [' + GPF.why(P.lvxSt && P.lvxSt[s], px, Date.now(), e.day) + ']'); return; } // waits for the 13:30 gamma update
   k.done[s] = true; const K0 = lv.k, W = GPF_WING;
   try {
     const ch = await getChain(s); if (!ch.dates.includes(e.day)) return skip('no same-day expiry');

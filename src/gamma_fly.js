@@ -20,6 +20,12 @@ function level(st, spot, nowMs, day) {
   const k0 = absGamma(st.oiRows.filter(r => r.exp === day), st.ivMap, spot, nowMs); if (k0 === null) return null;
   return { k: k0, kAll: absGamma(st.oiRows, st.ivMap, spot, nowMs), gexAt: st.gexAt };
 }
+// 2026-12-11: GPF found no reading at 13:30-13:45 and logged only that. This says which condition failed (shown in the skip row), nothing else.
+function why(st, spot, nowMs, day) {
+  if (!st) return 'no levels state'; const n = a => (a ? a.length : 0), ivN = st.ivMap ? Object.keys(st.ivMap).length : 0, at = st.gexAt ? LX.etOf(st.gexAt) : null;
+  const rows = n(st.oiRows), today = n((st.oiRows || []).filter(r => r.exp === day));
+  return 'oiRef ' + st.oiRef + ', oiRows ' + rows + ' (' + today + ' expiring today), iv ' + ivN + ', gamma read ' + (at ? at.day + ' ' + Math.floor(at.min / 60) + ':' + String(at.min % 60).padStart(2, '0') + ' ET' : 'never') + ', gexErr ' + (st.gexErr || 'none') + ', absGamma ' + (absGamma((st.oiRows || []).filter(r => r.exp === day), st.ivMap, spot, nowMs));
+}
 // Iron fly value at expiry: the in-the-money short leg, capped at the wing.
 const settle = (k, w, last) => Math.min(w, Math.abs(last - k));
-module.exports = { K, absGamma, level, settle };
+module.exports = { K, absGamma, level, why, settle };

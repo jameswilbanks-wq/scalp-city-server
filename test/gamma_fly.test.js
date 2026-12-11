@@ -24,7 +24,7 @@ t('rules: Absolute Gamma = largest unsigned gamma x OI on the same-day expiry; l
 });
 
 const srv = env => {
-  const ctx = { GPF, P: env.P, GPF_ON: env.on !== false, GPF_WING: 2, signals: [],
+  const ctx = { Date: class extends Date { static now() { return AT(13, 35); } }, GPF, P: env.P, GPF_ON: env.on !== false, GPF_WING: 2, signals: [],
     marketOpen: () => env.open !== false, nowET: () => ({ day: DAY, min: env.min }), autoCloseMin: async () => env.close === undefined ? 960 : env.close, saveRec: () => {}, iso: ms => 'T' + ms, ensureBars: async () => {},
     getChain: async () => ({ dates: [DAY] }), getInst: async (ch, d, type) => env.inst[type],
     cskQuotes: async ids => { const o = {}; ids.forEach(i => { if (env.q[i]) o[i] = Object.assign({ updated_at: new Date().toISOString() }, env.q[i]); }); return o; } };
@@ -75,5 +75,7 @@ t('page card and wiring: totals, open line, win rate; no payload hides it; tick,
   assert.ok(/await gpfLook\(\); await gpfManage\(\); \} catch/.test(SRV)); assert.ok(/\['gpf', 'Gamma pin fly', GPF_ON,/.test(SRV)); assert.ok(/gpfk: n\('gpfk'\)/.test(SRV)); assert.ok(/out\.gpf = gpfOut\(r\)/.test(SRV));
   assert.ok(/\['t3GP','gpf','Gamma pin fly',B\.gpf/.test(HTML)); assert.ok(/id="gpfScore"/.test(HTML)); assert.ok(/if\(!GUEST\)gpfScore\(\);/.test(HTML));
 });
+
+t('why: names the failing condition when there is no reading', () => { const w = GPF.why({ oiRef: '2026-12-14', oiRows: [{ exp: '2026-12-14', oi: 5, strike: 100 }], ivMap: {}, gexAt: Date.parse('2026-12-14T18:25:00Z') }, 100, Date.parse('2026-12-14T18:46:00Z'), '2026-12-14'); assert.ok(/iv 0/.test(w) && /13:25 ET/.test(w) && /absGamma null/.test(w), w); assert.strictEqual(GPF.why(null, 100, 0, 'x'), 'no levels state'); });
 
 (async () => { let f = 0; for (const [n, fn] of tests) { try { await fn(); console.log('ok   ' + n); } catch (e) { f++; console.log('FAIL ' + n + '\n  ' + (e && e.stack || e)); } } console.log((tests.length - f) + '/' + tests.length + ' passed'); if (f) process.exit(1); })();

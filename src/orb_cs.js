@@ -26,6 +26,16 @@ function signal(today, nowMin) {
   if (nowMin - f.bar.min > K.LATE) return { skip: 'break at minute ' + f.bar.min + ' was seen too late to enter' };
   return { dir: f.dir, bar: f.bar, rg };
 }
+// 2026-12-11 fix: Alpaca's option snapshots carry NO delta or IV (journal quotes show null), so pickShort never had a candidate and OCS could not enter.
+// Delta is now worked out from the quote itself: implied vol solved from the bid/ask mid (Black-Scholes, rates ignored, bisection), then N(d1) for a call, N(d1)-1 for a put.
+const cdf = x => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; };
+function impliedDelta(type, S, Kx, mid, T) {
+  if (!(S > 0 && Kx > 0 && mid > 0 && T > 0)) return NaN;
+  const px = v => { const sd = v * Math.sqrt(T), d1 = (Math.log(S / Kx) + 0.5 * v * v * T) / sd, d2 = d1 - sd; return type === 'call' ? S * cdf(d1) - Kx * cdf(d2) : Kx * cdf(-d2) - S * cdf(-d1); };
+  let lo = 0.01, hi = 5; if (!(px(hi) > mid) || !(px(lo) < mid)) return NaN;
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (px(m) < mid) lo = m; else hi = m; }
+  const v = (lo + hi) / 2, d1 = (Math.log(S / Kx) + 0.5 * v * v * T) / (v * Math.sqrt(T)); return type === 'call' ? cdf(d1) : cdf(d1) - 1;
+}
 // short strike: a put below price after an up-break, a call above price after a down-break, |delta| nearest 0.30. cands: [{ id, strike, delta }]
 function pickShort(cands, dir, px) {
   const ok = (cands || []).filter(c => Number.isFinite(+c.delta) && +c.delta !== 0 && (dir > 0 ? c.strike < px : c.strike > px));
@@ -42,4 +52,4 @@ function shadowStops(p, close, nat, mid, t) {
   if (back && !p.sInside) p.sInside = { closeNat: nat, u: close, t };
   if (mid >= K.STOP2X * Math.max(p.creditMid, 0.01) && !p.s2x) p.s2x = { closeNat: nat, u: close, t };
 }
-module.exports = { K, range, firstBreak, signal, pickShort, longStrike, settle, tpHit, shadowStops };
+module.exports = { K, impliedDelta, range, firstBreak, signal, pickShort, longStrike, settle, tpHit, shadowStops };
