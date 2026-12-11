@@ -757,3 +757,6 @@ James asked why gamma fade, OCS and GPF never triggered. Gamma fade: working as 
 
 ## 2026-12-11 - Prep list answered (James: "1. a 2. yes 3. freeze it 4. nothing")
 Gamma switch: option A, FLIP_MAX 1.5% (src/gamma_switch.js regime): a flip farther than 1.5% from the price, or none, is an unclear reading and nothing trades; evidence in docs/prep-2026-12-11.md (net gamma negative on all 4 recorded days, flip 1-5% away). ORB15-2 vs ORB15: no change, judged together. AUTO entry study bt72 spec FROZEN (docs/auto-entry-study-spec.md), not yet built or run. CSK: no change.
+
+## 2026-12-11 - Iron condor (CDR) PAUSED (James: "can we pause/retire iron condor")
+Paused with the Render env var CDR_ON=0 (reversible: delete it or set 1; no code change). The Books page lists it as paused. Not retired in code: the journal, tests and docs stay. Say "retire" if you want it removed from the roster for good (like FP).
