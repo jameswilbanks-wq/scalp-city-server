@@ -14,4 +14,6 @@ Known starting points:
 
 The hard part, stated now: the day type must be known AT THE TIME the book decides, from data available then (for example the first 30-60 minutes: opening range width, gap, early trend, VIX), not from the close. A classifier that uses the whole day looks perfect in a backtest and fails live.
 
+James 2026-12-11 on the method: "we would have to go by historical trends. when the day starts off like x 80% of the time it does y...things like that." So the selector is a lookup built from history: for each kind of morning (the "x"), how often the day went each way and how each book did (the "y"), e.g. "mornings like this end as trend days 80% of the time, and ORB15 averaged $Z on them". Each rule must show how many past days it rests on and must hold on years it was not built from.
+
 Likely steps: (1) label past days by type from information available at 10:00 or 10:30; (2) per book, average result by early label, dev and holdout separately, with costs; (3) freeze a selector rule; (4) shadow-log its on/off choices beside the live books; (5) only then let it switch books, with James's yes.
