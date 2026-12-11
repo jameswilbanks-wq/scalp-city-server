@@ -739,3 +739,6 @@ Effects stated: with no price cap every bot buys the strike nearest its target e
 
 ## 2026-12-11 - ORB15-2 keeps paper trading after bt70 failed (James: "1")
 bt70 (EXPERIMENT_LOG 2026-12-11): no ORB15-2 model works on real option prices 2024-2026; the book made +$2.18/day vs ORB15 +$16.14/day. Offered: keep paper trading to 2027-02-28 as planned, or retire now. James chose 1: keep it, unchanged, as forward paper data. Judge on or after 2027-02-28 against ORB15 on the same days (per trade and all-days average); expect it not to beat ORB15 unless the forward data says otherwise.
+
+## 2026-12-11 - New paper book OCS (ORB credit spread) from the @sniperprosystem reel (James: "Paper book now")
+James sent the reel and chose: paper book now (backtest alongside), both directions ("if the price breaks below do the same but opposite"), stop "test a few, pick by data". Built as STRATEGY_REGISTRY "OCS": 9:30-10:30 range break, 30-delta $1 SPY/QQQ same-day credit spread, take profit at 50% of the credit, no stop (candidate stops logged only), simulated fills, own journal `ocsk`, deck and Books cards. UNTESTED. Assumptions that are Claude's, not the reel's: SPY/QQQ for SPX, $1 width, entry cutoff 14:00, 1-minute close as the break, one spread per symbol per day.

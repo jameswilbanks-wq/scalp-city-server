@@ -4,7 +4,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm');
 const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'deck.html'), 'utf8'), SRV = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), tests = [], t = (n, f) => tests.push([n, f]);
 function cut(src, name) { const i = src.indexOf('function ' + name + '('); assert.ok(i >= 0, name); let d = 0; for (let k = src.indexOf('{', i); k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}') { d--; if (d === 0) return src.slice(i, k + 1); } } throw new Error('unbalanced ' + name); }
-const roster = o => { o = Object.assign({ AUTO_ON: true, BOOK_ON: true, GFD_ON: true, AM9_ON: true, ORB_ON: true, ORBN_ON: false, ORB2_ON: true, CSK_ON: true, CDR_ON: true, X9_ON: false, FP_ON: false, WHEEL2_CSP_ON: false, gswState: null, P: {}, SSCP: {}, SSCP2: {}, SSCP3: {}, SSCP3Q: {} }, o); return JSON.parse(JSON.stringify(vm.runInNewContext(cut(SRV, 'rosterOut') + '\nrosterOut()', o))); };
+const roster = o => { o = Object.assign({ AUTO_ON: true, BOOK_ON: true, GFD_ON: true, AM9_ON: true, ORB_ON: true, ORBN_ON: false, ORB2_ON: true, OCS_ON: true, CSK_ON: true, CDR_ON: true, X9_ON: false, FP_ON: false, WHEEL2_CSP_ON: false, gswState: null, P: {}, SSCP: {}, SSCP2: {}, SSCP3: {}, SSCP3Q: {} }, o); return JSON.parse(JSON.stringify(vm.runInNewContext(cut(SRV, 'rosterOut') + '\nrosterOut()', o))); };
 const by = r => Object.fromEntries(r.map(x => [x.k, x]));
 t('roster: live books get no reason; paused ones say why; FP is retired; static retired entries are always listed', () => {
   const r = by(roster({}));

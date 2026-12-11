@@ -132,6 +132,20 @@ Never had a real edge in any study (`bt`, `bt2`). Retired alongside EMA.
 **Execution:** simulated (buy at ask, sell at bid), own journal list `orbnk` in `rec:YYYY-MM-DD`; not in and not blocked by the correlation cap; trades tagged `trig:'orbn'`, `book:'orbn'`. `ORBN_ON=0` turns it off. Test `test/orbn.test.js`.
 **Compare with:** ORB's `orbk` trades the same day on the same signal. Report forward-paper results separately from the backtest, including spreads.
 
+## OCS: ORB credit spread (own book): ACTIVE, UNTESTED (added 2026-12-11)
+
+**Source:** @sniperprosystem reel "One Trade To Rule Them All" (SPX). Read from the video frames only; the audio had no transcript. James: "can you add this credit spread strategy", then "Paper book now. also add if the price breaks below do the same but opposite"; stop: "test a few, pick by data".
+**Reel rules:** mark the 9:30-10:30 high and low; on a break above the high sell a 10-wide put credit spread, short strike 30 delta; close at 50% of the credit; one trade a day.
+**As built (src/orb_cs.js, server ocsLook/ocsManage):**
+- SPY and QQQ instead of SPX (Claude's translation), $1 wide (about the same % of price as 10 SPX points), same-day expiry.
+- Break = first completed 1-minute close beyond the range from 10:30. Above the high: sell a put credit spread. Below the low: sell a call credit spread (James). One spread per symbol per day, whichever side breaks first.
+- Short leg: the put below / call above price whose |delta| (Alpaca greeks) is nearest 0.30; long leg $1 further out. No delta = skipped and logged, no %-OTM fallback.
+- Entries 10:30-13:59 ET (the cutoff is Claude's; the reel gives none), only on regular 16:00-close days; a break seen more than 5 minutes late is skipped.
+- Take profit: when the spread's mid is at or under half the mid credit on two fresh quotes in a row, bought back at the natural price. Otherwise held to the close and settled like CSK (last price, capped at the width).
+- **No stop** (the reel shows none; the most it can lose is width minus credit, about $60-$80). Candidate stops are logged on each trade, never acted on: `sInside` (first 1-minute price back inside the range) and `s2x` (mid at 2x the credit), each with the P&L it would have given.
+- Simulated fills (sell at the bid, buy at the ask), 1 spread, no broker order. Own journal `ocsk`, own try/catch. `OCS_ON=0` stops entries; `OCS_SYMS` (SPY,QQQ).
+**Results:** none yet. Backtest owed: freeze a spec first; cached option bars have no greeks, so the study must state how it gets delta (Black-Scholes from implied volatility, or a %-OTM proxy) and will pick strikes differently from the live book. It compares no stop, back-inside-range and 2x credit; James picks the stop.
+
 ## CSK — call credit spreads (own book) — ACTIVE
 
 **The only 0DTE idea with a full real-price validation so far.**
