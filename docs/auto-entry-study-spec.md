@@ -1,6 +1,6 @@
-# AUTO entry study (DRAFT, NOT FROZEN), prepared 2026-12-11
+# AUTO entry study (bt72): spec FROZEN 2026-12-11
 
-James, 2026-12-11: "aut entries need to be examined". This is the draft for ideas 1, 2, 3 and 6 in docs/auto-entry-ideas-2026-12-10.md. DRAFT: no data is read for it until James says to freeze it (docs/STUDY_PROCESS.md). Read-only, no live change.
+James, 2026-12-11: "aut entries need to be examined". This is the draft for ideas 1, 2, 3 and 6 in docs/auto-entry-ideas-2026-12-10.md. FROZEN 2026-12-11 on James's verbatim "3. freeze it" (answer to the prep list). Nobody has read data for it. Never edited after a result is seen (a correction is a dated note beside it, or a new study). Read-only, no live change.
 
 Data: the bt56 harness (real option bars, same costs $0.01 per leg, 4,625 AUTO trades, 2024-03 to 2026-11, dev and confirmation periods kept apart). Control = AUTO as it trades now.
 Variants (all counted, failures included; each must also beat random entries at the same times, as bt39 required):
