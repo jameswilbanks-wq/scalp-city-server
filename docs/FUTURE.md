@@ -16,4 +16,6 @@ The hard part, stated now: the day type must be known AT THE TIME the book decid
 
 James 2026-12-11 on the method: "we would have to go by historical trends. when the day starts off like x 80% of the time it does y...things like that." So the selector is a lookup built from history: for each kind of morning (the "x"), how often the day went each way and how each book did (the "y"), e.g. "mornings like this end as trend days 80% of the time, and ORB15 averaged $Z on them". Each rule must show how many past days it rests on and must hold on years it was not built from.
 
+James 2026-12-11: "not only turn a book off but maybe just lower the risk or raise the risk based on the days outlook." So the output is a size per book per day (for example 0, half, normal, double contracts), not only on/off. Raising risk is a sizing change: it needs its own test (a bigger size on a wrong forecast loses more, so worst days and drawdown must be shown at each size) and James's yes, and it must stay inside whatever $ limits are set for live (RISK_POLICY.md).
+
 Likely steps: (1) label past days by type from information available at 10:00 or 10:30; (2) per book, average result by early label, dev and holdout separately, with costs; (3) freeze a selector rule; (4) shadow-log its on/off choices beside the live books; (5) only then let it switch books, with James's yes.
