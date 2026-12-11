@@ -8,12 +8,12 @@ const money = (n, sign) => (n < 0 ? '-' : sign && n > 0 ? '+' : '') + '$' + Math
 // a day: range 9:30-10:29 between 99 and 101, then the given closes from 10:30
 const day = closes => { const b = []; for (let m = 570; m < 630; m++) b.push({ t: m, min: m, day: 'D', h: 101, l: 99, c: 100 }); closes.forEach((c, i) => b.push({ t: 630 + i, min: 630 + i, day: 'D', h: c, l: c, c })); return b; };
 
-t('rules: range, first break up or down, too early, late break skipped, no break by 14:00, short range skipped', () => {
+t('rules: range, first 2-minute candle close beyond it up or down, too early, late break skipped, no break by 14:00, short range skipped', () => {
   assert.deepStrictEqual(O.range(day([])), { hi: 101, lo: 99, n: 60 });
   assert.strictEqual(O.signal(day([]), 629), null); assert.strictEqual(O.signal(day([100.5]), 631), null);
   const up = O.signal(day([100.5, 101.2, 98]), 633); assert.strictEqual(up.dir, 1); assert.strictEqual(up.bar.min, 631);
-  assert.strictEqual(O.signal(day([98.9]), 631).dir, -1);
-  assert.ok(/too late/.test(O.signal(day([101.2]), 640).skip));
+  assert.strictEqual(O.signal(day([100, 98.9]), 631).dir, -1); assert.strictEqual(O.signal(day([101.5, 100.5, 100, 100]), 634), null, 'a 1-minute poke that closes the 2-minute candle back inside is not a break');
+  assert.ok(/too late/.test(O.signal(day([100, 101.2]), 640).skip));
   assert.ok(/by 14:00/.test(O.signal(day([100]), 840).skip)); assert.strictEqual(O.signal(day([100]), 700), null);
   assert.ok(/not enough/.test(O.signal(day([]).slice(10), 631).skip));
 });
@@ -39,16 +39,16 @@ const srv = env => {
 const INST = { put: [{ id: 'P98', strike: 98 }, { id: 'P99', strike: 99 }, { id: 'P100', strike: 100 }], call: [{ id: 'C100', strike: 100 }, { id: 'C101', strike: 101 }] };
 const Q = { P98: { bid_price: '0.20', ask_price: '0.22', delta: -0.2 }, P99: { bid_price: '0.60', ask_price: '0.62', delta: -0.31 }, P100: { bid_price: '1.0', ask_price: '1.1', delta: -0.45 }, C100: { bid_price: '0.5', ask_price: '0.52', delta: 0.3 }, C101: { bid_price: '0.1', ask_price: '0.12', delta: 0.1 } };
 t('entry: break above sells the put spread at the bid/ask (short 30-delta put, long $1 lower), once per day; break below sells the call spread; skips are logged', async () => {
-  const P = { rec: { day: 'D', signals: [] }, bars: { SPY: day([101.5]) }, info: { SPY: { bar: { c: 101.5 } } } }, c = srv({ P, min: 631, inst: INST, q: Q });
+  const P = { rec: { day: 'D', signals: [] }, bars: { SPY: day([100, 101.5]) }, info: { SPY: { bar: { c: 101.5 } } } }, c = srv({ P, min: 631, inst: INST, q: Q });
   await c.ocsLook(); const p = P.rec.ocsk.open[0];
   assert.deepStrictEqual([p.dir, p.type, p.ks, p.kl, p.instS, p.instL, p.creditNat, p.creditMid, p.hi, p.lo], [1, 'put', 99, 98, 'P99', 'P98', 0.38, 0.4, 101, 99]);
   assert.ok(/sold put credit spread 99\/98/.test(c.signals[0].why)); await c.ocsLook(); assert.strictEqual(P.rec.ocsk.open.length, 1);
-  const P2 = { rec: { day: 'D' }, bars: { SPY: day([98.5]) }, info: {} }, c2 = srv({ P: P2, min: 631, inst: INST, q: Q }); await c2.ocsLook();
+  const P2 = { rec: { day: 'D' }, bars: { SPY: day([100, 98.5]) }, info: {} }, c2 = srv({ P: P2, min: 631, inst: INST, q: Q }); await c2.ocsLook();
   assert.deepStrictEqual([P2.rec.ocsk.open[0].type, P2.rec.ocsk.open[0].ks, P2.rec.ocsk.open[0].kl], ['call', 100, 101]);
-  const P3 = { rec: { day: 'D' }, bars: { SPY: day([101.5]) }, info: {} }, c3 = srv({ P: P3, min: 631, inst: INST, q: Q, close: 780 }); await c3.ocsLook();
+  const P3 = { rec: { day: 'D' }, bars: { SPY: day([100, 101.5]) }, info: {} }, c3 = srv({ P: P3, min: 631, inst: INST, q: Q, close: 780 }); await c3.ocsLook();
   assert.strictEqual(P3.rec.ocsk.open.length, 0); assert.ok(!P3.rec.ocsk.done.SPY, 'early close: no entry, retried'); const c3b = srv({ P: P3, min: 640, inst: INST, q: Q, close: 780 }); await c3b.ocsLook(); assert.ok(/too late/.test(c3b.signals[0].why));
-  const P4 = { rec: { day: 'D' }, bars: { SPY: day([101.5]) }, info: {} }, c4 = srv({ P: P4, min: 631, inst: INST, q: {} }); await c4.ocsLook(); assert.ok(/delta near 0.30/.test(c4.signals[0].why));
-  const P5 = { rec: { day: 'D' }, bars: { SPY: day([101.5]) }, info: {} }, c5 = srv({ P: P5, min: 631, inst: INST, q: Q, on: false }); await c5.ocsLook(); assert.strictEqual(P5.rec.ocsk, undefined);
+  const P4 = { rec: { day: 'D' }, bars: { SPY: day([100, 101.5]) }, info: {} }, c4 = srv({ P: P4, min: 631, inst: INST, q: {} }); await c4.ocsLook(); assert.ok(/delta near 0.30/.test(c4.signals[0].why));
+  const P5 = { rec: { day: 'D' }, bars: { SPY: day([100, 101.5]) }, info: {} }, c5 = srv({ P: P5, min: 631, inst: INST, q: Q, on: false }); await c5.ocsLook(); assert.strictEqual(P5.rec.ocsk, undefined);
 });
 const OPEN = () => ({ book: 'ocs', sym: 'SPY', dir: 1, type: 'put', exp: 'D', ks: 99, kl: 98, instS: 'P99', instL: 'P98', t0: 1, entryU: 101.5, hi: 101, lo: 99, creditNat: 0.38, creditMid: 0.4, width: 1 });
 t('manage: 50% take profit on the second fresh read, bought back at the natural price; candidate stops only logged; held spreads settle after the close', async () => {
@@ -79,7 +79,7 @@ t('page card: totals, open line, win rate; no payload hides it', () => {
   assert.strictEqual(page({}).ocsScore.style.display, 'none');
 });
 t('wiring: tick loop, James-only payload, Books card and roster, open-position check, day total; card code is display only; no broker order', () => {
-  assert.ok(/await ocsLook\(\); await ocsManage\(\)/.test(SRV)); assert.ok(/out\.ocs = ocsOut\(r\)/.test(SRV)); assert.ok(/ocsk: n\('ocsk'\)/.test(SRV)); assert.ok(/'orb2k', 'ocsk', 'gfdk'/.test(SRV));
+  assert.ok(/await ocsLook\(\); await ocsManage\(\)/.test(SRV)); assert.ok(/OCS_SYMS = \(process\.env\.OCS_SYMS \|\| 'SPY'\)/.test(SRV), 'one trade a day: SPY only'); assert.ok(/out\.ocs = ocsOut\(r\)/.test(SRV)); assert.ok(/ocsk: n\('ocsk'\)/.test(SRV)); assert.ok(/'orb2k', 'ocsk', 'gfdk'/.test(SRV));
   assert.ok(/\['ocs', 'ORB credit spread', OCS_ON/.test(SRV)); assert.ok(/ocs: \(\(\) => \{ const o = one\('ocsk'\)/.test(SRV)); assert.ok(/\['t3OC','ocs','ORB credit spread',B\.ocs/.test(HTML)); assert.ok(/if\(!GUEST\)ocsScore\(\);/.test(HTML));
   assert.ok(/id="ocsScore"/.test(HTML) && ['ocTotal', 'ocOpen', 'ocReal', 'ocWin', 'ocSyms', 'ocList', 'ocState'].every(i => HTML.includes('id="' + i + '"')));
   for (const f of [cut(SRV, 'ocsOut'), cut(HTML, 'ocsScore')]) assert.ok(!/saveRec|kset|apTrade|alpacaBuy|alpacaSell|\.push\(|closePaper|exitReason|fetch\(/.test(f), 'display only');

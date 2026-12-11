@@ -2,19 +2,20 @@
 /* ORB CREDIT SPREAD (OCS) rules, pure functions (James 2026-12-11: "can you add this credit spread strategy", then "Paper book now. also add if the price
    breaks below do the same but opposite"). Source: @sniperprosystem reel "One Trade To Rule Them All" (SPX, read from the video frames; no audio transcript).
    Reel: mark the 9:30-10:30 high/low; on a break above the high sell a 10-wide put credit spread, short strike 30 delta; close at 50% of the credit; one trade a day.
-   Translation (Claude's, stated in STRATEGY_REGISTRY): SPY and QQQ instead of SPX, $1 wide (about the same % as 10 SPX points); one spread per symbol per day,
-   whichever side breaks first; a break below sells a call credit spread (James). Numbers the reel does not give: the break = first completed 1-minute close
-   beyond the range from 10:30; a break seen more than LATE minutes after it happened is skipped (server restart); no entries after 13:59; no stop (the stop
-   is picked later from data; candidate stops are only logged). */
-const K = { FROM: 570, TO: 629, MIN_BARS: 55, LAST: 839, LATE: 5, DELTA: 0.30, WIDTH: 1, TP: 0.5, STOP2X: 2 };
+   Captions re-read word by word 2026-12-11 (James: "make sure you have every detail right"): "One trade and then we're done for the day", and the chart is a
+   2-minute SPX chart. So: SPY only (the S&P 500 stand-in for SPX), $1 wide (10 SPX points), ONE spread a day, whichever side breaks first; the break = first
+   completed 2-minute candle (10:30-10:31, 10:32-10:33, ...) closing beyond the range; a break below sells a call credit spread (James). Not in the reel (Claude's):
+   a break seen more than LATE minutes after its candle closed is skipped (server restart); no entries after 13:59. No stop (bt71: no stop kept; candidate stops logged only). */
+const K = { FROM: 570, TO: 629, MIN_BARS: 55, LAST: 839, LATE: 5, TF: 2, DELTA: 0.30, WIDTH: 1, TP: 0.5, STOP2X: 2 };
 function range(today) {
   const r = (today || []).filter(b => b.min >= K.FROM && b.min <= K.TO);
   return r.length < K.MIN_BARS ? null : { hi: Math.max(...r.map(b => b.h)), lo: Math.min(...r.map(b => b.l)), n: r.length };
 }
-// first completed 1-minute close beyond the range from 10:30: { dir: 1 up / -1 down, bar } or null
+// first completed 2-minute candle from 10:30 closing beyond the range: { dir: 1 up / -1 down, bar } (bar = the candle's last 1-minute bar) or null
 function firstBreak(today, rg) {
-  const b = (today || []).filter(x => x.min > K.TO).sort((a, c) => a.t - c.t).find(x => x.c > rg.hi || x.c < rg.lo);
-  return b ? { dir: b.c > rg.hi ? 1 : -1, bar: b } : null;
+  const by = {}; (today || []).forEach(x => { if (x.min > K.TO) by[x.min] = x; });
+  for (let st = K.TO + 1; st < 960; st += K.TF) { const b = by[st + K.TF - 1]; if (!b) continue; if (b.c > rg.hi || b.c < rg.lo) return { dir: b.c > rg.hi ? 1 : -1, bar: b }; }
+  return null;
 }
 // what to do now: null = nothing yet; { skip } = done for the day without a trade; { dir, bar, rg } = sell a spread now
 function signal(today, nowMin) {
