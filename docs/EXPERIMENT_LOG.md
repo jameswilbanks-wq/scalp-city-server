@@ -454,3 +454,14 @@ Next: James runs `node tools/run_orb15_2_local.js run` after 16:15 ET with ALPAC
 
 ## 2026-12-11 - bt70 first Layer A run INVALID (harness bug: option strikes from dividend-adjusted prices); fixed, re-run pending
 James ran `run` 2026-12-11 00:56Z. The control gate FAILED as the spec intended it to catch: C0 1,110 trades vs bt27's 1,330 (+$11.16 vs +$8.99 per trade); 223 C0 trades had no usable entry price. Cause found: `harness_local/sig/cache` was downloaded with adjustment 'all' (dividend-adjusted, SIP feed, not IEX as the spec said), e.g. SPY 2024-03-01 9:30 at 492.83 vs the real 508.98, so strikes were picked about $16 away from the real price (thin or wrong contracts). Signals, stops, targets and R are unchanged by a whole-day scale factor, so Layer B stands. Fix (runner only, spec untouched): strike = round(candle close x real 9:30 open / cached 9:30 open), real opens from bt56's unadjusted rawopen cache; days without one are skipped and counted. The first run's numbers are NOT a result (kept as harness_local/orb15_2/bt70_run1_adjusted_strikes.json); for the record its verdicts were: no model WORKS, book DOES NOT BEAT ORB15. With real strikes 1,347 of 1,725 contracts are already cached; 378 to fetch.
+
+## 2026-12-11 - bt70 RESULT: no ORB15-2 model works on real option prices; the book does not beat ORB15
+Run 2 by James 2026-12-11 01:04Z (`node tools/run_orb15_2_local.js run`, real strikes, commit 9da21a3); sha256 spec 22aff964..., study 4ccabbd4..., runner 007a6a7e..., orb15b db0f09b9..., orb15 3e0b1f21.... 461 dev + 217 confirmation sessions. Control gate PASSED: C0 1,343 trades, +$8.15 per trade (bt27 1,330, +$8.99). 8 trades skipped for missing option prices.
+Per trade at $0.01 / $0.03 (dev | conf at $0.01; per all-days; 99.3% interval; Layer B R 2016-2023):
+- C0 ORB15: +$8.15 / +$4.15 (+$6.72 | +$11.20; +$16.14/day; -$5.01 to +$22.96); 0.043 R.
+- momentum (ORB15 + VWAP/first-hour/volume filters): +$1.85 / -$2.15 (-$14.30 | +$29.13; +$0.33/day; 121 trades); DOES NOT WORK. The filters keep 121 of ORB15's 1,343 trades and cut the average from $8.15 to $1.85.
+- momentum5: +$0.39 / -$3.61 (+$4.20 | -$7.65; 230); DOES NOT WORK.
+- retest_am: +$3.61 / -$0.39 (+$9.52 | -$8.51; 409); DOES NOT WORK.
+- retest_pm: +$11.12 (25 trades), sweep: -$11.67 (15), rejection: -$6.10 (68, negative in both periods): INCONCLUSIVE (under 30 per period); all three also fail Layer B.
+- BOOK (all six): +$2.18/day (868 trades) vs ORB15 +$16.14/day; difference -$8.42 dev, -$25.72 conf, -$11.16 at $0.03, -$18.38 without the book's best 5 days, interval -$37.70 to +$8.24. DOES NOT BEAT ORB15.
+No live change (spec: a fail changes nothing live by itself). kv bt70 saved (compact).
