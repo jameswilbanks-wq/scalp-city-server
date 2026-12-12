@@ -56,6 +56,37 @@ t('book: bars older than two bar-lengths are refused (a stale feed never trades 
   const old = mk(60, true), h = harness(old); h.clock.now = NOW(old) + 3 * H; h.quote.v = { bid: 107.9, ask: 108, t: h.clock.now }; await h.b.tick(); const st = h.b.state();
   assert.strictEqual(st.open.length, 0); assert.ok(!st.seen['BTC/USD'], 'not marked seen'); assert.ok(/stale/.test(st.st['BTC/USD'].why));
 });
+function realHarness(opts) {
+  opts = opts || {}; const calls = [], bars60 = mk(60, false), bars61 = mk(61, true), saved = [], clock = { now: NOW(bars60) }, quote = { v: { bid: 107.9, ask: 108, t: clock.now } }, bars = { cur: bars60 };
+  const d = { now: () => clock.now, load: async () => null, save: async s => { saved.push(1); }, bars: async () => bars.cur, quote: () => quote.v, logSignal: () => {},
+    buy: async (sym, qty, cid) => { calls.push(['buy', sym, qty, cid]); return opts.buy === undefined ? { id: 'o1', filled: qty, avg: 108.05, held: Math.floor(qty * 0.9975 * 1e6) / 1e6 } : opts.buy; },
+    sell: async (sym, qty, cid) => { calls.push(['sell', sym, qty, cid]); const r = opts.sells && opts.sells.length ? opts.sells.shift() : { filled: qty, avg: 107.5 }; return typeof r === 'function' ? r(qty) : r; } };
+  const b = C.create(d); const go = async () => { await b.tick(); bars.cur = bars61; clock.now = NOW(bars61); quote.v = { bid: 107.9, ask: 108, t: clock.now }; await b.tick(); };
+  return { b, calls, clock, quote, bars, go, saved };
+}
+t('real orders: the buy goes to d.buy, the book holds what Alpaca actually holds (fee taken in coin), entry is the real fill, stop is 2 ATR below the fill', async () => {
+  const h = realHarness(); await h.go(); const st = h.b.state(), p = st.open[0]; assert.ok(p && p.real, JSON.stringify(st.rejected)); assert.strictEqual(h.calls[0][0], 'buy'); assert.ok(/^cry-b-btc-/.test(h.calls[0][3]));
+  assert.strictEqual(p.entry, 108.05); assert.ok(p.qty < h.calls[0][2] && p.qty > h.calls[0][2] * 0.99, 'held is a little under what was bought'); assert.ok(p.buyFee > 0 && Math.abs(p.cost - h.calls[0][2] * 108.05) < 1e-6); assert.ok(p.stop < p.entry);
+});
+t('real orders: a buy that does not fill is logged, not opened', async () => {
+  const h = realHarness({ buy: { filled: 0, why: 'rejected: insufficient buying power' } }); await h.go(); const st = h.b.state(); assert.strictEqual(st.open.length, 0); assert.ok(/order not filled/.test(st.rejected.slice(-1)[0].why));
+});
+t('real orders: stop sells the HELD quantity at market; P&L = proceeds - sell fee - cost; a failed sell is retried on the next tick', async () => {
+  const h = realHarness({ sells: [{ filled: 0, why: 'timeout' }] }); await h.go(); const st = h.b.state(), p = st.open[0], qty = p.qty, cost = p.cost;
+  h.quote.v = { bid: p.stop - 1, ask: p.stop, t: h.clock.now }; await h.b.tick(); assert.strictEqual(st.open.length, 1, 'first sell failed, position stays'); assert.strictEqual(st.open[0].exiting, 'stop');
+  await h.b.tick(); assert.strictEqual(st.open.length, 0); const tr = st.trades[0]; assert.strictEqual(tr.reason, 'stop'); assert.ok(tr.real); assert.strictEqual(h.calls.filter(c => c[0] === 'sell').length, 2); assert.strictEqual(h.calls[1][2], qty);
+  const want = Math.round((qty * 107.5 - qty * 107.5 * K.FEE - cost) * 100) / 100; assert.strictEqual(tr.pnl, want); assert.ok(tr.pnl < 0 && tr.fees > 0);
+});
+t('real orders: no position at Alpaca is reconciled and booked, not stuck', async () => {
+  const h = realHarness({ sells: [{ noPosition: true }] }); await h.go(); const st = h.b.state(), p = st.open[0]; h.quote.v = { bid: p.stop - 1, ask: p.stop, t: h.clock.now }; await h.b.tick();
+  assert.strictEqual(st.open.length, 0); assert.ok(/reconciled/.test(st.trades[0].reason));
+});
+t('deck buttons: manual close queues a sell, emergency stop halts and sells, resume clears the stop; nothing before the book has started', async () => {
+  const h = realHarness(); assert.strictEqual((await h.b.manualClose()).ok, false); await h.go(); const st = h.b.state();
+  const r = await h.b.manualClose('BTC/USD'); assert.ok(r.ok && r.queued === 1); await h.b.tick(); assert.strictEqual(st.open.length, 0); assert.strictEqual(st.trades[0].reason, 'manual');
+  const h2 = realHarness(); await h2.go(); const s2 = h2.b.state(); const hr = await h2.b.halt('test'); assert.ok(hr.ok && hr.closing === 1 && s2.halted === 'test'); await h2.b.tick(); assert.strictEqual(s2.open.length, 0); assert.ok(/halted/.test(C.gate(s2, h2.clock.now)));
+  assert.ok((await h2.b.resume()).ok); assert.strictEqual(s2.halted, null);
+});
 t('source guard: no order placement, no secrets, no network in the rules module', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'cry.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/fetch\(|require\(|process\.env|apTrade|alpacaBuy|alpacaSell|place_order|api[_-]?key|secret/i.test(src), 'pure and paper');

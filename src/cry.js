@@ -1,5 +1,5 @@
 /* CRYPTO 4-hour breakout book (CRY). James 2026-12-12: "i want to have one cryto running 24/7 ... i will allow you to use your best brains to figure this out and pick the best strategy ... i want this running today."
-   PAPER ONLY, SIMULATED FILLS at the live Alpaca bid/ask plus fees. No broker order of any kind. Deterministic code. Everything outside comes in through `d`.
+   PAPER ONLY. REAL ORDERS in the Alpaca PAPER account when the server injects d.buy/d.sell (James 2026-12-12: "real alpaca paper orders"); otherwise simulated at the live bid/ask. Deterministic code. This module never touches the network: everything comes in through `d`.
    Rule = variant G of crypto/backtest2.py (the least-bad of 12 designs tried, NONE profitable after fees in dev; docs/crypto-spec.md): long only, 4-hour bars, close at or above the prior 20 bars' highest high,
    above the 50-bar mean, stop 2 x ATR(14) below, exit when a 4-hour close falls under the lowest low of the previous 6 bars, or after 60 bars. BTC/USD and ETH/USD, one position at a time across both.
    State lives in kv `cry` (positions last days, so it is not in the daily journal). Account guards apply to the whole book. */
@@ -51,16 +51,32 @@ function rollDay(st, now) {
 }
 const note = (st, now, text) => { const l = st.notes[st.notes.length - 1]; if (l && l.text === text) { l.t = now; return; } st.notes.push({ t: now, text }); if (st.notes.length > 30) st.notes.shift(); };
 
-function create(d) { // d: { now, load() -> state|null, save(state), bars(sym) -> closed bars, quote(sym) -> {bid, ask, t}|null, logSignal? }
+function create(d) { // d: { now, load() -> state|null, save(state), bars(sym), quote(sym) -> {bid, ask, t}|null, buy?(sym, qty, cid) -> {filled, avg, held, id}|null, sell?(sym, qty, cid) -> {filled, avg, noPosition?, why?}|null, logSignal? }
+  // With d.buy / d.sell the book places REAL ORDERS in the Alpaca PAPER account (the server injects them; this module never touches the network) and journals the actual fills. Without them it simulates at the live bid/ask.
   let st = null, busy = false;
   const spread = q => (q.ask - q.bid) / ((q.ask + q.bid) / 2);
-  function closeOut(p, bid, reason, now) {
-    const px = bid * (1 - K.SLIP), fees = p.qty * (p.entry + px) * K.FEE, pnl = r2(p.qty * (px - p.entry) - fees);
-    st.trades.push({ sym: p.sym, qty: p.qty, entryT: p.t0, entry: p.entry, exitT: now, exit: r6(px), fees: r2(fees), pnl, reason, stop: p.stop }); if (st.trades.length > 300) st.trades.shift();
+  const cid = (k, sym, now) => 'cry-' + k + '-' + sym.slice(0, 3).toLowerCase() + '-' + now;
+  function record(p, sold, proceeds, fees, pnl, reason, now) {
+    st.trades.push({ sym: p.sym, qty: r6(sold), entryT: p.t0, entry: p.entry, exitT: now, exit: r6(proceeds / (sold || 1)), fees: r2(fees), pnl, reason, stop: p.stop, real: !!p.real }); if (st.trades.length > 300) st.trades.shift();
     st.open = st.open.filter(x => x !== p); st.equity = r2(st.equity + pnl); st.peak = Math.max(st.peak, st.equity); st.dayPnl = r2(st.dayPnl + pnl); st.losses = pnl <= 0 ? st.losses + 1 : 0;
     note(st, now, p.sym + ': closed (' + reason + ') ' + (pnl >= 0 ? '+' : '') + '$' + pnl.toFixed(2));
     if (d.logSignal) try { d.logSignal(p.sym, { dir: 1, trig: 'cry' }, null, 'closed', 'crypto ' + reason + ' ' + pnl); } catch (e) { /* logging only */ }
-    if (1 - st.equity / st.peak >= K.DD_HALT - 1e-12) { st.halted = 'drawdown ' + (100 * (1 - st.equity / st.peak)).toFixed(1) + '% from the peak reached the ' + (100 * K.DD_HALT) + '% limit; stays stopped until reset'; note(st, now, 'EMERGENCY STOP: ' + st.halted); }
+    if (1 - st.equity / st.peak >= K.DD_HALT - 1e-12 && !st.halted) { st.halted = 'drawdown ' + (100 * (1 - st.equity / st.peak)).toFixed(1) + '% from the peak reached the ' + (100 * K.DD_HALT) + '% limit; stays stopped until reset'; note(st, now, 'EMERGENCY STOP: ' + st.halted); }
+  }
+  /* true when the position is closed, false when it stays (a sell that did not fill is retried on the next tick) */
+  async function closeOut(p, bid, reason, now) {
+    if (p.real && d.sell) {
+      const o = await d.sell(p.sym, p.qty, cid('x', p.sym, now));
+      if (o && o.noPosition) { // Alpaca holds nothing for it (closed somewhere else): book it at the bid and say so
+        const px = bid * (1 - K.SLIP), fees = p.qty * px * K.FEE + (p.buyFee || 0), pnl = r2(p.qty * (px - p.entry) - fees); record(p, p.qty, p.qty * px, fees, pnl, 'reconciled (no position at Alpaca)', now); return true;
+      }
+      if (!o || !(o.filled > 0)) { p.exiting = reason; note(st, now, p.sym + ': sell did not go through (' + ((o && o.why) || 'no answer') + '), retrying'); return false; }
+      p.sold = (p.sold || 0) + o.filled; p.proceeds = (p.proceeds || 0) + o.filled * o.avg; p.qty = r6(p.qty - o.filled);
+      if (p.qty * bid >= 1) { p.exiting = reason; note(st, now, p.sym + ': partly sold, ' + p.qty + ' left, retrying'); return false; }
+      const sellFee = p.proceeds * K.FEE, fees = sellFee + (p.buyFee || 0), pnl = r2(p.proceeds - sellFee - p.cost); // cost already holds the coin taken as the buy fee
+      record(p, p.sold, p.proceeds, fees, pnl, reason, now); return true;
+    }
+    const px = bid * (1 - K.SLIP), fees = p.qty * (p.entry + px) * K.FEE, pnl = r2(p.qty * (px - p.entry) - fees); record(p, p.qty, p.qty * px, fees, pnl, reason, now); return true;
   }
   async function tick() {
     if (busy) return; busy = true;
@@ -71,11 +87,12 @@ function create(d) { // d: { now, load() -> state|null, save(state), bars(sym) -
         if (now - (last.t + K.BAR_MS) > 2 * K.BAR_MS) { st.st[sym] = { t: now, bar: last.t, ok: false, why: 'bars are stale (last closed bar ' + new Date(last.t).toISOString().slice(0, 16) + 'Z)' }; note(st, now, sym + ': data is stale, not trading'); continue; } // never act on old bars
         const q = d.quote(sym), qOk = q && q.bid > 0 && q.ask > 0 && now - q.t <= K.QUOTE_MS;
         const pos = st.open.find(p => p.sym === sym);
-        if (pos && qOk) {
-          pos.live = { bid: q.bid, ask: q.ask, t: now }; pos.peak = Math.max(pos.peak || 0, q.bid);
-          let why = q.bid <= pos.stop ? 'stop' : null;
-          if (!why && st.seen[sym] !== last.t) why = onBar(pos, bars);
-          if (why) { closeOut(pos, q.bid, why, now); dirty = true; }
+        if (pos && (qOk || pos.manual || pos.exiting)) {
+          const bid = qOk ? q.bid : (pos.live && pos.live.bid) || pos.entry;
+          if (qOk) { pos.live = { bid: q.bid, ask: q.ask, t: now }; pos.peak = Math.max(pos.peak || 0, q.bid); }
+          let why = pos.manual ? 'manual' : pos.exiting || (qOk && q.bid <= pos.stop ? 'stop' : null);
+          if (!why && qOk && st.seen[sym] !== last.t) why = onBar(pos, bars);
+          if (why) { await closeOut(pos, bid, why, now); dirty = true; }
         }
         if (st.seen[sym] !== last.t) { // a new closed bar: look for an entry once
           const s = signal(bars), wasSeen = st.seen[sym]; st.seen[sym] = last.t; dirty = true;
@@ -85,15 +102,27 @@ function create(d) { // d: { now, load() -> state|null, save(state), bars(sym) -
             if (g || late || !qOk || spread(q) > K.MAX_SPREAD) { const why = g || (late ? 'bar closed over 20 minutes ago' : !qOk ? 'no fresh quote' : 'spread over ' + (100 * K.MAX_SPREAD) + '%'); st.rejected.push({ t: now, sym, why, ref: s.ref }); if (st.rejected.length > 100) st.rejected.shift(); note(st, now, sym + ': breakout skipped, ' + why); continue; }
             const fill = q.ask * (1 + K.SLIP), stop = fill - s.sd; if (s.sd / fill < K.MIN_STOP) { st.rejected.push({ t: now, sym, why: 'stop under ' + (100 * K.MIN_STOP) + '% of price', ref: s.ref }); continue; }
             const qty = size(st.equity, q.ask, stop); if (!(qty > 0)) { note(st, now, sym + ': size came out zero'); continue; }
-            st.open.push({ sym, qty, entry: r6(fill), stop: r6(stop), t0: now, barT: last.t, atr: r6(s.atr), live: { bid: q.bid, ask: q.ask, t: now }, peak: q.bid }); st.dayN++;
-            note(st, now, sym + ': bought ' + qty + ' @ ' + fill.toFixed(2) + ' (breakout of ' + s.hi + ', stop ' + stop.toFixed(2) + ')');
-            if (d.logSignal) try { d.logSignal(sym, { dir: 1, trig: 'cry' }, null, 'entered', 'crypto long ' + qty + ' @ ' + fill.toFixed(2) + ' stop ' + stop.toFixed(2)); } catch (e) { /* logging only */ }
+            let np;
+            if (d.buy) { // real paper order
+              const o = await d.buy(sym, qty, cid('b', sym, now));
+              if (!o || !(o.filled > 0)) { st.rejected.push({ t: now, sym, why: 'order not filled: ' + ((o && o.why) || 'no answer'), ref: s.ref }); note(st, now, sym + ': buy order did not fill, ' + ((o && o.why) || 'no answer')); continue; }
+              const held = o.held > 0 ? o.held : o.filled;
+              np = { sym, qty: r6(held), entry: r6(o.avg), stop: r6(o.avg - s.sd), t0: now, barT: last.t, atr: r6(s.atr), real: true, orderId: o.id, cost: o.filled * o.avg, buyFee: Math.max(0, (o.filled - held) * o.avg), live: { bid: q.bid, ask: q.ask, t: now }, peak: q.bid };
+            } else np = { sym, qty, entry: r6(fill), stop: r6(stop), t0: now, barT: last.t, atr: r6(s.atr), live: { bid: q.bid, ask: q.ask, t: now }, peak: q.bid };
+            st.open.push(np); st.dayN++;
+            note(st, now, sym + ': bought ' + np.qty + ' @ ' + np.entry + (np.real ? ' (Alpaca paper order)' : ' (simulated)') + ' (breakout of ' + s.hi + ', stop ' + np.stop + ')');
+            if (d.logSignal) try { d.logSignal(sym, { dir: 1, trig: 'cry' }, null, 'entered', 'crypto long ' + np.qty + ' @ ' + np.entry + ' stop ' + np.stop); } catch (e) { /* logging only */ }
           }
         }
       }
       if (dirty || st.open.length) { st.t = now; await d.save(st); }
     } finally { busy = false; }
   }
-  return { tick, state: () => st, reset: () => { st = null; } };
+  /* deck buttons. Each returns { ok, ... }; the next tick does the selling. */
+  const ready = () => st ? null : { ok: false, error: 'the crypto book has not started yet' };
+  async function manualClose(sym) { const e = ready(); if (e) return e; const ps = st.open.filter(p => !sym || p.sym === sym); if (!ps.length) return { ok: false, error: 'no open crypto position' + (sym ? ' for ' + sym : '') }; ps.forEach(p => { p.manual = true; }); await d.save(st); return { ok: true, queued: ps.length, note: 'closing at the next check (within about 20 seconds)' }; }
+  async function halt(why) { const e = ready(); if (e) return e; st.halted = why || 'emergency stop (deck button)'; st.open.forEach(p => { p.manual = true; }); note(st, d.now(), 'EMERGENCY STOP: ' + st.halted); await d.save(st); return { ok: true, halted: st.halted, closing: st.open.length }; }
+  async function resume() { const e = ready(); if (e) return e; if (!st.halted) return { ok: true, note: 'was not stopped' }; note(st, d.now(), 'resumed by hand after: ' + st.halted); st.halted = null; st.peak = Math.max(st.equity, st.peak); await d.save(st); return { ok: true }; }
+  return { tick, state: () => st, reset: () => { st = null; }, manualClose, halt, resume };
 }
 module.exports = { K, SYMS, signal, size, onBar, gate, rollDay, fresh, create, day };

@@ -772,3 +772,6 @@ Frozen spec run once. Live rule A1: dev -0.150R (1,240 trades), holdout -0.002R 
 
 ## 2026-12-12 - New paper book: Crypto 4h (CRY), picked by Claude on James's say-so ("use your best brains ... pick the best strategy ... i want this running today")
 Long-only 4-hour breakout on BTC/USD and ETH/USD, simulated fills at the live Alpaca bid/ask plus fees, own state in kv `cry`, 24/7, deck and Books cards. Chosen as the least-bad of 12 designs tried (all lost or broke even in dev after 0.6% round-trip cost); no edge shown and the holdout was NOT opened. $50 a day is unsupported (spec says why). Emergency stop at 5% drawdown, persisted. Details: docs/crypto-spec.md, crypto/FINDINGS_01_data.md.
+
+## 2026-12-12 - Crypto 4h book now places REAL Alpaca PAPER orders (James: "real alpaca paper orders. make sure these trades show up on the trade deck in open trades and the score board cards. make a separate scoreboard at the top next to 'bots' called crypto")
+Market orders to the paper account through apTrade (paper base hard-coded), journal books actual fills. Open crypto positions listed in the deck's Open trades with a Close button; Crypto tile in the header beside Bots; Emergency stop and Resume buttons on the Crypto card. Still no edge shown (docs/crypto-spec.md).

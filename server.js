@@ -2103,9 +2103,32 @@ async function cryQuotes() {
   for (const s of Cry.SYMS) { const q = (j.quotes || {})[s]; if (q) v[s] = { bid: +q.bp, ask: +q.ap, t: Date.parse(q.t) }; }
   cryCache.q = { t: now, v };
 }
-const CRY = Cry.create({ now: () => Date.now(), load: () => kget('cry'), bars: sym => cryBars(sym), quote: sym => cryCache.q.v[sym] || null, logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e),
-  save: async st => { const sig = JSON.stringify([st.open.length, st.trades.length, st.halted, st.seen, st.notes.length]), now = Date.now(); // live marks only every 5 min, anything that changed at once (Supabase egress)
-    if (sig !== cryCache.sig || now - cryCache.savedAt >= 300000) { await kset('cry', st); cryCache.sig = sig; cryCache.savedAt = now; } } });
+/* Real ORDERS for the crypto book go to the Alpaca PAPER account only: apTrade's base URL is hard-coded to paper-api (see above), never read from env. CRY_REAL_ORDERS=0 falls back to simulated fills. (James 2026-12-12: "real alpaca paper orders") */
+const CRY_REAL = process.env.CRY_REAL_ORDERS !== '0' && USE_ALPACA;
+const cryQtyStr = q => q.toFixed(9).replace(/0+$/, '').replace(/\.$/, '');
+async function cryWaitFilled(id) { // market orders fill at once on paper; wait a few seconds, then cancel what is left
+  for (let i = 0; i < 8; i++) { const o = await apTrade('GET', '/v2/orders/' + id); if (['filled', 'canceled', 'expired', 'rejected', 'done_for_day'].includes(o.status)) return o; await new Promise(r => setTimeout(r, 1000)); }
+  try { await apTrade('DELETE', '/v2/orders/' + id); } catch (e) { /* already done */ }
+  return apTrade('GET', '/v2/orders/' + id);
+}
+async function cryOrder(sym, side, qty, cid) {
+  try {
+    const o0 = await apTrade('POST', '/v2/orders', { symbol: sym, qty: cryQtyStr(qty), side, type: 'market', time_in_force: 'gtc', client_order_id: cid });
+    const o = o0.status === 'filled' ? o0 : await cryWaitFilled(o0.id);
+    return { id: o.id, filled: +o.filled_qty || 0, avg: +o.filled_avg_price || 0, status: o.status, why: o.status === 'filled' ? '' : 'order ' + o.status };
+  } catch (e) {
+    const m = String((e && e.message) || e);
+    if (side === 'sell' && /insufficient|does not exist|40410000/i.test(m)) { // sell more than Alpaca holds: sell what it holds, or report that nothing is held
+      let p = null; try { p = await apTrade('GET', '/v2/positions/' + sym.replace('/', '')); } catch (e2) { return { filled: 0, noPosition: true, why: 'no position at Alpaca' }; }
+      const have = +p.qty_available || +p.qty || 0; if (have > 0 && have < qty) return cryOrder(sym, side, have, cid + 'r');
+    }
+    return { filled: 0, why: m.slice(0, 140) };
+  }
+}
+const CRY = Cry.create(Object.assign({ now: () => Date.now(), load: () => kget('cry'), bars: sym => cryBars(sym), quote: sym => cryCache.q.v[sym] || null, logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e),
+  save: async st => { const sig = JSON.stringify([st.open.length, st.trades.length, st.halted, st.seen, st.notes.length, st.open.map(p => p.manual || p.exiting || '')]), now = Date.now(); // live marks only every 5 min, anything that changed at once (Supabase egress)
+    if (sig !== cryCache.sig || now - cryCache.savedAt >= 300000) { await kset('cry', st); cryCache.sig = sig; cryCache.savedAt = now; } } },
+  CRY_REAL ? { buy: async (sym, qty, cid) => { const o = await cryOrder(sym, 'buy', qty, cid); if (o.filled > 0) { try { const p = await apTrade('GET', '/v2/positions/' + sym.replace('/', '')); o.held = Math.min(o.filled, +p.qty); } catch (e) { /* held falls back to filled */ } } return o; }, sell: (sym, qty, cid) => cryOrder(sym, 'sell', qty, cid) } : {}));
 async function cryLoop() { // 20 s, 24/7
   if (cryBusy || !CRY_ON) return; cryBusy = true;
   try { await cryQuotes(); await CRY.tick(); cryErr = ''; } catch (e) { cryErr = String(e && e.message || e).slice(0, 120); } finally { cryBusy = false; }
@@ -2822,6 +2845,9 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/api/real' && req.method === 'GET') return send(res, 200, realStatus());
     if (u.pathname.startsWith('/api/real')) return send(res, 403, { ok: false, error: 'real trading is not enabled in this build' });
     if (req.method === 'POST' && u.pathname === '/api/closebook') { const sy = (u.searchParams.get('sym') || '').toUpperCase(); if (!/^[A-Z.]{1,6}$/.test(sy)) return send(res, 400, { ok: false, error: 'bad symbol' }); return send(res, 200, await manualCloseBook(u.searchParams.get('book') || '', sy, u.searchParams.get('t0') || '', u.searchParams.get('n'))); }
+    if (req.method === 'POST' && u.pathname === '/api/cryclose') { const sy = u.searchParams.get('sym') || ''; return send(res, 200, await CRY.manualClose(Cry.SYMS.includes(sy) ? sy : '')); } // James's key only, like the other deck buttons; closes at market in the Alpaca PAPER account at the next check
+    if (req.method === 'POST' && u.pathname === '/api/crystop') return send(res, 200, await CRY.halt('emergency stop (deck button)'));
+    if (req.method === 'POST' && u.pathname === '/api/crystart') return send(res, 200, await CRY.resume());
     if (req.method === 'POST' && u.pathname === '/api/cskday') { const on = u.searchParams.get('on'); if (on !== '1' && on !== '0') return send(res, 400, { ok: false, error: 'on must be 1 or 0' }); if (!P.rec) return send(res, 503, { ok: false, error: 'no record for today yet' }); P.rec.cskOff = on === '0'; try { saveRec(); } catch (e) { slog('csk_day_save_error', { e: String((e && e.message) || e).slice(0, 80) }); } slog('csk_day', { on: !P.rec.cskOff }); return send(res, 200, { ok: true, on: !P.rec.cskOff, master: CSK_ON }); }
     if (req.method === 'POST' && u.pathname === '/api/autoday') { const on = u.searchParams.get('on'); if (on !== '1' && on !== '0') return send(res, 400, { ok: false, error: 'on must be 1 or 0' }); if (!P.rec) return send(res, 503, { ok: false, error: 'no record for today yet' }); if (on === '1' && !AUTO_ON) return send(res, 200, { ok: false, error: 'auto trading is disabled on the server (AUTO_ON=0)' }); P.rec.autoOn = on === '1'; try { saveRec(); } catch (e) { slog('auto_day_save_error', { e: String((e && e.message) || e).slice(0, 80) }); } slog('auto_day', { on: P.rec.autoOn }); return send(res, 200, { ok: true, on: P.rec.autoOn, master: AUTO_ON }); }
     if (req.method === 'POST' && u.pathname === '/api/manguard') { const on = u.searchParams.get('on'); if (on !== '1' && on !== '0') return send(res, 400, { ok: false, error: 'on must be 1 or 0' }); P.manGuard = on === '1'; const ga = guardApply(u, P.manG); if (ga.error) return send(res, 400, { ok: false, error: ga.error }); P.manG = ga.g; try { await kset('man_guard', Object.assign({ on: P.manGuard, at: new Date().toISOString() }, P.manG)); } catch (e) { slog('man_guard_save_error', { e: String((e && e.message) || e).slice(0, 80) }); } slog('man_guard', { on: P.manGuard }); { const gc = guardCfg(MANCFG); return send(res, 200, { ok: true, on: P.manGuard, loss: gc.loss, gain: gc.gain, trail: gc.trail, mode: gc.mode }); } }
@@ -2911,7 +2937,7 @@ function cryOut() {
   const s = CRY.state(), now = Date.now(), op = (s && s.open) || [], tr = (s && s.trades) || [], d0 = Cry.day(now), sum = a => a.reduce((x, t) => x + (+t.pnl || 0), 0);
   const g = s ? Cry.gate(s, now) : null, state = !CRY_ON ? 'off' : !s ? 'starting' : s.halted ? 'EMERGENCY STOP (' + s.halted + ')' : op.length ? 'in a trade' : g && !/already open/.test(g) ? g : 'watching for a 4-hour breakout';
   const watch = Cry.SYMS.map(y => s && s.st && s.st[y] ? y + ': ' + String(s.st[y].why).slice(0, 70) : null).filter(Boolean).join('  \u00b7  ');
-  return { on: CRY_ON, state, equity: s ? s.equity : Cry.K.START, pnl: Math.round(sum(tr) * 100) / 100, today: Math.round(sum(tr.filter(t => Cry.day(t.exitT) === d0)) * 100) / 100, watch, taken: op.length + tr.length, rejected: s ? s.rejected.length : 0, err: cryErr,
+  return { on: CRY_ON, halted: !!(s && s.halted), real: CRY_REAL, state, equity: s ? s.equity : Cry.K.START, openPl: Math.round(op.reduce((a, p) => a + (cryOpenPl(p) || 0), 0) * 100) / 100, pnl: Math.round(sum(tr) * 100) / 100, today: Math.round(sum(tr.filter(t => Cry.day(t.exitT) === d0)) * 100) / 100, watch, taken: op.length + tr.length, rejected: s ? s.rejected.length : 0, err: cryErr,
     open: op.map(p => ({ sym: p.sym, desc: p.sym + ' ' + p.qty, entry: p.entry, bid: p.live ? p.live.bid : null, pl: cryOpenPl(p), stop: p.stop, t0: p.t0 })),
     closed: tr.slice(-30).map(t => ({ sym: t.sym, desc: t.sym + ' ' + t.qty, pnl: +t.pnl || 0, reason: t.reason || '', exitT: t.exitT || null })) };
 }
@@ -2951,6 +2977,7 @@ function deckOthers(r) { // every open position of the OTHER books, so the deck 
   OTHER_BOOKS.forEach(([bk, lb, key]) => ((r[key] && r[key].open) || []).forEach(p => o.push({ book: bk, label: lb, sym: p.sym, desc: leg(p) + ((p.qty || 1) > 1 ? ' x' + p.qty : ''), qty: p.qty || 1, t0: p.t0, entry: p.entryAsk, bid: p.live && p.live.bid }))); // qty added 2026-12-05 (display only): ORB is 5 contracts since 2026-12-04, so the P&L shown must be times qty
   ((r.csk && r.csk.open) || []).forEach(p => o.push({ book: 'csk', label: 'CSK', sym: p.sym, desc: p.sym + ' call spread ' + p.ks + '/' + p.kl, t0: p.t0, pl: p.live && Number.isFinite(p.live.closeNat) && Number.isFinite(p.creditNat) ? Math.round((p.creditNat - p.live.closeNat) * 10000) / 100 : null, plAt: (p.live && p.live.t) || null })); // pl: same sum cskClose journals if bought back now at the natural price
   ((r.cdrk && r.cdrk.open) || []).forEach(p => o.push({ book: 'cdr', label: 'CDR', sym: p.sym, desc: p.sym + ' condor', t0: p.t0 }));
+  ((CRY.state() || {}).open || []).forEach(p => o.push({ book: 'cry', label: 'Crypto 4h', sym: p.sym, desc: p.sym + ' ' + p.qty + (p.real ? '' : ' (simulated)') + (p.exiting ? ' (selling)' : ''), qty: 1, t0: p.t0, pl: cryOpenPl(p), plAt: (p.live && p.live.t) || null })); // 24/7 book; P&L net of fees as if sold now at the bid
   return o;
 }
 function deckClosedOthers(r) { // James 2026-12-10: ORB15-2 was missing from the deck's Closed today list, which only showed manual and AUTO v1. DISPLAY ONLY: every other option book's closed trades of the day, labelled

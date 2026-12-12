@@ -560,6 +560,7 @@ body.v3.b2 #bookBox .ft{flex:none}
       <div class="af"><div class="k">Crypto win rate</div><div class="v num" id="cyWin">--</div><div class="s" id="cyWinS">of closed trades</div></div>
       <div class="s" id="cyLv" style="grid-column:1/-1"></div>
       <div class="s" id="cyList" style="grid-column:1/-1"></div>
+      <div class="s" style="grid-column:1/-1"><button type="button" id="cyStop">Emergency stop</button> <button type="button" id="cyGo" style="display:none">Resume</button> <span id="cyBtnS"></span></div>
     </div>
     <div class="ascore" id="gfdScore" role="group" aria-label="Gamma Fade scoreboard" style="display:none">
       <div class="ah"><span class="pill paper">Gamma Fade</span><span class="s" id="gdState">Off today</span></div>
@@ -636,7 +637,7 @@ body.v3.b2 #bookBox .ft{flex:none}
     var put=function(to,list){list.forEach(function(n){if(n)to.appendChild(n)});return to};
     var wrap=q('.wrap'),head=q('header.top'),main=q('.main'),score=q('section.score'),first=main.querySelector('section');
     var nav=el('div','bnav','<button type="button" data-t="bTrade" aria-selected="true">Trade</button><button type="button" data-t="bBooks" aria-selected="false">Books</button><button type="button" data-t="bHist" aria-selected="false">History</button>');
-    var money=el('div','bmoney',[['bmAll','Today, all books'],['bmMine','Mine \u00b7 goal $400'],['bmBots','Bots'],['bmOpen','Open now']].map(function(m){return '<div><small>'+m[1]+'</small><b id="'+m[0]+'">$0</b></div>'}).join(''));
+    var money=el('div','bmoney',[['bmAll','Today, all books'],['bmMine','Mine \u00b7 goal $400'],['bmBots','Bots'],['bmCry','Crypto'],['bmOpen','Open now']].map(function(m){return '<div><small>'+m[1]+'</small><b id="'+m[0]+'">$0</b></div>'}).join(''));
     head.insertBefore(nav,head.children[1]);head.insertBefore(money,head.children[2]);
     var trade=el('div','bcols'),left=el('div'),mid=el('div','bmid'),right=el('div','bright'),books=el('div','bpage'),hist=el('div','bpage');
     trade.id='bTrade';books.id='bBooks';hist.id='bHist';books.hidden=hist.hidden=true;
@@ -658,12 +659,13 @@ body.v3.b2 #bookBox .ft{flex:none}
   /* header money for layout B: realized today plus open, every book; the Moomoo wheel (virtual account) is not included */
   function bTotals(s,mineOpen,autoOpen){
     var sum=function(a,k){return (a||[]).reduce(function(t,x){return t+(+x[k]||0)},0)},B=s.books||{};
-    var mine=(+s.pnl||0)+mineOpen,botOpen=autoOpen+sum((s.ssc||{}).open,'pl')+sum((s.cdr||{}).open,'pl')+(s.others||[]).reduce(function(t,x){if(x.book==='cdr')return t;if(x.book==='csk')return t+(+x.pl||0);return t+(x.entry&&x.bid!=null?(x.bid-x.entry)*100*(x.qty||1):0)},0);
+    var mine=(+s.pnl||0)+mineOpen,botOpen=autoOpen+sum((s.ssc||{}).open,'pl')+sum((s.cdr||{}).open,'pl')+(s.others||[]).reduce(function(t,x){if(x.book==='cdr'||x.book==='cry')return t;if(x.book==='csk')return t+(+x.pl||0);return t+(x.entry&&x.bid!=null?(x.bid-x.entry)*100*(x.qty||1):0)},0);
     var bots=(+s.dayAll||0)-(+s.pnl||0)+['v1a','v2','v3','gsw'].reduce(function(t,k){return t+(B[k]?+B[k].pnl||0:0)},0)+sum((s.ssc||{}).closed,'pnl')+botOpen;
-    return{all:mine+bots,mine:mine,bots:bots,open:mineOpen+botOpen}}
+    var cryOpen=(s.others||[]).reduce(function(t,x){return x.book==='cry'?t+(+x.pl||0):t},0),cry=(+(s.cry&&s.cry.today)||0)+cryOpen; /* crypto has its own tile: not in Bots */
+    return{all:mine+bots+cry,mine:mine,bots:bots,cry:cry,open:mineOpen+botOpen+cryOpen}}
   function bPaint(){if(!B2||!S)return;var ps=list(),add=function(a){return a.reduce(function(t,p){return t+pnl(p)},0)};
     var T=bTotals(S,add(ps.filter(function(p){return !p.auto})),add(ps.filter(function(p){return p.auto})));
-    [['bmAll',T.all],['bmMine',T.mine],['bmBots',T.bots],['bmOpen',T.open]].forEach(function(x){var e=$(x[0]);e.textContent=money(x[1],true);e.className=cls(x[1])});
+    [['bmAll',T.all],['bmMine',T.mine],['bmBots',T.bots],['bmCry',T.cry],['bmOpen',T.open]].forEach(function(x){var e=$(x[0]);e.textContent=money(x[1],true);e.className=cls(x[1])});
     $('bSafe').textContent='Safety settings: '+(S.g.on?'sells if down '+S.g.loss+'% \u00b7 '+(S.g.mode==='trail'?'trails after up ':'closes at up ')+S.g.gain+'%':'guardrails OFF')+' (change)'}
   var KEY=new URLSearchParams(location.search).get('key')||'';
   function url(p){return p+(p.indexOf('?')<0?'?':'&')+'key='+encodeURIComponent(KEY)}
@@ -1173,7 +1175,7 @@ body.v3.b2 #bookBox .ft{flex:none}
     var b=e.target.closest('button[data-o]');if(!b)return;var x=S.others[+b.getAttribute('data-o')];if(!x)return;
     if(!b.dataset.ask){b.dataset.ask='1';b.textContent='Tap again';b.classList.add('ask');setTimeout(function(){if(b.isConnected){delete b.dataset.ask;b.textContent='Close';b.classList.remove('ask')}},4000);return}
     b.disabled=true;
-    call(x.book==='main'?'/api/close':'/api/closebook?'+Q({book:x.book,sym:x.sym,t0:x.t0}),'POST').then(function(r){toast(r&&r.ok?(r.closed===false?(r.note||'Queued'):'Closed '+x.label+' '+x.sym):(r&&r.error)||'Could not close');poll()}).catch(function(){toast('Cannot reach the server');poll()})});
+    call(x.book==='main'?'/api/close':x.book==='cry'?'/api/cryclose?'+Q({sym:x.sym}):'/api/closebook?'+Q({book:x.book,sym:x.sym,t0:x.t0}),'POST').then(function(r){toast(r&&r.ok?(r.closed===false?(r.note||'Queued'):'Closed '+x.label+' '+x.sym):(r&&r.error)||'Could not close');poll()}).catch(function(){toast('Cannot reach the server');poll()})});
 
   /* ---- guardrails ---- */
   function clampN(id,lo,hi,def){var e=$(id),n=Math.round(+e.value);if(!(n>=lo))n=def;if(n>hi)n=hi;e.value=n;return n}
@@ -1370,8 +1372,12 @@ body.v3.b2 #bookBox .ft{flex:none}
     $('cyWin').textContent=cl.length?Math.round(w/cl.length*100)+'%':'--';
     $('cyWinS').textContent=cl.length?w+' won, '+(cl.length-w)+' lost (last '+cl.length+')':'of closed trades';
     $('cyState').textContent=(c.on===false?'Off':c.state)+' · BTC and ETH long only, 4-hour breakout, 24/7 · NO PROVEN EDGE (dev backtest lost), paper, simulated fills with fees';
+    $('cyGo').style.display=c.halted?'':'none';$('cyStop').style.display=c.halted?'none':'';
+    cryBtn('cyStop','/api/crystop','Tap again to STOP crypto and sell','Crypto stopped; any open position is being sold');cryBtn('cyGo','/api/crystart','Tap again to resume','Crypto resumed');
     $('cyLv').textContent=(c.watch?'Watching: '+c.watch:'')+(c.err?'  ·  data error: '+c.err:'');
     $('cyList').textContent=op.map(function(p){return p.desc+': in at $'+(+p.entry).toFixed(2)+', bid '+(p.bid==null?'waiting':'$'+(+p.bid).toFixed(2))+', '+(p.pl==null?'--':money(p.pl,true))+' · stop $'+(+p.stop).toFixed(2)+', exits on a 4-hour close under the last 6 lows'}).join('  ||  ')}
+  function cryBtn(id,url,ask,ok){var b=$(id);if(!b||b.dataset.w)return;b.dataset.w='1';b.addEventListener('click',function(){if(!b.dataset.ask){b.dataset.ask='1';b.textContent=ask;setTimeout(function(){if(b.isConnected){delete b.dataset.ask;b.textContent=b.dataset.t}},4000);return}
+    delete b.dataset.ask;b.textContent=b.dataset.t;call(url,'POST').then(function(r){toast(r&&r.ok?ok:(r&&r.error)||'Could not do that');poll()}).catch(function(){toast('Cannot reach the server');poll()})});b.dataset.t=b.textContent}
   function gfdScore(){
     var box=$('gfdScore'),c=S.gfd;if(!c){box.style.display='none';return}box.style.display='';
     var op=c.open||[],cl=c.closed||[],unp=op.filter(function(p){return p.pl==null}).length;

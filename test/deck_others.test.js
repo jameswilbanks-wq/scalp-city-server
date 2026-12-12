@@ -5,7 +5,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 const m = src.match(/function deckOthers\(r\) \{[\s\S]*?\r?\n\}/);
 assert.ok(m, 'deckOthers not found');
 const ob = src.match(/const OTHER_BOOKS = [^\n]*/)[0];
-const deckOthers = new Function(ob + '\n' + m[0] + '; return deckOthers;')();
+const deckOthers = new Function('CRY', 'cryOpenPl', ob + '\n' + m[0] + '; return deckOthers;')({ state: () => null }, () => null); // the crypto book has no open position in these cases
 const spread = (sym, creditNat, live) => ({ sym, ks: 742, kl: 744, t0: 1, creditNat, live });
 const out = deckOthers({ csk: { open: [
   spread('SPY', 0.19, { closeNat: 0.21, closeMid: 0.16, t: 5 }),
