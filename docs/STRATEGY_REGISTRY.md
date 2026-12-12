@@ -349,3 +349,6 @@ First-hour (09:30-10:30 ET) range sweep then displacement, both directions, SPY 
 
 ## Gamma Fade (GFD) (paper, forward only, from 2026-12-10, UNTESTED)
 Fades the gamma call and put walls with a 2-minute RSI 60/40 reversal stand-in for Sniper Pro, +30% / -20% on the option, flat 15:30. Rules, numbers and limits: docs/gamma-fade-spec.md. Journal `gfdk`, kv `gfdstate`. No backtest exists (wall data starts 2026-12-08).
+
+## Exhaustion (EXH) (paper, forward only, from 2026-12-11, UNTESTED)
+"Exhaustion Mean Theory" from three reels: a long run away from the 9 EMA and VWAP, a rejection candle with a long wick and a volume spike, entry on the break of that candle, stop past the wick, target the VWAP, flat 15:30. Rules, which numbers are ours, and what is unknown: docs/exhaustion-spec.md. Journal `exhk`.

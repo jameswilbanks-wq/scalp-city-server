@@ -763,3 +763,6 @@ Paused with the Render env var CDR_ON=0 (reversible: delete it or set 1; no code
 
 ## 2026-12-11 - All four scalper books PAUSED (James: "also pause all the ones that say scalper")
 SPY scalper, SPY scalper v2, SPY scalper v3 and QQQ scalper v3 paused with the Render env var SPYSCALP=0 (the master switch for all four; reversible: delete it or set 1). No code change; journals stay. The Books page lists them as paused.
+
+## 2026-12-11 - New paper book: Exhaustion (EXH), from three reels (James: "build this strategy out. exhaustion ... then build and push")
+Built from frames only (no audio, the checklist is DM-only), so every number is our own guess, listed as P in docs/exhaustion-spec.md. Paper only, simulated fills, own journal `exhk`, `EXH=0` turns it off, card on the deck and the Books page. Nothing was backtested. Open question for James: a study of the guessed numbers (run length, stretch, wick, volume, stop, target) before any weight is put on it.

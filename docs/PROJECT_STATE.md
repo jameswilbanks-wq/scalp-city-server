@@ -4,6 +4,9 @@ Last updated: 2026-12-05 (see the dated entries further down; the rest of this l
 
 This file is the "where are we right now" snapshot. For strategy specs see STRATEGY_REGISTRY.md, for why decisions were made see DECISIONS.md, for limits see RISK_POLICY.md, for backtest results see EXPERIMENT_LOG.md, for how to run/deploy/pick this up see RUNBOOK.md.
 
+## 2026-12-11 - Exhaustion book built (paper, untested)
+New paper book EXH from three reels (docs/exhaustion-spec.md): src/exh.js, journal exhk, card on the deck and Books page, test/exh.test.js. Reel details were frames only; every number is our guess. Forward paper only. Also today: CDR and all four scalpers paused (env CDR_ON=0, SPYSCALP=0); bt72 AUTO entry study (nothing supported); bt73 CSK 12:30 slot study running on the server (read kv bt73).
+
 ## 2026-12-08 - Live book panel, deck box and gamma flip strip (James)
 Panel `python tools/book_panel.py` (this PC only). Deck box and flip strip push after the close. To check after deploy: James clicks Chrome's Allow once and the box loads (not verified); on 2026-12-09 about 08:05 ET a `gex_day` log line and kv `gex:2026-12-09` with `pre` (real option IV before the open is not verified). See `book-panel.md`. Exclude market holidays when the gamma record is studied.
 

@@ -21,6 +21,7 @@ const OrderFlow = require('./src/orderflow.js');
 const AutoLive = require('./src/auto_live.js');
 const GammaSwitch = require('./src/gamma_switch.js'); // James 2026-12-08, docs/gamma-switch-proposal.md
 const Am9 = require('./src/am9.js'); // 9AM book (James 2026-12-09), docs/9am-spec-DRAFT.md, study docs/am9-study-spec.md
+const Exh = require('./src/exh.js'); // Exhaustion book (James 2026-12-11), docs/exhaustion-spec.md
 const BookAuto = require('./src/book_auto.js'); // AUTO v2 and v3 (James 2026-12-08), docs/auto-v2-v3-spec.md
 const MA = require('./src/man_alerts.js'); // James 2026-12-02: "1,2, and 3 can be implimented": display-only warnings on the manual page (late entry, give-back, size); never touches an order; docs/EXPERIMENT_LOG.md 2026-12-02
 const manAlertsSafe = mk => { try { return MA.alerts(mk, nowET().min, Engine.et); } catch (e) { return []; } };
@@ -498,7 +499,7 @@ function heartbeat() {
       bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '', gfb: (typeof GFBS !== 'undefined' && GFBS) ? GFBS.err() : '', ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.err() : '', ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.err() : '', ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.err() : '', ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.err() : '', autosh: (typeof AUTOSH !== 'undefined' && AUTOSH) ? AUTOSH.err() : '' },
       books: (typeof bookDiag === 'function') ? bookDiag() : null,
       scanBars, day: rec.day || null, trades: (rec.trades || []).length, shut: rec.shut || '',
-      open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), orb2k: n('orb2k'), ocsk: n('ocsk'), gpfk: n('gpfk'), gfdk: n('gfdk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok'), auto1ak: n('auto1ak'), auto2k: n('auto2k'), auto3k: n('auto3k'), gswk: n('gswk'), am9k: n('am9k'), ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.open() : 0, ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.open() : 0, ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.open() : 0, ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.open() : 0 } });
+      open: { main: !!rec.pos, orbk: n('orbk'), orbnk: n('orbnk'), orb2k: n('orb2k'), ocsk: n('ocsk'), gpfk: n('gpfk'), gfdk: n('gfdk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok'), auto1ak: n('auto1ak'), auto2k: n('auto2k'), auto3k: n('auto3k'), gswk: n('gswk'), am9k: n('am9k'), exhk: n('exhk'), ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.open() : 0, ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.open() : 0, ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.open() : 0, ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.open() : 0 } });
   } catch (e) { slog('heartbeat_error', { e: String((e && e.message) || e).slice(0, 100) }); }
 }
 
@@ -2023,7 +2024,7 @@ async function fastOrb() {
 }
 async function manageSon() { return manageManB(SONCFG); }
 async function manageGf() { return manageManB(GFCFG); }
-const MANUAL_BOOKS = { auto: ['autok', () => AUTO.manage()], auto1a: ['auto1ak', () => AUTO1A.manage()], auto2: ['auto2k', () => AUTO2.manage()], auto3: ['auto3k', () => BOOK.tick()], gsw: ['gswk', () => GSW.tick()], am9: ['am9k', () => AM9.tick()], man: ['mank', manageMan], son: ['sonk', manageSon], gf: ['gfk', manageGf], orb: ['orbk', manageOrb], orbn: ['orbnk', manageOrbN], x9: ['x9k', x9Manage], fp: ['fpk', fpManage], csk: ['csk', cskManage], cdr: ['cdrk', cdrManage] };
+const MANUAL_BOOKS = { auto: ['autok', () => AUTO.manage()], auto1a: ['auto1ak', () => AUTO1A.manage()], auto2: ['auto2k', () => AUTO2.manage()], auto3: ['auto3k', () => BOOK.tick()], gsw: ['gswk', () => GSW.tick()], am9: ['am9k', () => AM9.tick()], exh: ['exhk', () => EXH.tick()], man: ['mank', manageMan], son: ['sonk', manageSon], gf: ['gfk', manageGf], orb: ['orbk', manageOrb], orbn: ['orbnk', manageOrbN], x9: ['x9k', x9Manage], fp: ['fpk', fpManage], csk: ['csk', cskManage], cdr: ['cdrk', cdrManage] };
 /* AUTO BOOK (James 2026-11-28: "push this to live only on my page"). James only, paper, simulated fills, no broker order. Switch r.autoOn is a POSITIVE flag in today's record, so every new day (and a record made before this code) starts OFF. Rules in auto_live.js; they are NOT validated (bt39 failed). AUTO_ON=0 disables new entries on the server. */
 const AUTO_ON = process.env.AUTO_ON !== '0', AUTO_CLOSE = {};
 async function autoCloseMin(day) { // today's closing minute from the Alpaca calendar (early closes); null = unknown, and then there are no entries
@@ -2065,6 +2066,21 @@ const GSW = GammaSwitch.create({ now: () => Date.now(), rec: () => P.rec, save: 
   quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0), state: () => gswState, saveState: () => { kset('gswitch', gswState).catch(() => {}); } });
 const AUTO2 = AutoLive.create({ key: 'auto2k', name: 'auto2', regularOnly: true, master: BOOK_ON, now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), marketOpen: () => marketOpen(Date.now()), earlyOpen: () => false, minOf: ms => Engine.et(ms).min, dayOf: ms => Engine.et(ms).day, closeMin: autoCloseMin, levels: autoLevels, latest: autoLatest, quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0),
   corrBlocks: () => null /* open-risk cap removed James 2026-12-10 */, gate: BOOK.gate, extraExit: BOOK.wallExit });
+/* EXHAUSTION BOOK (James 2026-12-11: "build this strategy out. exhaustion"; docs/exhaustion-spec.md). PAPER, SIMULATED FILLS, journal r.exhk. Own try/catch. EXH=0 turns it off. */
+const EXH_ON = process.env.EXH !== '0';
+const EXH = Exh.create({ now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), minOf: ms => Engine.et(ms).min,
+  on: r => !EXH_ON ? 'switched off on the server' : r.shut ? 'stopped for the day' : !marketOpen(Date.now()) || r.day !== nowET().day ? 'market closed' : null,
+  bars: sym => (P.bars[sym] || []).filter(b => b.day === nowET().day),
+  price: sym => { const now = Date.now(), bp = P.bookPx && P.bookPx[sym], a = P.exhPx && P.exhPx[sym]; return bp && now - bp.t <= 15000 ? bp : a && now - a.t <= 15000 ? a : null; }, // Moomoo book price first, else the latest IEX trade
+  quotes: ids => cskQuotes(ids), pick: (sym, dir, px, cap) => pickContract(sym, dir, px, cap, 0) });
+let exhBusy = false, exhPausedUntil = 0;
+async function exhLoop() { // 2 s
+  const now = Date.now(); if (exhBusy || !EXH_ON || !P.ctl.running || !S.connected || now < exhPausedUntil || now < AF.pausedUntil || !P.rec || P.rec.day !== nowET().day || !marketOpen(now)) return; exhBusy = true;
+  try {
+    if (EXH.wants()) { const need = ['SPY', 'QQQ'].filter(s => !(P.bookPx && P.bookPx[s] && now - P.bookPx[s].t <= 15000)); if (need.length) P.exhPx = Object.assign(P.exhPx || {}, await autoLatest(need)); }
+    await EXH.tick(); P.exhErr = '';
+  } catch (e) { P.exhErr = String(e && e.message || e).slice(0, 120); if (/429/.test(P.exhErr)) exhPausedUntil = Date.now() + 300000; } finally { exhBusy = false; }
+}
 /* 9AM BOOK (James 2026-12-09: "build this strategy out for us to create a new book called 9am"; docs/9am-spec-DRAFT.md). PAPER, SIMULATED FILLS, journal r.am9k. Not in the correlation cap (James: no). AM9=0 turns it off. */
 const AM9_ON = process.env.AM9 !== '0';
 const AM9 = Am9.create({ now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), minOf: ms => Engine.et(ms).min,
@@ -2092,7 +2108,7 @@ async function bookLoop() { // 2 s: v3 order and exits; v2 exits every third pas
 function rosterOut() {
   const gp = gswState && gswState.paused, fp = P.gfdSt && P.gfdSt.paused, sc = x => !!x;
   const R = [['auto', 'AUTO v1', AUTO_ON, 'switched off on the server (AUTO_ON=0)'], ['v1a', 'AUTO v1a', BOOK_ON, 'switched off on the server (follows the Auto switch)'], ['v2', 'AUTO v2', BOOK_ON, 'switched off on the server (follows the Auto switch)'], ['v3', 'AUTO v3', BOOK_ON, 'switched off on the server (follows the Auto switch)'],
-    ['gsw', 'Gamma switch', BOOK_ON && !gp, gp ? 'paused by its own rule: ' + gp : 'switched off on the server'], ['gfd', 'Gamma Fade', GFD_ON && !fp, fp ? 'paused by its own rule: ' + fp : 'switched off (GFD_ON=0)'], ['am9', '9AM', AM9_ON, 'switched off on the server (AM9=0)'],
+    ['gsw', 'Gamma switch', BOOK_ON && !gp, gp ? 'paused by its own rule: ' + gp : 'switched off on the server'], ['gfd', 'Gamma Fade', GFD_ON && !fp, fp ? 'paused by its own rule: ' + fp : 'switched off (GFD_ON=0)'], ['am9', '9AM', AM9_ON, 'switched off on the server (AM9=0)'], ['exh', 'Exhaustion', EXH_ON, 'switched off on the server (EXH=0)'],
     ['orb', 'ORB15', ORB_ON, 'paused (ORB_ON=0). It was paused 2026-11-24 and resumed 2026-12-07'], ['orbn', 'ORBN', ORBN_ON, 'paused by James 2026-11-24 (ORB15 on the next-expiry option)'], ['orb2', 'ORB15-2', ORB2_ON, 'switched off (ORB2_ON=0)'], ['ocs', 'ORB credit spread', OCS_ON, 'switched off (OCS_ON=0)'], ['gpf', 'Gamma pin fly', GPF_ON, 'switched off (GPF_ON=0)'],
     ['csk', 'CSK', CSK_ON, 'switched off on the server (CSK_ON=0)'], ['cdr', 'Iron condor (CDR)', CDR_ON, 'switched off on the server (CDR_ON=0)'], ['x9', 'X9', X9_ON, 'paused by James 2026-11-24 (EMA9 x VWAP crossover)'],
     ['ssc', 'SPY scalper', sc(typeof SSCP !== 'undefined' && SSCP), 'switched off (SPYSCALP=0)'], ['ssc2', 'SPY scalper v2', sc(typeof SSCP2 !== 'undefined' && SSCP2), 'switched off (SPYSCALP2=0)'], ['ssc3', 'SPY scalper v3', sc(typeof SSCP3 !== 'undefined' && SSCP3), 'switched off (SPYSCALP3=0)'], ['ssc3q', 'QQQ scalper v3', sc(typeof SSCP3Q !== 'undefined' && SSCP3Q), 'switched off (SPYSCALP3=0)']];
@@ -2106,7 +2122,7 @@ function rosterOut() {
 function bookOut(r) { // James's page only (display)
   const one = key => { const k = (r && r[key]) || { open: [], trades: [], pnl: 0 }; const priced = p => !!(p.live && Number.isFinite(p.live.bid)); // openPl (2026-12-10): the open trades' P&L now, (bid - entry ask) x 100 x contracts, so the Books card shows closed + open like the other cards (James: ORB15 showed $0 while its trade was up $195)
     return { pnl: k.pnl || 0, openPl: Math.round(k.open.filter(priced).reduce((a, p) => a + (p.live.bid - p.entryAsk) * 100 * (p.qty || 1), 0) * 100) / 100, unp: k.open.filter(p => !priced(p)).length, n: k.trades.length, wins: k.trades.filter(t => t.pnl > 0).length, open: k.open.length, note: ((k.notes || []).slice(-1)[0] || {}).text || '' }; };
-  return { on: BOOK_ON, key: !!BOOK_FEED_KEY, feedAge: BOOK.feedAge(), orb: one('orbk'), orbn: one('orbnk'), orb2: one('orb2k'), ocs: (() => { const o = one('ocsk'), op = ((r && r.ocsk) || { open: [] }).open, pr = op.filter(p => p.live && Number.isFinite(p.live.closeNat)); return Object.assign(o, { openPl: Math.round(pr.reduce((a, p) => a + (p.creditNat - p.live.closeNat) * 100, 0) * 100) / 100, unp: op.length - pr.length }); })(), gpf: (() => { const o = one('gpfk'), op = ((r && r.gpfk) || { open: [] }).open, pr = op.filter(p => p.live && Number.isFinite(p.live.closeNat)); return Object.assign(o, { openPl: Math.round(pr.reduce((a, p) => a + (p.creditNat - p.live.closeNat) * 100, 0) * 100) / 100, unp: op.length - pr.length }); })(), gfd: one('gfdk'), x9: one('x9k'), fp: one('fpk'), v1a: one('auto1ak'), v2: one('auto2k'), v3: one('auto3k'), am9: one('am9k'), roster: rosterOut(), gsw: Object.assign(one('gswk'), { total: gswState ? gswState.pnl : null, paused: gswState ? gswState.paused : '' }), err: P.bookErr || '' };
+  return { on: BOOK_ON, key: !!BOOK_FEED_KEY, feedAge: BOOK.feedAge(), orb: one('orbk'), orbn: one('orbnk'), orb2: one('orb2k'), ocs: (() => { const o = one('ocsk'), op = ((r && r.ocsk) || { open: [] }).open, pr = op.filter(p => p.live && Number.isFinite(p.live.closeNat)); return Object.assign(o, { openPl: Math.round(pr.reduce((a, p) => a + (p.creditNat - p.live.closeNat) * 100, 0) * 100) / 100, unp: op.length - pr.length }); })(), gpf: (() => { const o = one('gpfk'), op = ((r && r.gpfk) || { open: [] }).open, pr = op.filter(p => p.live && Number.isFinite(p.live.closeNat)); return Object.assign(o, { openPl: Math.round(pr.reduce((a, p) => a + (p.creditNat - p.live.closeNat) * 100, 0) * 100) / 100, unp: op.length - pr.length }); })(), gfd: one('gfdk'), x9: one('x9k'), fp: one('fpk'), v1a: one('auto1ak'), v2: one('auto2k'), v3: one('auto3k'), am9: one('am9k'), exh: one('exhk'), roster: rosterOut(), gsw: Object.assign(one('gswk'), { total: gswState ? gswState.pnl : null, paused: gswState ? gswState.paused : '' }), err: P.bookErr || '' };
 }
 /* AUTO off-hours (James 2026-12-07, extended-hours options on SPY/QQQ): the early session 7:30-9:25 ET (entries, separate early board from extended-hours bars) and 9:25-9:30 / 16:00-16:15 (exits only). Weekdays only; a holiday has no calendar row, so autoCloseMin() is null and there is no entry. Nothing else in the tick is touched. */
 const wkdayET = ms => !['Sat', 'Sun'].includes(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(new Date(ms)));
@@ -2876,7 +2892,7 @@ function auto2Out(r) {
     open: op.map(p => { const b = p.live && Number.isFinite(p.live.bid) ? p.live.bid : null; return { sym: p.sym, desc: leg(p) + ' x' + (p.qty || 1), qty: p.qty || 1, entry: p.entryAsk, bid: b, pl: b === null ? null : Math.round((b - p.entryAsk) * 10000) / 100 * (p.qty || 1), t0: p.t0 }; }),
     closed: tr.map(t => ({ sym: t.sym, desc: leg(t), pnl: +t.pnl || 0, reason: t.reason || '', exitT: t.exitT || null })) };
 }
-const OTHER_BOOKS = [['auto1a', 'AUTO v1a', 'auto1ak'], ['auto2', 'AUTO v2', 'auto2k'], ['auto3', 'AUTO v3', 'auto3k'], ['gsw', 'Gamma switch', 'gswk'], ['am9', '9AM', 'am9k'], ['orb', 'ORB15', 'orbk'], ['orbn', 'ORBN', 'orbnk'], ['orb2', 'ORB15-2', 'orb2k'], ['gfd', 'Gamma Fade', 'gfdk'], ['x9', 'X9', 'x9k'], ['fp', 'FP', 'fpk']]; // the option books besides manual, AUTO v1, CSK and CDR: deckOthers (open) and deckClosedOthers (closed today)
+const OTHER_BOOKS = [['auto1a', 'AUTO v1a', 'auto1ak'], ['auto2', 'AUTO v2', 'auto2k'], ['auto3', 'AUTO v3', 'auto3k'], ['gsw', 'Gamma switch', 'gswk'], ['am9', '9AM', 'am9k'], ['exh', 'Exhaustion', 'exhk'], ['orb', 'ORB15', 'orbk'], ['orbn', 'ORBN', 'orbnk'], ['orb2', 'ORB15-2', 'orb2k'], ['gfd', 'Gamma Fade', 'gfdk'], ['x9', 'X9', 'x9k'], ['fp', 'FP', 'fpk']]; // the option books besides manual, AUTO v1, CSK and CDR: deckOthers (open) and deckClosedOthers (closed today)
 function deckOthers(r) { // every open position of the OTHER books, so the deck can show and close them (read and close only)
   const o = []; if (!r) return o; const leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P');
   if (r.pos) o.push({ book: 'main', label: 'Sweep', sym: r.pos.sym, desc: leg(r.pos) + ' x' + (r.pos.qty || 1), qty: r.pos.qty || 1, t0: r.pos.t0, entry: r.pos.entryAsk, bid: r.pos.live && r.pos.live.bid });
@@ -3019,6 +3035,7 @@ const SSCP3Q = SSC3_ON ? require('./src/spy_scalp_paper.js').create(Object.assig
   setInterval(() => { fast1a(); }, 2000);
 if (BOOK_ON) setInterval(() => { bookLoop(); }, 2000);
 if (AM9_ON) setInterval(() => { am9Loop(); }, 2000);
+if (EXH_ON) setInterval(() => { exhLoop(); }, 2000);
   if (ORB_FAST_MS > 0) setInterval(() => { fastOrb(); }, Math.max(2000, ORB_FAST_MS));
   setInterval(() => { if (!S.connected && !S.connecting && !S.needsLogin) connect(); }, 60000);
   server.listen(PORT, () => console.log('listening on ' + PORT + ' paper mode, running=' + P.ctl.running));

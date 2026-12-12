@@ -4,34 +4,34 @@
 const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm');
 const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'deck.html'), 'utf8'), SRV = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), tests = [], t = (n, f) => tests.push([n, f]);
 function cut(src, name) { const i = src.indexOf('function ' + name + '('); assert.ok(i >= 0, name); let d = 0; for (let k = src.indexOf('{', i); k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}') { d--; if (d === 0) return src.slice(i, k + 1); } } throw new Error('unbalanced ' + name); }
-const roster = o => { o = Object.assign({ AUTO_ON: true, BOOK_ON: true, GFD_ON: true, AM9_ON: true, ORB_ON: true, ORBN_ON: false, ORB2_ON: true, OCS_ON: true, GPF_ON: true, CSK_ON: true, CDR_ON: true, X9_ON: false, FP_ON: false, WHEEL2_CSP_ON: false, gswState: null, P: {}, SSCP: {}, SSCP2: {}, SSCP3: {}, SSCP3Q: {} }, o); return JSON.parse(JSON.stringify(vm.runInNewContext(cut(SRV, 'rosterOut') + '\nrosterOut()', o))); };
+const roster = o => { o = Object.assign({ AUTO_ON: true, BOOK_ON: true, GFD_ON: true, AM9_ON: true, EXH_ON: true, ORB_ON: true, ORBN_ON: false, ORB2_ON: true, OCS_ON: true, GPF_ON: true, CSK_ON: true, CDR_ON: true, X9_ON: false, FP_ON: false, WHEEL2_CSP_ON: false, gswState: null, P: {}, SSCP: {}, SSCP2: {}, SSCP3: {}, SSCP3Q: {} }, o); return JSON.parse(JSON.stringify(vm.runInNewContext(cut(SRV, 'rosterOut') + '\nrosterOut()', o))); };
 const by = r => Object.fromEntries(r.map(x => [x.k, x]));
 t('roster: live books get no reason; paused ones say why; FP is retired; static retired entries are always listed', () => {
   const r = by(roster({}));
-  ['auto', 'v1a', 'v2', 'v3', 'gsw', 'gfd', 'am9', 'orb', 'orb2', 'csk', 'cdr', 'ssc', 'ssc2', 'ssc3', 'ssc3q'].forEach(k => assert.strictEqual(r[k].s, 'live', k));
+  ['auto', 'v1a', 'v2', 'v3', 'gsw', 'gfd', 'am9', 'exh', 'orb', 'orb2', 'csk', 'cdr', 'ssc', 'ssc2', 'ssc3', 'ssc3q'].forEach(k => assert.strictEqual(r[k].s, 'live', k));
   assert.strictEqual(r.orbn.s, 'paused'); assert.ok(/2026-11-24/.test(r.orbn.why)); assert.strictEqual(r.x9.s, 'paused'); assert.strictEqual(r.fp.s, 'retired'); assert.ok(/2026-11-18/.test(r.fp.why)); assert.strictEqual(r.wheel2.s, 'paused'); assert.strictEqual(r.mainTriggers.s, 'retired');
   assert.strictEqual(by(roster({ FP_ON: true })).fp.s, 'live'); assert.strictEqual(by(roster({ ORBN_ON: true, X9_ON: true })).orbn.s, 'live');
 });
 t('roster: a switched-off or self-paused book moves to the list with its reason', () => {
-  let r = by(roster({ gswState: { paused: 'down $510 in total' }, P: { gfdSt: { paused: 'average below zero after 100 trades' } }, CSK_ON: false, SSCP3Q: null, AM9_ON: false }));
-  assert.strictEqual(r.gsw.s, 'paused'); assert.ok(/down \$510/.test(r.gsw.why)); assert.strictEqual(r.gfd.s, 'paused'); assert.ok(/average below zero/.test(r.gfd.why)); assert.strictEqual(r.csk.s, 'paused'); assert.strictEqual(r.ssc3q.s, 'paused'); assert.strictEqual(r.am9.s, 'paused'); assert.strictEqual(r.v2.s, 'live');
+  let r = by(roster({ gswState: { paused: 'down $510 in total' }, P: { gfdSt: { paused: 'average below zero after 100 trades' } }, CSK_ON: false, SSCP3Q: null, AM9_ON: false, EXH_ON: false }));
+  assert.strictEqual(r.gsw.s, 'paused'); assert.ok(/down \$510/.test(r.gsw.why)); assert.strictEqual(r.gfd.s, 'paused'); assert.ok(/average below zero/.test(r.gfd.why)); assert.strictEqual(r.csk.s, 'paused'); assert.strictEqual(r.ssc3q.s, 'paused'); assert.strictEqual(r.am9.s, 'paused'); assert.strictEqual(r.exh.s, 'paused'); assert.ok(/EXH=0/.test(r.exh.why)); assert.strictEqual(r.v2.s, 'live');
   r = by(roster({ BOOK_ON: false })); ['v1a', 'v2', 'v3', 'gsw'].forEach(k => assert.strictEqual(r[k].s, 'paused', k));
 });
 /* the page: bookPaint asks bCard for live books only and lists the others */
 function paint(roster, extra) {
   const calls = [], removed = [], el = {}, $ = id => el[id] || (el[id] = { id, style: {}, hidden: true, innerHTML: '', parentNode: null });
-  const B = Object.assign({ on: true, key: true, feedAge: 1000, err: '', roster, v1a: { pnl: 1 }, v2: { pnl: 2 }, v3: { pnl: 3 }, gsw: { pnl: 4 }, am9: { pnl: 5 }, orb: { pnl: 6 }, orb2: { pnl: 7 }, gfd: { pnl: 8 }, orbn: { pnl: 9 }, x9: { pnl: 10 }, fp: { pnl: 11 } }, extra && extra.B);
+  const B = Object.assign({ on: true, key: true, feedAge: 1000, err: '', roster, v1a: { pnl: 1 }, v2: { pnl: 2 }, v3: { pnl: 3 }, gsw: { pnl: 4 }, am9: { pnl: 5 }, exh: { pnl: 12 }, orb: { pnl: 6 }, orb2: { pnl: 7 }, gfd: { pnl: 8 }, orbn: { pnl: 9 }, x9: { pnl: 10 }, fp: { pnl: 11 } }, extra && extra.B);
   const S = { books: B, sscv: { ssc2: { pnl: 5, state: 'scanning', closed: [{ pnl: 3 }, { pnl: -1 }], open: [{}] }, ssc3: null, ssc3q: { pnl: 0, closed: [], open: [] } } };
-  ['t3A', 't3C', 't3D', 't3S'].forEach(i => $(i)); ['t3V', 't3V2', 't3V3', 't3GS', 't3AM', 't3O', 't3O2', 't3GD', 't3ON', 't3X9', 't3FP', 't3S2', 't3S3', 't3S3Q'].forEach(i => { $(i).parentNode = { removeChild: x => removed.push(x.id) }; });
+  ['t3A', 't3C', 't3D', 't3S'].forEach(i => $(i)); ['t3V', 't3V2', 't3V3', 't3GS', 't3AM', 't3EX', 't3O', 't3O2', 't3GD', 't3ON', 't3X9', 't3FP', 't3S2', 't3S3', 't3S3Q'].forEach(i => { $(i).parentNode = { removeChild: x => removed.push(x.id) }; });
   const ctx = { $, S, H: { auto1a: 'h1', orb: 'h2' }, GUEST: false, document: { body: { classList: { contains: () => true } } }, esc: x => String(x).replace(/</g, '&lt;'), bCard: (id, title, x, o) => { if (x) calls.push({ id, title, x, o }); } /* the real bCard returns at once without data */ };
   vm.runInNewContext(cut(HTML, 'bookPaint') + '\nbookPaint()', ctx); return { calls, el, removed };
 }
 const R = (live, idle) => live.map(k => ({ k, n: k, s: 'live', why: '' })).concat(idle || []);
-const ALL = ['v1a', 'v2', 'v3', 'gsw', 'am9', 'orb', 'orb2', 'gfd', 'ssc', 'ssc2', 'ssc3', 'ssc3q'];
+const ALL = ['v1a', 'v2', 'v3', 'gsw', 'am9', 'exh', 'orb', 'orb2', 'gfd', 'ssc', 'ssc2', 'ssc3', 'ssc3q'];
 t('page: every live book gets a card in order, with its history only where one exists; scalper variants build from the payload', () => {
   const p = paint(R(ALL.concat(['orbn', 'x9', 'fp']), []));
-  assert.deepStrictEqual(p.calls.map(c => c.title), ['AUTO v1a', 'AUTO v2', 'AUTO v3', 'Gamma switch', '9AM', 'ORB15', 'ORB15-2', 'Gamma Fade', 'ORBN', 'X9', 'FP', 'SPY scalper v2', 'QQQ scalper v3'], 'ssc3 has no payload so no card');
-  assert.strictEqual(p.calls[0].o.hist, 'h1'); assert.strictEqual(p.calls[5].o.hist, 'h2'); assert.strictEqual(p.calls[1].o.hist, undefined);
+  assert.deepStrictEqual(p.calls.map(c => c.title), ['AUTO v1a', 'AUTO v2', 'AUTO v3', 'Gamma switch', '9AM', 'Exhaustion', 'ORB15', 'ORB15-2', 'Gamma Fade', 'ORBN', 'X9', 'FP', 'SPY scalper v2', 'QQQ scalper v3'], 'ssc3 has no payload so no card');
+  assert.strictEqual(p.calls[0].o.hist, 'h1'); assert.strictEqual(p.calls[6].o.hist, 'h2'); assert.strictEqual(p.calls[1].o.hist, undefined);
   const s2 = p.calls.find(c => c.title === 'SPY scalper v2').x; assert.deepStrictEqual([s2.pnl, s2.n, s2.wins, s2.open, s2.note], [5, 2, 1, 1, 'scanning']);
   assert.ok(/None: every book is live/.test(p.el.bookBox.innerHTML));
 });
@@ -66,7 +66,7 @@ t('closed today: other books are listed with their label; manual and AUTO v1 sta
   assert.ok(/\.concat\(!GUEST&&S&&S\.closedOthers\|\|\[\]\)/.test(HTML) && /c\.lb\?'<span class="pill paper">'\+esc\(c\.lb\)/.test(HTML), 'page lists them with an escaped label');
 });
 t('wiring: roster and scalper variants are in the James-only payload, display only, no order code', () => {
-  assert.ok(/roster: rosterOut\(\)/.test(SRV)); assert.ok(/if \(!cfg\.guest\) \{[^\n]*out\.sscv = \{ ssc2: sscOut\(SSCP2\), ssc3: sscOut\(SSCP3\), ssc3q: sscOut\(SSCP3Q\) \}/.test(SRV)); assert.ok(/am9: one\('am9k'\)/.test(SRV));
+  assert.ok(/roster: rosterOut\(\)/.test(SRV)); assert.ok(/if \(!cfg\.guest\) \{[^\n]*out\.sscv = \{ ssc2: sscOut\(SSCP2\), ssc3: sscOut\(SSCP3\), ssc3q: sscOut\(SSCP3Q\) \}/.test(SRV)); assert.ok(/am9: one\('am9k'\)/.test(SRV)); assert.ok(/exh: one\('exhk'\)/.test(SRV));
   for (const f of [cut(SRV, 'rosterOut'), cut(HTML, 'bookPaint')]) assert.ok(!/saveRec|kset|apTrade|alpacaBuy|alpacaSell|closePaper|exitReason|fetch\(/.test(f), 'display only');
 });
 (async () => { let pass = 0; for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n); } catch (e) { console.error('FAIL ' + n + '\n' + (e && e.stack || e)); process.exitCode = 1; } } console.log(pass + '/' + tests.length + ' passed'); })();
