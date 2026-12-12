@@ -37,7 +37,7 @@ Study ids (`btNN`) are the saved result keys in Supabase `scalp.kv`.
 |---|---|
 | AUTO book | `auto-trade-spec.md`, `auto-stop-floor-spec.md`, `auto-exit-entry-shadow-spec.md` (autosh3) (bt46), `auto-direction-filter-spec.md` (bt48) |
 | CSK call spreads | `csk-order-path-spec.md`, `csk-multiday-study-spec.md` (bt33), `csk-downside-study-spec.md` (bt35), `csk-slot2-study-spec.md` (bt36), `csk-variable-entry-study-spec.md` (bt43) |
-| Exhaustion (EXH) | `exhaustion-spec.md` (three reels, which numbers are ours, what is unknown), `exhaustion-study-spec.md` (bt74, DRAFT until James approves) |
+| Exhaustion (EXH) | `exhaustion-spec.md` (three reels, which numbers are ours, what is unknown), `exhaustion-study-spec.md` (bt74, FROZEN 2026-12-12, result NOT SUPPORTED) |
 | ORB / opening range | `orb-exit-study-spec.md` (bt27), `orb-exit-grid-study-spec.md` (bt66), `orb-stop-volume-study-spec.md` (bt54), `rb15-expression-study-spec.md` (bt28), `orpb-signal-study-spec.md` (bt29), `sweep-variants-study-spec.md` (bt30) |
 | X9 | `x9-exit-study-spec.md` (bt31), `x9-level-exit-study-spec.md` (bt32) |
 | GFB gamma fly | `gfb-gamma-fly-spec.md`, `gfb-hold-expiry-proposal.md` |

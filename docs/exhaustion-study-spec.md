@@ -1,4 +1,4 @@
-# Exhaustion (EXH) study (bt74) — spec DRAFT, waiting for James to approve; it becomes FROZEN only when he says yes, and nothing runs before that
+# Exhaustion (EXH) study (bt74) — spec FROZEN 2026-12-12 before any returns were read (James: "yes agree")
 
 James, verbatim, 2026-12-12: "exhaustion run the study" (answering the list of weekend items; earlier: "build this strategy out. exhaustion ..." and "yes" to loosening the rules).
 

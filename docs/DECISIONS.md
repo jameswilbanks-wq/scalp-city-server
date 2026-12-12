@@ -766,3 +766,6 @@ SPY scalper, SPY scalper v2, SPY scalper v3 and QQQ scalper v3 paused with the R
 
 ## 2026-12-11 - New paper book: Exhaustion (EXH), from three reels (James: "build this strategy out. exhaustion ... then build and push")
 Built from frames only (no audio, the checklist is DM-only), so every number is our own guess, listed as P in docs/exhaustion-spec.md. Paper only, simulated fills, own journal `exhk`, `EXH=0` turns it off, card on the deck and the Books page. Nothing was backtested. Open question for James: a study of the guessed numbers (run length, stretch, wick, volume, stop, target) before any weight is put on it.
+
+## 2026-12-12 - bt74 Exhaustion study result: NOT SUPPORTED (James approved the spec: "yes agree")
+Frozen spec run once. Live rule A1: dev -0.150R (1,240 trades), holdout -0.002R (611), worse than its mirror in dev. No change made. EXH stays a forward-paper book until James decides to pause it; the study is not a reason by itself to change a rule. Details: docs/EXPERIMENT_LOG.md.
