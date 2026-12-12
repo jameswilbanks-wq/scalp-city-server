@@ -25,7 +25,7 @@ t('page card: totals, open, closed, win rate, watch line, open-trade line; no pa
   assert.strictEqual(page({}).exhScore.style.display, 'none');
 });
 t('wiring: James-only payload, deck card ids, page call, Books-page card, display-only functions', () => {
-  assert.ok(/exhScore\(\);auto2Score\(\)/.test(HTML)); assert.ok(['exhScore', 'exTotal', 'exOpen', 'exReal', 'exWin', 'exLv', 'exList', 'exState'].every(i => HTML.includes('id="' + i + '"')));
+  assert.ok(/exhScore\(\);cryScore\(\);auto2Score\(\)/.test(HTML)); assert.ok(['exhScore', 'exTotal', 'exOpen', 'exReal', 'exWin', 'exLv', 'exList', 'exState'].every(i => HTML.includes('id="' + i + '"')));
   assert.ok(/if \(!cfg\.guest\) \{[^\n]*out\.exh = exhOut\(r\)/.test(SRV)); assert.ok(/\['t3EX','exh','Exhaustion',B\.exh/.test(HTML));
   for (const f of [cut(SRV, 'exhOut'), cut(HTML, 'exhScore')]) assert.ok(!/saveRec|kset|apTrade|alpacaBuy|alpacaSell|\.push\(|closePaper|exitReason|fetch\(/.test(f), 'display only');
 });

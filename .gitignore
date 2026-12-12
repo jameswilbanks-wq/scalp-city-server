@@ -14,3 +14,7 @@ __pycache__/
 data/triple_rsi/
 reports/triple_rsi/state/
 reports/triple_rsi/logs/
+
+# crypto research data (large, local only)
+crypto/data/
+crypto/runs/

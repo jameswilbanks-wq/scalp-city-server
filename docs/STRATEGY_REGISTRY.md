@@ -352,3 +352,6 @@ Fades the gamma call and put walls with a 2-minute RSI 60/40 reversal stand-in f
 
 ## Exhaustion (EXH) (paper, forward only, from 2026-12-11, UNTESTED)
 "Exhaustion Mean Theory" from three reels: a long run away from the 9 EMA and VWAP, a rejection candle with a long wick and a volume spike, entry on the break of that candle, stop past the wick, target the VWAP, flat 15:30. Rules, which numbers are ours, and what is unknown: docs/exhaustion-spec.md. Journal `exhk`.
+
+## Crypto 4h (CRY) (paper, forward only, from 2026-12-12, NO PROVEN EDGE)
+Long-only 4-hour breakout on BTC/USD and ETH/USD (20-bar high, above the 50-bar mean, stop 2 ATR, exit on a close under the last 6 lows or 10 days), $5 planned risk, one position, daily -$20, 3-loss pause, 5% drawdown emergency stop. Simulated fills. Dev backtest: BTC -$19, ETH +$1.93 over 292 days (profit factor 0.77 / 1.02), negative at doubled friction; holdout unopened. Spec docs/crypto-spec.md.

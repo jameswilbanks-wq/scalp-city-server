@@ -2,6 +2,9 @@
 
 Last updated: 2026-12-05 (see the dated entries further down; the rest of this line is the 2026-11-19 state): after `bt28` (ORB15 options expression) and `bt29` (ORPB Stage 0) finished and both failed their pre-registered criteria, and `bt30` (Sweep variants) was approved and deployed; previously 2026-11-18, ORB15 detection fix and the move to Claude Code.
 
+## 2026-12-12 (late) - Crypto 4h book (CRY) built and deployed, paper
+James asked for one crypto book running 24/7 and left the strategy to me. Baseline crypto_scalper.py cannot run on real data (gaps); 1-minute is untestable (65 to 78% zero-volume minutes). 12 designs tried on dev, none profitable after fees; picked 4-hour breakout (G), least bad. Paper only, simulated fills, kv `cry`, `CRY=0` off, emergency stop at 5% drawdown in the state. Open-position check for deploys: kv `cry` `open[]` (not in the rec row). Honest status: no edge shown, $50 a day unsupported. Files: src/cry.js, crypto/ (research, data gitignored), docs/crypto-spec.md, tools/place_crypto_baseline.py.
+
 This file is the "where are we right now" snapshot. For strategy specs see STRATEGY_REGISTRY.md, for why decisions were made see DECISIONS.md, for limits see RISK_POLICY.md, for backtest results see EXPERIMENT_LOG.md, for how to run/deploy/pick this up see RUNBOOK.md.
 
 ## 2026-12-11 - Exhaustion book built (paper, untested)
