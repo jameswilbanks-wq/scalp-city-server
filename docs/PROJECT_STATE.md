@@ -2,6 +2,9 @@
 
 Last updated: 2026-12-05 (see the dated entries further down; the rest of this line is the 2026-11-19 state): after `bt28` (ORB15 options expression) and `bt29` (ORPB Stage 0) finished and both failed their pre-registered criteria, and `bt30` (Sweep variants) was approved and deployed; previously 2026-11-18, ORB15 detection fix and the move to Claude Code.
 
+## 2026-12-12 (late night) - Crypto dip 1h book (CRD) added beside the 4h book
+James asked for the dip-buying book so he can watch a negative baseline with fees shown plainly. src/crd.js, kv `crd`, own deck card and Books card, Crypto tile counts both books. Edge scan (crypto/edge_scan.py): gross +0.04% to +0.12% per trade vs 0.60% fees, expected to lose. Judge after 30 closed trades. docs/crypto-spec.md.
+
 ## 2026-12-12 (night) - Crypto 4h book places real Alpaca PAPER orders; Crypto tile, open-trades rows, stop button
 James asked for real paper orders. Order path in `server.js` (`cryOrder`, hard-coded paper base), book in `src/cry.js` (d.buy/d.sell injected). Production order path unproven until the first signal; smoke test through the paper tools worked (docs/crypto-spec.md).
 

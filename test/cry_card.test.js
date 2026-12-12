@@ -24,7 +24,7 @@ t('payload: open P&L is net of both fees and slip as if closed at the bid; no qu
 });
 t('open trades: an open crypto position is listed on the deck with its net P&L, label and the sym the Close button sends; none when flat', () => {
   const st = base(); st.open.push(Object.assign({}, POS, { real: true }));
-  const rows = st2 => JSON.parse(JSON.stringify(vm.runInNewContext(cut(SRV, 'cryOpenPl') + cut(SRV, 'deckOthers') + '\ndeckOthers(r)', { Cry, OTHER_BOOKS: [], CRY: { state: () => st2 }, r: {} })));
+  const rows = st2 => JSON.parse(JSON.stringify(vm.runInNewContext(cut(SRV, 'cryOpenPl') + cut(SRV, 'deckOthers') + '\ndeckOthers(r)', { Cry, OTHER_BOOKS: [], CRY: { state: () => st2 }, CRD: { state: () => null }, crdOpenPl: () => null, r: {} })));
   const r = rows(st); assert.strictEqual(r.length, 1); assert.strictEqual(r[0].book, 'cry'); assert.strictEqual(r[0].label, 'Crypto 4h'); assert.strictEqual(r[0].sym, 'BTC/USD'); assert.ok(/BTC\/USD 0\.01/.test(r[0].desc) && !/simulated/.test(r[0].desc)); assert.ok(r[0].pl > 0 && Number.isFinite(r[0].pl));
   assert.strictEqual(rows(base()).length, 0); const sim = base(); sim.open.push(POS); assert.ok(/simulated/.test(rows(sim)[0].desc));
 });
@@ -35,7 +35,7 @@ t('page card: totals, today, open, win rate, honest label; no payload hides it',
   assert.ok(/NO PROVEN EDGE/.test(e.cyState.textContent)); assert.ok(/Watching: BTC\/USD/.test(e.cyLv.textContent)); assert.ok(/BTC\/USD 0\.01: in at \$48000\.00/.test(e.cyList.textContent)); assert.strictEqual(page({}).cryScore.style.display, 'none');
 });
 t('wiring: James-only payload, deck card ids, page call, Books-page card, roster line, loop 24/7, display-only functions, no order code anywhere in the crypto block', () => {
-  assert.ok(/if \(!cfg\.guest\) \{[^\n]*out\.cry = cryOut\(\)/.test(SRV)); assert.ok(/exhScore\(\);cryScore\(\);auto2Score\(\)/.test(HTML)); assert.ok(['cryScore', 'cyTotal', 'cyToday', 'cyOpen', 'cyWin', 'cyLv', 'cyList', 'cyState', 'cyEq'].every(i => HTML.includes('id="' + i + '"')));
+  assert.ok(/if \(!cfg\.guest\) \{[^\n]*out\.cry = cryOut\(\)/.test(SRV)); assert.ok(/exhScore\(\);cryScore\(\);crdScore\(\);auto2Score\(\)/.test(HTML)); assert.ok(['cryScore', 'cyTotal', 'cyToday', 'cyOpen', 'cyWin', 'cyLv', 'cyList', 'cyState', 'cyEq'].every(i => HTML.includes('id="' + i + '"')));
   assert.ok(/\['t3CR','cry','Crypto 4h',B\.cry/.test(HTML)); assert.ok(/cry: cryBook\(\)/.test(SRV)); assert.ok(/\['cry', 'Crypto 4h', CRY_ON, 'switched off \(CRY=0\)'\]/.test(SRV)); assert.ok(/setInterval\(\(\) => \{ cryLoop\(\); \}, 20000\)/.test(SRV));
   for (const f of [cut(SRV, 'cryOut'), cut(SRV, 'cryBook'), cut(SRV, 'cryOpenPl'), cut(HTML, 'cryScore')]) assert.ok(!/saveRec|kset|apTrade|alpacaBuy|alpacaSell|\.push\(|fetch\(/.test(f), 'display only');
   const blk = SRV.slice(SRV.indexOf('const CRY_ON'), SRV.indexOf('/* 9AM BOOK')), orders = blk.split('\n').filter(l => /\/v2\/orders'|alpacaBuy|alpacaSell|place_order|live-api|api\.alpaca\.markets/.test(l));

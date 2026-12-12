@@ -37,3 +37,11 @@ Dev = first 80% of days (2025-12-12 to 2026-09-29, 292 days). Fee 25 bps a side 
 Doubled friction makes every row worse. Positive weeks: BASE 2 of 40 (BTC), 6 of 40 (ETH); PULL 0 and 1.
 Why: round trip cost is about 0.6% (2 x 25 bps fee + 2 x 5 bps friction), the same size as the 0.6% stop, so every loss is about twice the planned risk and a win needs 3 to 4 losses of cover. Fees alone ($284 on 133 trades) are 1.1x the planned risk total. A scalp with a stop this small cannot beat this fee level; this is arithmetic, not bad luck.
 Variants run: BASE, PULL (two, both failed). Nothing tuned. Not done: any larger-move design, maker (limit) fills, order-book signal (no history).
+
+## 2026-12-12 Step 4: gross edge scan for a multi-trade-per-day book (crypto/edge_scan.py, DEV only, holdout NOT opened)
+8 signal families x BTC 5-min / ETH 15-min x 1h and 3h forward windows, entry at the signal bar close, BEFORE any fee. James asked for a book that makes $50/day after fees.
+- Best sustained gross mean per trade: +0.04% to +0.12% (BB lower 2.5sd, RSI14<20, down 1% in 1h; t-stat 1.7 to 3.0, day-clustered). Best single number +0.24% (down 3% in 4h, 3h hold) but only on 36 days of events.
+- Momentum and squeeze-breakout families: about 0 or negative.
+- Round-trip cost is 0.60% taker (25+5 bps a side), 0.34% if every order were a maker fill (not guaranteed). Every family is 3 to 15 times too small to pay the fee. No family was taken to a full backtest: there was nothing to trade after fees.
+- Reversion after sharp 1h drops shows a small real-looking tilt (ETH t=+2.97) that is a tenth of the fee. Not tradable at Alpaca's 25 bps tier.
+- $50/day on $2,000 = 2.5% a day; at ~0.1% gross per trade that is 25+ trades a day at zero cost, which is impossible after a 0.6% cost.

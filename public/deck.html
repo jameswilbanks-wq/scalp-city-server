@@ -552,6 +552,17 @@ body.v3.b2 #bookBox .ft{flex:none}
       <div class="s" id="exLv" style="grid-column:1/-1"></div>
       <div class="s" id="exList" style="grid-column:1/-1"></div>
     </div>
+    <div class="ascore" id="crdScore" role="group" aria-label="Crypto dip scoreboard" style="display:none">
+      <div class="ah"><span class="pill paper">Crypto dip 1h</span><span class="s" id="dpState">Off</span></div>
+      <div class="af"><div class="k">Dip NET after fees</div><div class="v num" id="dpTotal">$0</div><div class="s" id="dpTotalS">closed + open, since start</div></div>
+      <div class="af"><div class="k">Dip today (UTC), net</div><div class="v num" id="dpToday">$0</div><div class="s" id="dpEq">equity $2,000</div></div>
+      <div class="af"><div class="k">Dip open now</div><div class="v num" id="dpOpen">$0</div><div class="s" id="dpOpenS">0 positions</div></div>
+      <div class="af"><div class="k">Dip win rate</div><div class="v num" id="dpWin">--</div><div class="s" id="dpWinS">of closed trades</div></div>
+      <div class="s" id="dpFees" style="grid-column:1/-1"></div>
+      <div class="s" id="dpLv" style="grid-column:1/-1"></div>
+      <div class="s" id="dpList" style="grid-column:1/-1"></div>
+      <div class="s" style="grid-column:1/-1"><button type="button" id="dpStop">Emergency stop</button> <button type="button" id="dpGo" style="display:none">Resume</button></div>
+    </div>
     <div class="ascore" id="cryScore" role="group" aria-label="Crypto scoreboard" style="display:none">
       <div class="ah"><span class="pill paper">Crypto 4h</span><span class="s" id="cyState">Off</span></div>
       <div class="af"><div class="k">Crypto total</div><div class="v num" id="cyTotal">$0</div><div class="s" id="cyTotalS">closed + open, since start</div></div>
@@ -659,9 +670,9 @@ body.v3.b2 #bookBox .ft{flex:none}
   /* header money for layout B: realized today plus open, every book; the Moomoo wheel (virtual account) is not included */
   function bTotals(s,mineOpen,autoOpen){
     var sum=function(a,k){return (a||[]).reduce(function(t,x){return t+(+x[k]||0)},0)},B=s.books||{};
-    var mine=(+s.pnl||0)+mineOpen,botOpen=autoOpen+sum((s.ssc||{}).open,'pl')+sum((s.cdr||{}).open,'pl')+(s.others||[]).reduce(function(t,x){if(x.book==='cdr'||x.book==='cry')return t;if(x.book==='csk')return t+(+x.pl||0);return t+(x.entry&&x.bid!=null?(x.bid-x.entry)*100*(x.qty||1):0)},0);
+    var mine=(+s.pnl||0)+mineOpen,botOpen=autoOpen+sum((s.ssc||{}).open,'pl')+sum((s.cdr||{}).open,'pl')+(s.others||[]).reduce(function(t,x){if(x.book==='cdr'||x.book==='cry'||x.book==='crd')return t;if(x.book==='csk')return t+(+x.pl||0);return t+(x.entry&&x.bid!=null?(x.bid-x.entry)*100*(x.qty||1):0)},0);
     var bots=(+s.dayAll||0)-(+s.pnl||0)+['v1a','v2','v3','gsw'].reduce(function(t,k){return t+(B[k]?+B[k].pnl||0:0)},0)+sum((s.ssc||{}).closed,'pnl')+botOpen;
-    var cryOpen=(s.others||[]).reduce(function(t,x){return x.book==='cry'?t+(+x.pl||0):t},0),cry=(+(s.cry&&s.cry.today)||0)+cryOpen; /* crypto has its own tile: not in Bots */
+    var cryOpen=(s.others||[]).reduce(function(t,x){return x.book==='cry'||x.book==='crd'?t+(+x.pl||0):t},0),cry=(+(s.cry&&s.cry.today)||0)+(+(s.crd&&s.crd.today)||0)+cryOpen; /* crypto has its own tile: not in Bots */
     return{all:mine+bots+cry,mine:mine,bots:bots,cry:cry,open:mineOpen+botOpen+cryOpen}}
   function bPaint(){if(!B2||!S)return;var ps=list(),add=function(a){return a.reduce(function(t,p){return t+pnl(p)},0)};
     var T=bTotals(S,add(ps.filter(function(p){return !p.auto})),add(ps.filter(function(p){return p.auto})));
@@ -1175,7 +1186,7 @@ body.v3.b2 #bookBox .ft{flex:none}
     var b=e.target.closest('button[data-o]');if(!b)return;var x=S.others[+b.getAttribute('data-o')];if(!x)return;
     if(!b.dataset.ask){b.dataset.ask='1';b.textContent='Tap again';b.classList.add('ask');setTimeout(function(){if(b.isConnected){delete b.dataset.ask;b.textContent='Close';b.classList.remove('ask')}},4000);return}
     b.disabled=true;
-    call(x.book==='main'?'/api/close':x.book==='cry'?'/api/cryclose?'+Q({sym:x.sym}):'/api/closebook?'+Q({book:x.book,sym:x.sym,t0:x.t0}),'POST').then(function(r){toast(r&&r.ok?(r.closed===false?(r.note||'Queued'):'Closed '+x.label+' '+x.sym):(r&&r.error)||'Could not close');poll()}).catch(function(){toast('Cannot reach the server');poll()})});
+    call(x.book==='main'?'/api/close':x.book==='cry'?'/api/cryclose?'+Q({sym:x.sym}):x.book==='crd'?'/api/crdclose?'+Q({sym:x.sym}):'/api/closebook?'+Q({book:x.book,sym:x.sym,t0:x.t0}),'POST').then(function(r){toast(r&&r.ok?(r.closed===false?(r.note||'Queued'):'Closed '+x.label+' '+x.sym):(r&&r.error)||'Could not close');poll()}).catch(function(){toast('Cannot reach the server');poll()})});
 
   /* ---- guardrails ---- */
   function clampN(id,lo,hi,def){var e=$(id),n=Math.round(+e.value);if(!(n>=lo))n=def;if(n>hi)n=hi;e.value=n;return n}
@@ -1376,6 +1387,24 @@ body.v3.b2 #bookBox .ft{flex:none}
     cryBtn('cyStop','/api/crystop','Tap again to STOP crypto and sell','Crypto stopped; any open position is being sold');cryBtn('cyGo','/api/crystart','Tap again to resume','Crypto resumed');
     $('cyLv').textContent=(c.watch?'Watching: '+c.watch:'')+(c.err?'  ·  data error: '+c.err:'');
     $('cyList').textContent=op.map(function(p){return p.desc+': in at $'+(+p.entry).toFixed(2)+', bid '+(p.bid==null?'waiting':'$'+(+p.bid).toFixed(2))+', '+(p.pl==null?'--':money(p.pl,true))+' · stop $'+(+p.stop).toFixed(2)+', exits on a 4-hour close under the last 6 lows'}).join('  ||  ')}
+  function crdScore(){
+    var box=$('crdScore'),c=S.crd;if(!c){box.style.display='none';return}box.style.display='';
+    var op=c.open||[],cl=c.closed||[],unp=op.filter(function(p){return p.pl==null}).length;
+    var o=op.reduce(function(s,p){return s+(+p.pl||0)},0),r=+c.pnl||0,w=cl.filter(function(t){return t.pnl>0}).length;
+    function set(id,n){var e=$(id);e.textContent=money(n,true);e.className='v num '+cls(n)}
+    set('dpTotal',r+o);set('dpToday',+c.today||0);set('dpOpen',o);
+    var fee=+c.fees||0,gr=+c.gross||0;
+    $('dpTotalS').textContent='after fees: closed '+money(r,true)+' + open '+money(o,true);
+    $('dpFees').textContent='Every $ above is NET of fees and slippage. Closed trades: before fees '+money(gr,true)+' \u2212 fees paid '+money(fee)+' = '+money(r,true)+' net  \u00b7  today '+(c.todayN||0)+' trade'+(c.todayN===1?'':'s')+', fees '+money(+c.todayFees||0);
+    $('dpEq').textContent='equity '+money(+c.equity||0);
+    $('dpOpenS').textContent=op.length+' position'+(op.length===1?'':'s')+(unp?', '+unp+' waiting for a price':'');
+    $('dpWin').textContent=cl.length?Math.round(w/cl.length*100)+'%':'--';
+    $('dpWinS').textContent=cl.length?w+' won, '+(cl.length-w)+' lost (last '+cl.length+')':'of closed trades';
+    $('dpState').textContent=(c.on===false?'Off':c.state)+' \u00b7 BTC and ETH long only, buys a 1% drop in an hour, sells an hour later, 24/7 \u00b7 EXPECTED TO LOSE after fees (gross edge about a tenth of the fee): a baseline to improve, paper';
+    $('dpGo').style.display=c.halted?'':'none';$('dpStop').style.display=c.halted?'none':'';
+    cryBtn('dpStop','/api/crdstop','Tap again to STOP the dip book and sell','Dip book stopped; any open position is being sold');cryBtn('dpGo','/api/crdstart','Tap again to resume','Dip book resumed');
+    $('dpLv').textContent=(c.watch?'Watching: '+c.watch:'')+(c.err?'  \u00b7  data error: '+c.err:'');
+    $('dpList').textContent=op.map(function(p){return p.desc+': in at $'+(+p.entry).toFixed(2)+', bid '+(p.bid==null?'waiting':'$'+(+p.bid).toFixed(2))+', '+(p.pl==null?'--':money(p.pl,true)+' net')+' \u00b7 stop $'+(+p.stop).toFixed(2)+', sells one hour after entry'}).join('  ||  ')}
   function cryBtn(id,url,ask,ok){var b=$(id);if(!b||b.dataset.w)return;b.dataset.w='1';b.addEventListener('click',function(){if(!b.dataset.ask){b.dataset.ask='1';b.textContent=ask;setTimeout(function(){if(b.isConnected){delete b.dataset.ask;b.textContent=b.dataset.t}},4000);return}
     delete b.dataset.ask;b.textContent=b.dataset.t;call(url,'POST').then(function(r){toast(r&&r.ok?ok:(r&&r.error)||'Could not do that');poll()}).catch(function(){toast('Cannot reach the server');poll()})});b.dataset.t=b.textContent}
   function gfdScore(){
@@ -1430,7 +1459,7 @@ body.v3.b2 #bookBox .ft{flex:none}
     $('mkt').textContent=S.market?L('Market open','Mercado abierto'):L('Market closed','Mercado cerrado');
     var lp=$('livePill'),fresh=S.tickAt&&Date.now()-S.tickAt<180000;lp.textContent=S.market?(fresh?L('Server scanning','Servidor activo'):L('Server quiet','Servidor sin respuesta')):L('Market closed','Mercado cerrado');lp.style.opacity=S.market&&fresh?1:.6;
     if(!GUEST)autoPaint();
-    if(!GUEST){autoScore();cskScore();orbScore();orb2Score();gfdScore();exhScore();cryScore();auto2Score();runTotals()}if(!GUEST)ocsScore();if(!GUEST)gpfScore();try{top3()}catch(e){}try{top5()}catch(e){}
+    if(!GUEST){autoScore();cskScore();orbScore();orb2Score();gfdScore();exhScore();cryScore();crdScore();auto2Score();runTotals()}if(!GUEST)ocsScore();if(!GUEST)gpfScore();try{top3()}catch(e){}try{top5()}catch(e){}
     if(!GUEST){$('classic').style.display='flex';$('classic').href='/city?key='+encodeURIComponent(KEY);var c=$('cskOn'),cd=S.cd||{};c.style.display='';c.setAttribute('aria-checked',cd.on?'true':'false');$('cskState').textContent=cd.master===false?'CSK disabled':(cd.on?'CSK on':'CSK off');c.disabled=cd.master===false}
     $('whoPill').textContent=SON?'Paper account, his own stats':L('Paper account','Cuenta de práctica, tus propios resultados');
     if(!GUEST){var KL={tTotal:'Manual book today',tOpen:'Manual open now',tReal:'Manual closed today'};Object.keys(KL).forEach(function(i){$(i).parentNode.querySelector('.k').textContent=KL[i]});document.querySelector('.goals .gl').textContent='Manual goal';$('allDay').textContent='All books today, realized: '+money(S.dayAll||0,true)+' (Sweep, ORB, ORBN, X9, FP, CSK, CDR, auto and manual). The tiles above are the manual book only.'}
@@ -1459,7 +1488,7 @@ body.v3.b2 #bookBox .ft{flex:none}
     /* James 2026-12-10: "build a full card for all 'live' bots. anything we have paused or retired put just in a list at the bottom". A card for every book the server says is live (B.roster); paused and retired books only in the list below the cards. Today's numbers; the all-days average only where a history series already exists (AUTO v1a, ORB15). */
     var R=B.roster||[],live={},idle=[];R.forEach(function(r){if(r.s==='live')live[r.k]=1;else idle.push(r)});
     var SV=S.sscv||{},sx=function(s){return s?{pnl:+s.pnl||0,n:(s.closed||[]).length,wins:(s.closed||[]).filter(function(t){return t.pnl>0}).length,open:(s.open||[]).length,note:s.state||''}:null};
-    [['t3V','v1a','AUTO v1a',B.v1a,{hist:H&&H.auto1a,after:'t3A'}],['t3V2','v2','AUTO v2',B.v2,{after:'t3V'}],['t3V3','v3','AUTO v3',B.v3,{after:'t3V2'}],['t3GS','gsw','Gamma switch',B.gsw,{after:'t3V3'}],['t3AM','am9','9AM',B.am9,{after:'t3GS'}],['t3EX','exh','Exhaustion',B.exh,{after:'t3AM'}],['t3CR','cry','Crypto 4h',B.cry,{after:'t3EX'}],
+    [['t3V','v1a','AUTO v1a',B.v1a,{hist:H&&H.auto1a,after:'t3A'}],['t3V2','v2','AUTO v2',B.v2,{after:'t3V'}],['t3V3','v3','AUTO v3',B.v3,{after:'t3V2'}],['t3GS','gsw','Gamma switch',B.gsw,{after:'t3V3'}],['t3AM','am9','9AM',B.am9,{after:'t3GS'}],['t3EX','exh','Exhaustion',B.exh,{after:'t3AM'}],['t3CR','cry','Crypto 4h',B.cry,{after:'t3EX'}],['t3CD','crd','Crypto dip 1h',B.crd,{after:'t3CR'}],
       ['t3O','orb','ORB15',B.orb,{hist:H&&H.orb}],['t3O2','orb2','ORB15-2',B.orb2,{after:'t3O'}],['t3OC','ocs','ORB credit spread',B.ocs,{after:'t3O2'}],['t3GP','gpf','Gamma pin fly',B.gpf,{after:'t3OC'}],['t3GD','gfd','Gamma Fade',B.gfd,{after:'t3O2'}],['t3ON','orbn','ORBN',B.orbn,{after:'t3GD'}],['t3X9','x9','X9',B.x9,{after:'t3ON'}],['t3FP','fp','FP',B.fp,{after:'t3X9'}],
       ['t3S2','ssc2','SPY scalper v2',sx(SV.ssc2),{after:'t3S'}],['t3S3','ssc3','SPY scalper v3',sx(SV.ssc3),{after:'t3S2'}],['t3S3Q','ssc3q','QQQ scalper v3',sx(SV.ssc3q),{after:'t3S3'}]].forEach(function(c){
       if(live[c[1]])bCard(c[0],c[2],c[3],c[4]);else{var e=$(c[0]);if(e&&e.parentNode)e.parentNode.removeChild(e)}});

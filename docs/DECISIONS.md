@@ -775,3 +775,6 @@ Long-only 4-hour breakout on BTC/USD and ETH/USD, simulated fills at the live Al
 
 ## 2026-12-12 - Crypto 4h book now places REAL Alpaca PAPER orders (James: "real alpaca paper orders. make sure these trades show up on the trade deck in open trades and the score board cards. make a separate scoreboard at the top next to 'bots' called crypto")
 Market orders to the paper account through apTrade (paper base hard-coded), journal books actual fills. Open crypto positions listed in the deck's Open trades with a Close button; Crypto tile in the header beside Bots; Emergency stop and Resume buttons on the Crypto card. Still no edge shown (docs/crypto-spec.md).
+
+## 2026-12-12 - Crypto dip 1h book (CRD) built as a second crypto book (James: "build the dip buying ... show me the $ after fees so there is no deception ... we will start with a negative baseline ... keep the 4 hour book as is but build this 2nd book")
+Buy a 1% drop over an hour on BTC (5-min bars) and ETH (15-min bars), sell an hour later, 2% disaster stop, real Alpaca PAPER orders, $5 risk a trade. Gross edge measured at +0.04% to +0.12% per trade versus a 0.60% fee, so it is expected to lose; it exists to show the fee drag in real numbers and as a base to improve. Scoreboard shows net after fees, fees and gross. 4-hour book untouched. Details: docs/crypto-spec.md.

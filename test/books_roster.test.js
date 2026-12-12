@@ -4,7 +4,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path'), vm = require('vm');
 const HTML = fs.readFileSync(path.join(__dirname, '..', 'public', 'deck.html'), 'utf8'), SRV = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), tests = [], t = (n, f) => tests.push([n, f]);
 function cut(src, name) { const i = src.indexOf('function ' + name + '('); assert.ok(i >= 0, name); let d = 0; for (let k = src.indexOf('{', i); k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}') { d--; if (d === 0) return src.slice(i, k + 1); } } throw new Error('unbalanced ' + name); }
-const roster = o => { o = Object.assign({ AUTO_ON: true, BOOK_ON: true, GFD_ON: true, AM9_ON: true, EXH_ON: true, CRY_ON: true, ORB_ON: true, ORBN_ON: false, ORB2_ON: true, OCS_ON: true, GPF_ON: true, CSK_ON: true, CDR_ON: true, X9_ON: false, FP_ON: false, WHEEL2_CSP_ON: false, gswState: null, P: {}, SSCP: {}, SSCP2: {}, SSCP3: {}, SSCP3Q: {} }, o); return JSON.parse(JSON.stringify(vm.runInNewContext(cut(SRV, 'rosterOut') + '\nrosterOut()', o))); };
+const roster = o => { o = Object.assign({ AUTO_ON: true, BOOK_ON: true, GFD_ON: true, AM9_ON: true, EXH_ON: true, CRY_ON: true, CRD_ON: true, ORB_ON: true, ORBN_ON: false, ORB2_ON: true, OCS_ON: true, GPF_ON: true, CSK_ON: true, CDR_ON: true, X9_ON: false, FP_ON: false, WHEEL2_CSP_ON: false, gswState: null, P: {}, SSCP: {}, SSCP2: {}, SSCP3: {}, SSCP3Q: {} }, o); return JSON.parse(JSON.stringify(vm.runInNewContext(cut(SRV, 'rosterOut') + '\nrosterOut()', o))); };
 const by = r => Object.fromEntries(r.map(x => [x.k, x]));
 t('roster: live books get no reason; paused ones say why; FP is retired; static retired entries are always listed', () => {
   const r = by(roster({}));
@@ -45,7 +45,7 @@ t('page: paused and retired books get no card, only a list line with the word an
 /* James 2026-12-10: the ORB15 card showed $0 while its open trade was up $195: the card's headline is closed + open now */
 t('payload: each book carries openPl = (bid - entry ask) x 100 x contracts for priced open trades, and how many have no price', () => {
   const r = { orbk: { open: [{ qty: 1, entryAsk: 2.34, live: { bid: 4.29 } }, { qty: 5, entryAsk: 1, live: { bid: 1.1 } }, { qty: 1, entryAsk: 1 }], trades: [], pnl: 0 }, orb2k: { open: [], trades: [{ pnl: 248 }], pnl: 248 } };
-  const ctx = { BOOK: { feedAge: () => 1 }, BOOK_ON: true, BOOK_FEED_KEY: 'x', rosterOut: () => [], cryBook: () => ({ pnl: 0, openPl: 0, unp: 0, n: 0, wins: 0, open: 0, note: '' }), gswState: null, P: {}, r }, b = JSON.parse(JSON.stringify(vm.runInNewContext(cut(SRV, 'bookOut') + '\nbookOut(r)', ctx)));
+  const ctx = { BOOK: { feedAge: () => 1 }, BOOK_ON: true, BOOK_FEED_KEY: 'x', rosterOut: () => [], cryBook: () => ({ pnl: 0, openPl: 0, unp: 0, n: 0, wins: 0, open: 0, note: '' }), crdBook: () => ({ pnl: 0, openPl: 0, unp: 0, n: 0, wins: 0, open: 0, note: '' }), gswState: null, P: {}, r }, b = JSON.parse(JSON.stringify(vm.runInNewContext(cut(SRV, 'bookOut') + '\nbookOut(r)', ctx)));
   assert.strictEqual(b.orb.openPl, 245); assert.strictEqual(b.orb.unp, 1); assert.strictEqual(b.orb.open, 3); assert.strictEqual(b.orb.pnl, 0); assert.strictEqual(b.orb2.openPl, 0); assert.strictEqual(b.orb2.pnl, 248); assert.strictEqual(b.v2.openPl, 0);
 });
 t('page: the card headline is closed + open, the row says both, a book with nothing open reads as before', () => {

@@ -27,7 +27,7 @@ t('page card: totals, open, closed, win rate, model line, open-trade line; no pa
   assert.strictEqual(page({}).orb2Score.style.display, 'none');
 });
 t('wiring: James-only payload, card markup, call on the James-only branch, Books-page card, no order or save code in either function', () => {
-  assert.ok(/if\(!GUEST\)\{autoScore\(\);cskScore\(\);orbScore\(\);orb2Score\(\);gfdScore\(\);exhScore\(\);cryScore\(\);auto2Score\(\);runTotals\(\)\}/.test(HTML)); assert.ok(/id="orb2Score"/.test(HTML) && ['o2Total', 'o2Open', 'o2Real', 'o2Win', 'o2Models', 'o2List', 'o2State'].every(i => HTML.includes('id="' + i + '"')));
+  assert.ok(/if\(!GUEST\)\{autoScore\(\);cskScore\(\);orbScore\(\);orb2Score\(\);gfdScore\(\);exhScore\(\);cryScore\(\);crdScore\(\);auto2Score\(\);runTotals\(\)\}/.test(HTML)); assert.ok(/id="orb2Score"/.test(HTML) && ['o2Total', 'o2Open', 'o2Real', 'o2Win', 'o2Models', 'o2List', 'o2State'].every(i => HTML.includes('id="' + i + '"')));
   assert.ok(/if \(!cfg\.guest\) \{[^\n]*out\.orb2 = orb2Out\(r\)/.test(SRV)); assert.ok(/\['t3O2','orb2','ORB15-2',B\.orb2/.test(HTML)); assert.ok(/orb2: one\('orb2k'\)/.test(SRV));
   for (const f of [cut(SRV, 'orb2Out'), cut(HTML, 'orb2Score')]) assert.ok(!/saveRec|kset|apTrade|alpacaBuy|alpacaSell|\.push\(|closePaper|exitReason|fetch\(/.test(f), 'display only');
 });

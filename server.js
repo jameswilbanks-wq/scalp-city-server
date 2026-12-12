@@ -22,6 +22,7 @@ const AutoLive = require('./src/auto_live.js');
 const GammaSwitch = require('./src/gamma_switch.js'); // James 2026-12-08, docs/gamma-switch-proposal.md
 const Am9 = require('./src/am9.js'); // 9AM book (James 2026-12-09), docs/9am-spec-DRAFT.md, study docs/am9-study-spec.md
 const Cry = require('./src/cry.js'); // Crypto 4-hour book (James 2026-12-12), docs/crypto-spec.md
+const Crd = require('./src/crd.js'); // Crypto 1-hour dip book (James 2026-12-12: "build the dip buying ... show me the $ after fees"), docs/crypto-spec.md
 const Exh = require('./src/exh.js'); // Exhaustion book (James 2026-12-11), docs/exhaustion-spec.md
 const BookAuto = require('./src/book_auto.js'); // AUTO v2 and v3 (James 2026-12-08), docs/auto-v2-v3-spec.md
 const MA = require('./src/man_alerts.js'); // James 2026-12-02: "1,2, and 3 can be implimented": display-only warnings on the manual page (late entry, give-back, size); never touches an order; docs/EXPERIMENT_LOG.md 2026-12-02
@@ -500,7 +501,7 @@ function heartbeat() {
       bookErr: { fp: P.fpErr || '', x9: P.x9Err || '', csk: P.cskErr || '', cdr: P.cdrErr || '', wheel2Csp: P.wheel2CspErr || '', orb: P.orbErr || '', orbn: P.orbnErr || '', vt: P.vtErr || '', auto: P.autoErr || '', gfb: (typeof GFBS !== 'undefined' && GFBS) ? GFBS.err() : '', ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.err() : '', ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.err() : '', ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.err() : '', ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.err() : '', autosh: (typeof AUTOSH !== 'undefined' && AUTOSH) ? AUTOSH.err() : '' },
       books: (typeof bookDiag === 'function') ? bookDiag() : null,
       scanBars, day: rec.day || null, trades: (rec.trades || []).length, shut: rec.shut || '',
-      open: { main: !!rec.pos, cry: typeof CRY === 'undefined' ? 0 : (((CRY.state() || {}).open) || []).length, orbk: n('orbk'), orbnk: n('orbnk'), orb2k: n('orb2k'), ocsk: n('ocsk'), gpfk: n('gpfk'), gfdk: n('gfdk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok'), auto1ak: n('auto1ak'), auto2k: n('auto2k'), auto3k: n('auto3k'), gswk: n('gswk'), am9k: n('am9k'), exhk: n('exhk'), ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.open() : 0, ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.open() : 0, ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.open() : 0, ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.open() : 0 } });
+      open: { main: !!rec.pos, cry: typeof CRY === 'undefined' ? 0 : (((CRY.state() || {}).open) || []).length, crd: typeof CRD === 'undefined' ? 0 : (((CRD.state() || {}).open) || []).length, orbk: n('orbk'), orbnk: n('orbnk'), orb2k: n('orb2k'), ocsk: n('ocsk'), gpfk: n('gpfk'), gfdk: n('gfdk'), csk: n('csk'), x9k: n('x9k'), fpk: n('fpk'), cdrk: n('cdrk'), mank: n('mank'), sonk: n('sonk'), gfk: n('gfk'), autok: n('autok'), auto1ak: n('auto1ak'), auto2k: n('auto2k'), auto3k: n('auto3k'), gswk: n('gswk'), am9k: n('am9k'), exhk: n('exhk'), ssc: (typeof SSCP !== 'undefined' && SSCP) ? SSCP.open() : 0, ssc2: (typeof SSCP2 !== 'undefined' && SSCP2) ? SSCP2.open() : 0, ssc3: (typeof SSCP3 !== 'undefined' && SSCP3) ? SSCP3.open() : 0, ssc3q: (typeof SSCP3Q !== 'undefined' && SSCP3Q) ? SSCP3Q.open() : 0 } });
   } catch (e) { slog('heartbeat_error', { e: String((e && e.message) || e).slice(0, 100) }); }
 }
 
@@ -2133,6 +2134,29 @@ async function cryLoop() { // 20 s, 24/7
   if (cryBusy || !CRY_ON) return; cryBusy = true;
   try { await cryQuotes(); await CRY.tick(); cryErr = ''; } catch (e) { cryErr = String(e && e.message || e).slice(0, 120); } finally { cryBusy = false; }
 }
+/* CRYPTO DIP BOOK (CRD; James 2026-12-12: "why don't you build the dip buying ... show me the $ after fees so there is no deception ... we will start with a negative baseline"; src/crd.js, docs/crypto-spec.md). PAPER. Real orders in the Alpaca PAPER account through the same paper-only cryOrder as the 4-hour book (CRY_REAL_ORDERS=0 simulates). State in kv `crd`. CRD=0 turns it off. */
+const CRD_ON = process.env.CRD !== '0';
+const crdCache = { bars: {}, savedAt: 0, sig: '' };
+let crdErr = '', crdBusy = false;
+async function crdBars(sym) { // closed 5-minute (BTC) or 15-minute (ETH) bars of the last 3 hours, oldest first; follows Alpaca's page token
+  const c = crdCache.bars[sym], now = Date.now(); if (c && now - c.t < 20000) return c.v;
+  const raw = []; let tok = '';
+  for (let pg = 0; pg < 6; pg++) {
+    const j = await ap('/v1beta3/crypto/us/bars', Object.assign({ symbols: sym, timeframe: Crd.K.BARS[sym] + 'Min', start: new Date(now - 3 * 3600e3).toISOString(), limit: 1000, sort: 'asc' }, tok ? { page_token: tok } : {}));
+    raw.push(...((j.bars || {})[sym] || [])); tok = j.next_page_token || ''; if (!tok) break;
+  }
+  const bm = Crd.barMs(sym), v = raw.map(b => ({ t: Date.parse(b.t), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v })).filter(b => b.t + bm <= now);
+  crdCache.bars[sym] = { t: now, v }; return v;
+}
+const CRD = Crd.create(Object.assign({ now: () => Date.now(), load: () => kget('crd'), bars: sym => crdBars(sym), quote: sym => cryCache.q.v[sym] || null, logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e),
+  blocked: sym => ((CRY.state() || {}).open || []).some(p => p.sym === sym) ? 'the 4-hour crypto book holds ' + sym : null, // one book per coin at a time: Alpaca nets positions per coin
+  save: async st => { const sig = JSON.stringify([st.open.length, st.trades.length, st.halted, st.seen, st.notes.length, st.open.map(p => p.manual || p.exiting || '')]), now = Date.now();
+    if (sig !== crdCache.sig || now - crdCache.savedAt >= 300000) { await kset('crd', st); crdCache.sig = sig; crdCache.savedAt = now; } } },
+  CRY_REAL ? { buy: async (sym, qty, cid) => { const o = await cryOrder(sym, 'buy', qty, cid); if (o.filled > 0) { try { const p = await apTrade('GET', '/v2/positions/' + sym.replace('/', '')); o.held = Math.min(o.filled, +p.qty); } catch (e) { /* held falls back to filled */ } } return o; }, sell: (sym, qty, cid) => cryOrder(sym, 'sell', qty, cid) } : {}));
+async function crdLoop() { // 20 s, 24/7
+  if (crdBusy || !CRD_ON) return; crdBusy = true;
+  try { await cryQuotes(); await CRD.tick(); crdErr = ''; } catch (e) { crdErr = String(e && e.message || e).slice(0, 120); } finally { crdBusy = false; }
+}
 /* 9AM BOOK (James 2026-12-09: "build this strategy out for us to create a new book called 9am"; docs/9am-spec-DRAFT.md). PAPER, SIMULATED FILLS, journal r.am9k. Not in the correlation cap (James: no). AM9=0 turns it off. */
 const AM9_ON = process.env.AM9 !== '0';
 const AM9 = Am9.create({ now: () => Date.now(), rec: () => P.rec, save: () => saveRec(), logSignal: (a, b, c, d, e) => logSignal(a, b, c, d, e), minOf: ms => Engine.et(ms).min,
@@ -2163,7 +2187,7 @@ function rosterOut() {
     ['gsw', 'Gamma switch', BOOK_ON && !gp, gp ? 'paused by its own rule: ' + gp : 'switched off on the server'], ['gfd', 'Gamma Fade', GFD_ON && !fp, fp ? 'paused by its own rule: ' + fp : 'switched off (GFD_ON=0)'], ['am9', '9AM', AM9_ON, 'switched off on the server (AM9=0)'], ['exh', 'Exhaustion', EXH_ON, 'switched off on the server (EXH=0)'],
     ['orb', 'ORB15', ORB_ON, 'paused (ORB_ON=0). It was paused 2026-11-24 and resumed 2026-12-07'], ['orbn', 'ORBN', ORBN_ON, 'paused by James 2026-11-24 (ORB15 on the next-expiry option)'], ['orb2', 'ORB15-2', ORB2_ON, 'switched off (ORB2_ON=0)'], ['ocs', 'ORB credit spread', OCS_ON, 'switched off (OCS_ON=0)'], ['gpf', 'Gamma pin fly', GPF_ON, 'switched off (GPF_ON=0)'],
     ['csk', 'CSK', CSK_ON, 'switched off on the server (CSK_ON=0)'], ['cdr', 'Iron condor (CDR)', CDR_ON, 'switched off on the server (CDR_ON=0)'], ['x9', 'X9', X9_ON, 'paused by James 2026-11-24 (EMA9 x VWAP crossover)'],
-    ['ssc', 'SPY scalper', sc(typeof SSCP !== 'undefined' && SSCP), 'switched off (SPYSCALP=0)'], ['ssc2', 'SPY scalper v2', sc(typeof SSCP2 !== 'undefined' && SSCP2), 'switched off (SPYSCALP2=0)'], ['ssc3', 'SPY scalper v3', sc(typeof SSCP3 !== 'undefined' && SSCP3), 'switched off (SPYSCALP3=0)'], ['ssc3q', 'QQQ scalper v3', sc(typeof SSCP3Q !== 'undefined' && SSCP3Q), 'switched off (SPYSCALP3=0)'], ['cry', 'Crypto 4h', CRY_ON, 'switched off (CRY=0)']];
+    ['ssc', 'SPY scalper', sc(typeof SSCP !== 'undefined' && SSCP), 'switched off (SPYSCALP=0)'], ['ssc2', 'SPY scalper v2', sc(typeof SSCP2 !== 'undefined' && SSCP2), 'switched off (SPYSCALP2=0)'], ['ssc3', 'SPY scalper v3', sc(typeof SSCP3 !== 'undefined' && SSCP3), 'switched off (SPYSCALP3=0)'], ['ssc3q', 'QQQ scalper v3', sc(typeof SSCP3Q !== 'undefined' && SSCP3Q), 'switched off (SPYSCALP3=0)'], ['cry', 'Crypto 4h', CRY_ON, 'switched off (CRY=0)'], ['crd', 'Crypto dip 1h', CRD_ON, 'switched off (CRD=0)']];
   const out = R.map(([k, n, on, why]) => ({ k, n, s: on ? 'live' : 'paused', why: on ? '' : why }));
   const fpi = FP_ON ? null : { k: 'fp', n: 'FP (fair pricing)', s: 'retired', why: 'retired 2026-11-18: the reversion leg kept losing in a sustained downtrend; study bt26 found a structural negative edge' };
   if (fpi) out.push(fpi); else out.push({ k: 'fp', n: 'FP (fair pricing)', s: 'live', why: '' });
@@ -2174,7 +2198,7 @@ function rosterOut() {
 function bookOut(r) { // James's page only (display)
   const one = key => { const k = (r && r[key]) || { open: [], trades: [], pnl: 0 }; const priced = p => !!(p.live && Number.isFinite(p.live.bid)); // openPl (2026-12-10): the open trades' P&L now, (bid - entry ask) x 100 x contracts, so the Books card shows closed + open like the other cards (James: ORB15 showed $0 while its trade was up $195)
     return { pnl: k.pnl || 0, openPl: Math.round(k.open.filter(priced).reduce((a, p) => a + (p.live.bid - p.entryAsk) * 100 * (p.qty || 1), 0) * 100) / 100, unp: k.open.filter(p => !priced(p)).length, n: k.trades.length, wins: k.trades.filter(t => t.pnl > 0).length, open: k.open.length, note: ((k.notes || []).slice(-1)[0] || {}).text || '' }; };
-  return { on: BOOK_ON, key: !!BOOK_FEED_KEY, feedAge: BOOK.feedAge(), orb: one('orbk'), orbn: one('orbnk'), orb2: one('orb2k'), ocs: (() => { const o = one('ocsk'), op = ((r && r.ocsk) || { open: [] }).open, pr = op.filter(p => p.live && Number.isFinite(p.live.closeNat)); return Object.assign(o, { openPl: Math.round(pr.reduce((a, p) => a + (p.creditNat - p.live.closeNat) * 100, 0) * 100) / 100, unp: op.length - pr.length }); })(), gpf: (() => { const o = one('gpfk'), op = ((r && r.gpfk) || { open: [] }).open, pr = op.filter(p => p.live && Number.isFinite(p.live.closeNat)); return Object.assign(o, { openPl: Math.round(pr.reduce((a, p) => a + (p.creditNat - p.live.closeNat) * 100, 0) * 100) / 100, unp: op.length - pr.length }); })(), gfd: one('gfdk'), x9: one('x9k'), fp: one('fpk'), v1a: one('auto1ak'), v2: one('auto2k'), v3: one('auto3k'), am9: one('am9k'), exh: one('exhk'), cry: cryBook(), roster: rosterOut(), gsw: Object.assign(one('gswk'), { total: gswState ? gswState.pnl : null, paused: gswState ? gswState.paused : '' }), err: P.bookErr || '' };
+  return { on: BOOK_ON, key: !!BOOK_FEED_KEY, feedAge: BOOK.feedAge(), orb: one('orbk'), orbn: one('orbnk'), orb2: one('orb2k'), ocs: (() => { const o = one('ocsk'), op = ((r && r.ocsk) || { open: [] }).open, pr = op.filter(p => p.live && Number.isFinite(p.live.closeNat)); return Object.assign(o, { openPl: Math.round(pr.reduce((a, p) => a + (p.creditNat - p.live.closeNat) * 100, 0) * 100) / 100, unp: op.length - pr.length }); })(), gpf: (() => { const o = one('gpfk'), op = ((r && r.gpfk) || { open: [] }).open, pr = op.filter(p => p.live && Number.isFinite(p.live.closeNat)); return Object.assign(o, { openPl: Math.round(pr.reduce((a, p) => a + (p.creditNat - p.live.closeNat) * 100, 0) * 100) / 100, unp: op.length - pr.length }); })(), gfd: one('gfdk'), x9: one('x9k'), fp: one('fpk'), v1a: one('auto1ak'), v2: one('auto2k'), v3: one('auto3k'), am9: one('am9k'), exh: one('exhk'), cry: cryBook(), crd: crdBook(), roster: rosterOut(), gsw: Object.assign(one('gswk'), { total: gswState ? gswState.pnl : null, paused: gswState ? gswState.paused : '' }), err: P.bookErr || '' };
 }
 /* AUTO off-hours (James 2026-12-07, extended-hours options on SPY/QQQ): the early session 7:30-9:25 ET (entries, separate early board from extended-hours bars) and 9:25-9:30 / 16:00-16:15 (exits only). Weekdays only; a holiday has no calendar row, so autoCloseMin() is null and there is no entry. Nothing else in the tick is touched. */
 const wkdayET = ms => !['Sat', 'Sun'].includes(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(new Date(ms)));
@@ -2846,6 +2870,9 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname.startsWith('/api/real')) return send(res, 403, { ok: false, error: 'real trading is not enabled in this build' });
     if (req.method === 'POST' && u.pathname === '/api/closebook') { const sy = (u.searchParams.get('sym') || '').toUpperCase(); if (!/^[A-Z.]{1,6}$/.test(sy)) return send(res, 400, { ok: false, error: 'bad symbol' }); return send(res, 200, await manualCloseBook(u.searchParams.get('book') || '', sy, u.searchParams.get('t0') || '', u.searchParams.get('n'))); }
     if (req.method === 'POST' && u.pathname === '/api/cryclose') { const sy = u.searchParams.get('sym') || ''; return send(res, 200, await CRY.manualClose(Cry.SYMS.includes(sy) ? sy : '')); } // James's key only, like the other deck buttons; closes at market in the Alpaca PAPER account at the next check
+    if (req.method === 'POST' && u.pathname === '/api/crdclose') { const sy = u.searchParams.get('sym') || ''; return send(res, 200, await CRD.manualClose(Crd.SYMS.includes(sy) ? sy : '')); }
+    if (req.method === 'POST' && u.pathname === '/api/crdstop') return send(res, 200, await CRD.halt('emergency stop (deck button)'));
+    if (req.method === 'POST' && u.pathname === '/api/crdstart') return send(res, 200, await CRD.resume());
     if (req.method === 'POST' && u.pathname === '/api/crystop') return send(res, 200, await CRY.halt('emergency stop (deck button)'));
     if (req.method === 'POST' && u.pathname === '/api/crystart') return send(res, 200, await CRY.resume());
     if (req.method === 'POST' && u.pathname === '/api/cskday') { const on = u.searchParams.get('on'); if (on !== '1' && on !== '0') return send(res, 400, { ok: false, error: 'on must be 1 or 0' }); if (!P.rec) return send(res, 503, { ok: false, error: 'no record for today yet' }); P.rec.cskOff = on === '0'; try { saveRec(); } catch (e) { slog('csk_day_save_error', { e: String((e && e.message) || e).slice(0, 80) }); } slog('csk_day', { on: !P.rec.cskOff }); return send(res, 200, { ok: true, on: !P.rec.cskOff, master: CSK_ON }); }
@@ -2945,6 +2972,20 @@ function cryBook() { // the Books-page card numbers, same shape as bookOut's one
   const s = CRY.state(), op = (s && s.open) || [], tr = (s && s.trades) || [], pl = op.map(cryOpenPl);
   return { pnl: Math.round(tr.reduce((a, t) => a + (+t.pnl || 0), 0) * 100) / 100, openPl: Math.round(pl.reduce((a, x) => a + (x || 0), 0) * 100) / 100, unp: pl.filter(x => x === null).length, n: tr.length, wins: tr.filter(t => t.pnl > 0).length, open: op.length, note: ((s && s.notes || []).slice(-1)[0] || {}).text || '' };
 }
+/* Crypto dip (CRD) scoreboard payload. DISPLAY ONLY. Every $ is NET of fees unless it is named gross; fees are shown separately so nothing is hidden (James 2026-12-12: "show me the $ after fees so there is no deception"). */
+function crdOpenPl(p) { const b = p.live && Number.isFinite(p.live.bid) ? p.live.bid : null; if (b === null) return null; const px = b * (1 - Crd.K.SLIP); return Math.round((p.qty * (px - p.entry) - p.qty * (p.entry + px) * Crd.K.FEE) * 100) / 100; }
+function crdOut() {
+  const s = CRD.state(), now = Date.now(), op = (s && s.open) || [], tr = (s && s.trades) || [], d0 = Crd.day(now), sum = (a, k) => a.reduce((x, t) => x + (+t[k] || 0), 0), r2 = v => Math.round(v * 100) / 100, td = tr.filter(t => Crd.day(t.exitT) === d0);
+  const g = s ? Crd.gate(s, now) : null, state = !CRD_ON ? 'off' : !s ? 'starting' : s.halted ? 'EMERGENCY STOP (' + s.halted + ')' : op.length ? 'in a trade' : g && !/already open/.test(g) ? g : 'watching for a 1% hourly dip';
+  const watch = Crd.SYMS.map(y => s && s.st && s.st[y] ? y + ': ' + String(s.st[y].why).slice(0, 60) : null).filter(Boolean).join('  \u00b7  ');
+  return { on: CRD_ON, halted: !!(s && s.halted), real: CRY_REAL, state, equity: s ? s.equity : Crd.K.START, openPl: r2(op.reduce((a, p) => a + (crdOpenPl(p) || 0), 0)), pnl: r2(sum(tr, 'pnl')), fees: r2(sum(tr, 'fees')), gross: r2(sum(tr, 'gross')), today: r2(sum(td, 'pnl')), todayFees: r2(sum(td, 'fees')), todayN: td.length, watch, taken: op.length + tr.length, rejected: s ? s.rejected.length : 0, err: crdErr,
+    open: op.map(p => ({ sym: p.sym, desc: p.sym + ' ' + p.qty, entry: p.entry, bid: p.live ? p.live.bid : null, pl: crdOpenPl(p), stop: p.stop, t0: p.t0 })),
+    closed: tr.slice(-30).map(t => ({ sym: t.sym, desc: t.sym + ' ' + t.qty, pnl: +t.pnl || 0, fees: +t.fees || 0, gross: +t.gross || 0, reason: t.reason || '', exitT: t.exitT || null })) };
+}
+function crdBook() { // the Books-page card numbers, same shape as bookOut's one(); pnl is net of fees
+  const s = CRD.state(), op = (s && s.open) || [], tr = (s && s.trades) || [], pl = op.map(crdOpenPl);
+  return { pnl: Math.round(tr.reduce((a, t) => a + (+t.pnl || 0), 0) * 100) / 100, openPl: Math.round(pl.reduce((a, x) => a + (x || 0), 0) * 100) / 100, unp: pl.filter(x => x === null).length, n: tr.length, wins: tr.filter(t => t.pnl > 0).length, open: op.length, note: ((s && s.notes || []).slice(-1)[0] || {}).text || '' };
+}
 /* Exhaustion (EXH) scoreboard payload. DISPLAY ONLY: reads r.exhk, never writes. P&L is (bid - entry ask) x 100 per contract. */
 function exhOut(r) {
   const k = (r && r.exhk) || { open: [], trades: [], pnl: 0, st: {} }, e = nowET(), op = k.open || [], tr = k.trades || [], leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P'), st = k.st || {};
@@ -2977,6 +3018,7 @@ function deckOthers(r) { // every open position of the OTHER books, so the deck 
   OTHER_BOOKS.forEach(([bk, lb, key]) => ((r[key] && r[key].open) || []).forEach(p => o.push({ book: bk, label: lb, sym: p.sym, desc: leg(p) + ((p.qty || 1) > 1 ? ' x' + p.qty : ''), qty: p.qty || 1, t0: p.t0, entry: p.entryAsk, bid: p.live && p.live.bid }))); // qty added 2026-12-05 (display only): ORB is 5 contracts since 2026-12-04, so the P&L shown must be times qty
   ((r.csk && r.csk.open) || []).forEach(p => o.push({ book: 'csk', label: 'CSK', sym: p.sym, desc: p.sym + ' call spread ' + p.ks + '/' + p.kl, t0: p.t0, pl: p.live && Number.isFinite(p.live.closeNat) && Number.isFinite(p.creditNat) ? Math.round((p.creditNat - p.live.closeNat) * 10000) / 100 : null, plAt: (p.live && p.live.t) || null })); // pl: same sum cskClose journals if bought back now at the natural price
   ((r.cdrk && r.cdrk.open) || []).forEach(p => o.push({ book: 'cdr', label: 'CDR', sym: p.sym, desc: p.sym + ' condor', t0: p.t0 }));
+  ((CRD.state() || {}).open || []).forEach(p => o.push({ book: 'crd', label: 'Crypto dip', sym: p.sym, desc: p.sym + ' ' + p.qty + (p.real ? '' : ' (simulated)') + (p.exiting ? ' (selling)' : ''), qty: 1, t0: p.t0, pl: crdOpenPl(p), plAt: (p.live && p.live.t) || null })); // 24/7 book; P&L net of fees as if sold now at the bid
   ((CRY.state() || {}).open || []).forEach(p => o.push({ book: 'cry', label: 'Crypto 4h', sym: p.sym, desc: p.sym + ' ' + p.qty + (p.real ? '' : ' (simulated)') + (p.exiting ? ' (selling)' : ''), qty: 1, t0: p.t0, pl: cryOpenPl(p), plAt: (p.live && p.live.t) || null })); // 24/7 book; P&L net of fees as if sold now at the bid
   return o;
 }
@@ -3010,7 +3052,7 @@ function deckOut(cfg) { // one light payload per page poll (today only); history
   if (!cfg.guest) out.bpx = Object.fromEntries(Object.entries(P.bookPx || {}).filter(([, v]) => Date.now() - v.t < 15000)); // live-book mid, James only
   if (!cfg.guest) out.prePx = P.prePx || {}; // gamma strip before the open; James only, same data terms as lpx
   if (!cfg.guest) out.nextSess = P.nextSess || null; // the next trading day, for the "Hold overnight" label
-  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.closedOthers = deckClosedOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.orb2 = orb2Out(r); out.ocs = ocsOut(r); out.gpf = gpfOut(r); out.gfd = gfdOut(r); out.exh = exhOut(r); out.cry = cryOut(); out.auto2 = auto2Out(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.sscv = { ssc2: sscOut(SSCP2), ssc3: sscOut(SSCP3), ssc3q: sscOut(SSCP3Q) }; out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'orb2k', 'ocsk', 'gpfk', 'gfdk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
+  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.closedOthers = deckClosedOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.orb2 = orb2Out(r); out.ocs = ocsOut(r); out.gpf = gpfOut(r); out.gfd = gfdOut(r); out.exh = exhOut(r); out.cry = cryOut(); out.crd = crdOut(); out.auto2 = auto2Out(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.sscv = { ssc2: sscOut(SSCP2), ssc3: sscOut(SSCP3), ssc3q: sscOut(SSCP3Q) }; out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'orb2k', 'ocsk', 'gpfk', 'gfdk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
   if (!cfg.guest) out.ords = ((r && r.mank && r.mank.orders) || []).map(o => ({ id: o.id, sym: o.sym, type: o.pk.type, strike: o.pk.strike, qty: o.qty, limit: o.limit, t: o.t, st: o.st, fillPx: o.fillPx || null, why: o.why || '', bid: o.lb, ask: o.la })); // James's limit buys today, display only
   if (!cfg.guest) { out.al = manAlertsSafe(r && r.mank); } // display only: the manual-trade alerts for the top board
   return out;
@@ -3116,6 +3158,7 @@ if (BOOK_ON) setInterval(() => { bookLoop(); }, 2000);
 if (AM9_ON) setInterval(() => { am9Loop(); }, 2000);
 if (EXH_ON) setInterval(() => { exhLoop(); }, 2000);
 if (CRY_ON) { setInterval(() => { cryLoop(); }, 20000); setTimeout(() => { cryLoop(); }, 8000); } // crypto book, 24/7
+if (CRD_ON) { setInterval(() => { crdLoop(); }, 20000); setTimeout(() => { crdLoop(); }, 14000); } // crypto dip book, 24/7
   if (ORB_FAST_MS > 0) setInterval(() => { fastOrb(); }, Math.max(2000, ORB_FAST_MS));
   setInterval(() => { if (!S.connected && !S.connecting && !S.needsLogin) connect(); }, 60000);
   server.listen(PORT, () => console.log('listening on ' + PORT + ' paper mode, running=' + P.ctl.running));
