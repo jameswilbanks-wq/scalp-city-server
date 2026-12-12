@@ -488,3 +488,13 @@ Spec docs/auto-entry-study-spec.md (FROZEN 2026-12-11, James "3. freeze it", the
 
 ## 2026-12-11 - CSK down-day analysis (read-only, from saved bt43 rows; no live change)
 James: "figure out a highly intelligent plan to limit the down days". Re-scored the live 11:00 rule on 670 sessions: +$5.41 a day, 27% losing days, worst -$310; SPY and QQQ lose together 85% of the time; the morning move on the 14 worst days was between -0.7% and +0.9% (not visible at 11:00); losses do not cluster (28% after a $100 loss vs 27%). All earlier filters and stops (bt35, bt43) failed. Proposed next steps (slot-2 study, hedge check, real-cost check) are in docs/csk-down-days-plan-2026-12-11.md and need his yes. No variant of a new rule was run.
+
+## 2026-12-12 - bt73 CSK slot-2 (12:30) study: no forward-paper candidate (read-only; no live change)
+Finished 2026-12-12 00:24 UTC, 689 sessions each for SPY and QQQ (2024-03-01 to 2026-12-10), 0 errors. Control (slot 1 alone) reproduced bt35 M3 exactly in all four cells (QQQ/SPY, train/lock), so the results are usable. Judged at $0.01 per leg per fill with a $0.03 stress; stops fill at the triggering bar value (optimistic).
+- Both symbols, all days, per day: S0 (slot 1 and slot 2 as is) avg $12.10, worst day -$638.5; S6 (slot 1 only) avg $6.18, worst day -$309.5. Slot 2 roughly doubles the average and doubles the worst day. S1 to S5 (the slot-2 filters) avg between $11.26 and $12.22 and worst day -$527 to -$638.5.
+- Verdict from the frozen rule: no forward-paper candidate for SPY and none for QQQ. Every filtered variant failed c5 (average per day at $0.03 per leg stays positive); most also failed c1 (avg at least 90% of S0) and c2 (worst-5% better by 15%).
+- Read: slot 2 adds money on this history but also adds the same-size loss on a bad day; no filter tried reduces the bad days without giving up the gain. 689 sessions, hypothetical, before real fills.
+
+## 2026-12-12 - CSK real-cost check (read-only; from the paper journal and Moomoo's published fee page)
+See docs/csk-real-cost-check-2026-12-12.md. Entry cost of the paper fills is about $2.4 a spread against the mid, in line with the backtest's $0.01 per leg; stop exits cost much more (average $8.40 against the mid, worst $34.50). Moomoo US option commission is listed as $0 with about $0.037 a contract in regulatory fees. No rule changed.
+
