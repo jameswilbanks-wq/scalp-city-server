@@ -5,8 +5,8 @@
    analyze(bars) is a pure function: it reads COMPLETED 1-minute bars { min, o, h, l, c, v } of one ET day in order, groups them into 5 minute bars, and never looks ahead. */
 'use strict';
 const K = Object.freeze({
-  BAR: 5, OPEN: 570, FIRST_END: 615, LAST_SETUP: 870, LAST_ENTRY: 900, EXIT: 930, EMA_N: 9, RUN_N: 8, RUN_MIN: 6, WICK: 0.5, VOL_MULT: 1.5,
-  STRETCH_VWAP: 0.003, STRETCH_EMA: 0.0015, TICK: 0.01, STOP_BUF: 0.01, STOP_MAX: 0.003, MIN_RR: 1.5, ENTRY_MIN: 15, CHASE: 0.25,
+  BAR: 5, OPEN: 570, FIRST_END: 615, LAST_SETUP: 870, LAST_ENTRY: 900, EXIT: 930, EMA_N: 9, RUN_N: 8, RUN_MIN: 5, WICK: 0.3, VOL_MULT: 1,
+  STRETCH_VWAP: 0.0015, STRETCH_EMA: 0.00075, TICK: 0.01, STOP_BUF: 0.01, STOP_MAX: 0.003, MIN_RR: 1.5, ENTRY_MIN: 15, CHASE: 0.25,
   ITM: 1, SPREAD: 0.02, FILL_MS: 10000, FRESH_MS: 15000, STALE_MS: 180000, PX_MS: 20000, PSTOP: 0.35, MAX_DAY: 2, LOSS: -150
 });
 const SYMS = ['SPY', 'QQQ'];

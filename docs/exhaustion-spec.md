@@ -12,9 +12,9 @@ The creator's name for it is "Exhaustion Mean Theory" (EMT). The full 5-step che
 
 ## As built (every number is OUR choice, marked P, because the reels state none)
 Code `src/exh.js` (pure `analyze`, same file runs the paper book), journal `r.exhk`, env `EXH=0` turns it off, SPY and QQQ, paper only, simulated fills, no broker order. 1-minute bars are grouped into completed 5 minute bars with the session VWAP (volume weighted from 09:30) and the 9 EMA (seed = average of the first 9 closes).
-- Run (P): at least 6 of the 8 bars before X closed in the run direction, and the bar before X closed on the far side of BOTH the 9 EMA and the VWAP.
-- Stretch (P): X's extreme is at least 0.30% from the VWAP and 0.15% from the 9 EMA.
-- Exhaustion candle X (P): wick on the far side at least 50% of its range; volume at least 1.5x the average of the 8 bars before it. No volume data = no trade.
+- Run (P): at least 5 of the 8 bars before X closed in the run direction, and the bar before X closed on the far side of BOTH the 9 EMA and the VWAP.
+- Stretch (P): X's extreme is at least 0.15% from the VWAP and 0.075% from the 9 EMA.
+- Exhaustion candle X (P): wick on the far side at least 30% of its range; volume at least 1x the average of the 8 bars before it. No volume data = no trade.
 - Entry: on the break of X's low (short, buy a put) or high (long, buy a call), within 15 minutes after X completes, at most 25% of the stop distance past the edge (no chasing), and not already past the stop or the target.
 - Stop (P): 1 cent past X's extreme (checked on the underlying); the stop distance must be at most 0.30% of price. Target (P): the VWAP at X; reward over risk at least 1.5.
 - Window (P): X completes from 10:15 to 14:35 ET, entries until 15:00, flat at 15:30. One trade per symbol per day, 2 a day, daily loss stop -$150 (the 9AM book's numbers).
@@ -23,3 +23,6 @@ Not in the SPY+QQQ correlation cap. Scoreboard card on the deck and the Books pa
 
 ## What is NOT known
 Whether any of it works: nothing was backtested and no profit is claimed. Real-bar frequency check (not a result, no P&L): 23 recent sessions of IEX 5 minute bars (2026-11-09 to 12-11), the full rule including the volume spike: a ready setup on 3 SPY sessions and 1 QQQ session, break touched on 2 SPY sessions. Without the volume rule 11 SPY and 9 QQQ sessions had a setup. So expect roughly one trade a week at these settings; that is too few to judge quickly. A setup is also dropped once price trades through its stop before the break (the wick must still be intact). The fourth reel (Dgsdmd-iBUY) only shows a 9 EMA plus VWAP chart setup and a footprint chart; it added no number. The reels' own parameters (run length, stretch size, wick size, volume size, stop and target) are unknown; those in the P list are guesses and need a study before any real money. Judge forward results over all trading days, no conclusion below about 30 trades.
+
+## 2026-12-11 loosened (James: yes)
+The first settings (run 6 of 8, stretch 0.30% / 0.15%, wick 50%, volume 1.5x) fired about once a week: 4 setups in 46 symbol-sessions of real IEX bars. James said that is not how it should be built and approved the loosened set above (volume 1x, wick 30%, stretch halved, run 5 of 8); stop cap and risk/reward minimum unchanged. Same data: 69 setups, a setup on 38 of 46 symbol-days. This counts setups only, not winners; whether they win is unknown and untested.

@@ -59,8 +59,8 @@ t('not a setup: no wick, a short run, or a move too small', () => {
   assert.strictEqual(X.analyze(withNext(day(small))).stage, 'watching', 'under 0.30% from the VWAP');
 });
 t('a pullback is not a reversal: same wick and stretch but no volume spike, so no trade; no volume data at all is no trade', () => {
-  const quiet = run8().concat([[100.82, 101.0, 100.80, 100.82, 1000]]);
-  assert.strictEqual(X.analyze(withNext(day(quiet))).stage, 'watching', 'volume only 1x the run');
+  const quiet = run8().concat([[100.82, 101.0, 100.80, 100.82, 500]]);
+  assert.strictEqual(X.analyze(withNext(day(quiet))).stage, 'watching', 'volume only half the run');
   const noVol = day(spike()).map(b => Object.assign({}, b, { v: 0 })); assert.strictEqual(X.analyze(noVol.concat([{ min: 645, o: 100.8, h: 100.8, l: 100.8, c: 100.8, v: 0 }])).stage, 'watching', 'no volume data');
   assert.strictEqual(X.analyze(withNext(day(quiet)), { VOL_MULT: 0 }).stage, 'ready', 'the study arm without the volume rule');
 });
