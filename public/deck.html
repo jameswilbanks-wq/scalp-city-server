@@ -543,6 +543,15 @@ body.v3.b2 #bookBox .ft{flex:none}
       <div class="af"><div class="k">Pin fly win rate</div><div class="v num" id="gpWin">--</div><div class="s" id="gpWinS">of closed trades</div></div>
       <div class="s" id="gpList" style="grid-column:1/-1"></div>
     </div>
+    <div class="ascore" id="exhScore" role="group" aria-label="Exhaustion scoreboard" style="display:none">
+      <div class="ah"><span class="pill paper">Exhaustion</span><span class="s" id="exState">Off today</span></div>
+      <div class="af"><div class="k">Exhaustion today</div><div class="v num" id="exTotal">$0</div><div class="s">realized + open</div></div>
+      <div class="af"><div class="k">Exhaustion open now</div><div class="v num" id="exOpen">$0</div><div class="s" id="exOpenS">0 positions</div></div>
+      <div class="af"><div class="k">Exhaustion closed today</div><div class="v num" id="exReal">$0</div><div class="s" id="exRealS">0 trades</div></div>
+      <div class="af"><div class="k">Exhaustion win rate</div><div class="v num" id="exWin">--</div><div class="s" id="exWinS">of closed trades</div></div>
+      <div class="s" id="exLv" style="grid-column:1/-1"></div>
+      <div class="s" id="exList" style="grid-column:1/-1"></div>
+    </div>
     <div class="ascore" id="gfdScore" role="group" aria-label="Gamma Fade scoreboard" style="display:none">
       <div class="ah"><span class="pill paper">Gamma Fade</span><span class="s" id="gdState">Off today</span></div>
       <div class="af"><div class="k">Gamma Fade today</div><div class="v num" id="gdTotal">$0</div><div class="s">realized + open</div></div>
@@ -1328,6 +1337,19 @@ body.v3.b2 #bookBox .ft{flex:none}
     $('a2State').textContent=(c.on===false?'Off':c.state)+' · book-rules signals, follows the Auto switch · simulated, before fees';
     $('a2Note').textContent=c.note?'Last note: '+c.note:'';
     $('a2List').textContent=op.map(function(p){return p.desc+': in at $'+(+p.entry).toFixed(2)+', bid '+(p.bid==null?'waiting':'$'+(+p.bid).toFixed(2))+', '+(p.pl==null?'--':money(p.pl,true))}).join('  ||  ')}
+  function exhScore(){
+    var box=$('exhScore'),c=S.exh;if(!c){box.style.display='none';return}box.style.display='';
+    var op=c.open||[],cl=c.closed||[],unp=op.filter(function(p){return p.pl==null}).length;
+    var o=op.reduce(function(s,p){return s+(+p.pl||0)},0),r=cl.reduce(function(s,t){return s+(+t.pnl||0)},0),w=cl.filter(function(t){return t.pnl>0}).length;
+    function set(id,n){var e=$(id);e.textContent=money(n,true);e.className='v num '+cls(n)}
+    set('exTotal',r+o);set('exOpen',o);set('exReal',r);
+    $('exOpenS').textContent=op.length+' position'+(op.length===1?'':'s')+(unp?', '+unp+' waiting for a price':'');
+    $('exRealS').textContent=cl.length+' trade'+(cl.length===1?'':'s');
+    $('exWin').textContent=cl.length?Math.round(w/cl.length*100)+'%':'--';
+    $('exWinS').textContent=cl.length?w+' won, '+(cl.length-w)+' lost':'of closed trades';
+    $('exState').textContent=(c.on===false?'Off':c.state)+' · '+c.qty+' contract per entry, run + wick + volume spike, enters on the break, UNTESTED · simulated, before fees';
+    $('exLv').textContent=c.watch?'Watching: '+c.watch:'';
+    $('exList').textContent=op.map(function(p){return p.desc+': in at $'+(+p.entry).toFixed(2)+', bid '+(p.bid==null?'waiting':'$'+(+p.bid).toFixed(2))+', '+(p.pl==null?'--':money(p.pl,true))+' · stop past the wick, target the VWAP, out by 15:30'}).join('  ||  ')}
   function gfdScore(){
     var box=$('gfdScore'),c=S.gfd;if(!c){box.style.display='none';return}box.style.display='';
     var op=c.open||[],cl=c.closed||[],unp=op.filter(function(p){return p.pl==null}).length;
@@ -1380,7 +1402,7 @@ body.v3.b2 #bookBox .ft{flex:none}
     $('mkt').textContent=S.market?L('Market open','Mercado abierto'):L('Market closed','Mercado cerrado');
     var lp=$('livePill'),fresh=S.tickAt&&Date.now()-S.tickAt<180000;lp.textContent=S.market?(fresh?L('Server scanning','Servidor activo'):L('Server quiet','Servidor sin respuesta')):L('Market closed','Mercado cerrado');lp.style.opacity=S.market&&fresh?1:.6;
     if(!GUEST)autoPaint();
-    if(!GUEST){autoScore();cskScore();orbScore();orb2Score();gfdScore();auto2Score();runTotals()}if(!GUEST)ocsScore();if(!GUEST)gpfScore();try{top3()}catch(e){}try{top5()}catch(e){}
+    if(!GUEST){autoScore();cskScore();orbScore();orb2Score();gfdScore();exhScore();auto2Score();runTotals()}if(!GUEST)ocsScore();if(!GUEST)gpfScore();try{top3()}catch(e){}try{top5()}catch(e){}
     if(!GUEST){$('classic').style.display='flex';$('classic').href='/city?key='+encodeURIComponent(KEY);var c=$('cskOn'),cd=S.cd||{};c.style.display='';c.setAttribute('aria-checked',cd.on?'true':'false');$('cskState').textContent=cd.master===false?'CSK disabled':(cd.on?'CSK on':'CSK off');c.disabled=cd.master===false}
     $('whoPill').textContent=SON?'Paper account, his own stats':L('Paper account','Cuenta de práctica, tus propios resultados');
     if(!GUEST){var KL={tTotal:'Manual book today',tOpen:'Manual open now',tReal:'Manual closed today'};Object.keys(KL).forEach(function(i){$(i).parentNode.querySelector('.k').textContent=KL[i]});document.querySelector('.goals .gl').textContent='Manual goal';$('allDay').textContent='All books today, realized: '+money(S.dayAll||0,true)+' (Sweep, ORB, ORBN, X9, FP, CSK, CDR, auto and manual). The tiles above are the manual book only.'}

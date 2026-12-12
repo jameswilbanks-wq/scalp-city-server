@@ -74,9 +74,12 @@ function analyze(all, opt) {
   const last = src.length ? Math.max(...src.map(b => b.min)) : -1;
   if (last < o.FIRST_END) return { stage: 'wait' };
   const b5 = bars5(src, o), all5 = setups(b5, o), good = all5.filter(x => !x.bad), skipped = all5.filter(x => x.bad);
-  const open = good.filter(x => last <= x.sig.deadline);
+  const inWindow = good.filter(x => last <= x.sig.deadline);
+  /* a setup dies when price trades through its stop (past the wick) after the turn candle completed: the reel enters only on the break, with the wick still intact */
+  const hit = x => src.some(b => b.min >= x.sig.eMin + o.BAR && (x.sig.dir === -1 ? b.h >= x.sig.stop - 1e-9 : b.l <= x.sig.stop + 1e-9));
+  const open = inWindow.filter(x => !hit(x));
   if (open.length) { const x = open[open.length - 1]; return { stage: 'ready', sig: x.sig, n: good.length }; }
-  const why = skipped.length ? skipped[skipped.length - 1].bad : '';
+  const why = inWindow.length ? 'stop hit before the break' : skipped.length ? skipped[skipped.length - 1].bad : '';
   return { stage: last >= o.LAST_ENTRY - 1 ? 'nosetup' : 'watching', why, n: good.length };
 }
 const FINAL = new Set(['nosetup']);

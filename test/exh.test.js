@@ -64,6 +64,13 @@ t('a pullback is not a reversal: same wick and stretch but no volume spike, so n
   const noVol = day(spike()).map(b => Object.assign({}, b, { v: 0 })); assert.strictEqual(X.analyze(noVol.concat([{ min: 645, o: 100.8, h: 100.8, l: 100.8, c: 100.8, v: 0 }])).stage, 'watching', 'no volume data');
   assert.strictEqual(X.analyze(withNext(day(quiet)), { VOL_MULT: 0 }).stage, 'ready', 'the study arm without the volume rule');
 });
+t('a setup is dead once price trades through its stop before the break (the wick was taken out)', () => {
+  const base = withNext(day(spike())); assert.strictEqual(X.analyze(base).stage, 'ready');
+  const hit = base.concat([{ min: 646, o: 100.8, h: 101.01, l: 100.8, c: 100.9, v: 1000 }]); let a = X.analyze(hit);
+  assert.strictEqual(a.stage, 'watching'); assert.strictEqual(a.why, 'stop hit before the break');
+  const near = base.concat([{ min: 646, o: 100.8, h: 101.0, l: 100.8, c: 100.9, v: 1000 }]); assert.strictEqual(X.analyze(near).stage, 'ready', 'touching the wick high is not the stop');
+  a = X.analyze(withNext(flip(day(spike()))).concat([{ min: 646, o: 99.2, h: 99.2, l: 98.99, c: 99.1, v: 1000 }])); assert.strictEqual(a.stage, 'watching', 'long side: the low is taken out');
+});
 t('a setup that fails the stop test is reported with its reason, not traded', () => {
   const wide = run8().concat([[100.85, 101.3, 100.82, 100.85, 3000]]); // wick ok, but the stop would be 0.49% away
   const a = X.analyze(withNext(day(wide))); assert.strictEqual(a.stage, 'watching'); assert.ok(/over 0.30%/.test(a.why), a.why);

@@ -2876,6 +2876,15 @@ function orb2Out(r) {
     closed: tr.map(t => ({ sym: t.sym, model: t.model, desc: t.sym + ' ' + t.strike + (t.type === 'call' ? 'C' : 'P'), pnl: +t.pnl || 0, reason: t.reason || '', exitT: t.exitT || null })) };
 }
 /* Gamma Fade scoreboard payload (James 2026-12-10: "make sure and add scoreboard cards for any new book"). DISPLAY ONLY: reads r.gfdk and kv gfdstate (cached in P.gfdSt), never writes. P&L as for the other books: (bid - entry ask) x 100 per contract. */
+/* Exhaustion (EXH) scoreboard payload. DISPLAY ONLY: reads r.exhk, never writes. P&L is (bid - entry ask) x 100 per contract. */
+function exhOut(r) {
+  const k = (r && r.exhk) || { open: [], trades: [], pnl: 0, st: {} }, e = nowET(), op = k.open || [], tr = k.trades || [], leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P'), st = k.st || {};
+  const watch = Exh.SYMS.map(s => st[s] && st[s].stage ? s + ' ' + st[s].stage + (st[s].why ? ' (' + String(st[s].why).slice(0, 60) + ')' : '') : null).filter(Boolean).join('  ·  ');
+  const state = !EXH_ON ? 'off' : (r && r.shut) ? 'stopped for today (' + r.shut + ')' : op.length ? 'in a trade' : !marketOpen(Date.now()) ? (e.min < 570 ? 'waits for the open' : 'market closed') : e.min < Exh.K.FIRST_END ? 'first setups from 10:15' : e.min >= Exh.K.LAST_ENTRY ? 'window over' : 'watching for an exhaustion candle';
+  return { on: EXH_ON, qty: 1, state, pnl: k.pnl || 0, watch, taken: op.length + tr.length,
+    open: op.map(p => { const b = p.live && Number.isFinite(p.live.bid) ? p.live.bid : null; return { sym: p.sym, desc: leg(p) + ' x1', entry: p.entryAsk, bid: b, pl: b === null ? null : Math.round((b - p.entryAsk) * 10000) / 100, t0: p.t0 }; }),
+    closed: tr.map(t => ({ sym: t.sym, desc: leg(t), pnl: +t.pnl || 0, reason: t.reason || '', exitT: t.exitT || null })) };
+}
 function gfdOut(r) {
   const k = (r && r.gfdk) || { open: [], trades: [], pnl: 0, done: {}, lv: {} }, e = nowET(), op = k.open || [], tr = k.trades || [], leg = p => p.sym + ' ' + p.strike + (p.type === 'call' ? 'C' : 'P'), sigs = ((r && r.signals) || []).filter(x => x.trig === 'gfd'), last = sigs.slice(-1)[0], st = P.gfdSt;
   const levels = GFD.SYMS.map(s => k.lv && k.lv[s] ? s + ' put wall ' + (k.lv[s].putWall || '--') + ', call wall ' + (k.lv[s].callWall || '--') + ' (' + k.lv[s].src + ')' : null).filter(Boolean).join('  ·  ');
@@ -2931,7 +2940,7 @@ function deckOut(cfg) { // one light payload per page poll (today only); history
   if (!cfg.guest) out.bpx = Object.fromEntries(Object.entries(P.bookPx || {}).filter(([, v]) => Date.now() - v.t < 15000)); // live-book mid, James only
   if (!cfg.guest) out.prePx = P.prePx || {}; // gamma strip before the open; James only, same data terms as lpx
   if (!cfg.guest) out.nextSess = P.nextSess || null; // the next trading day, for the "Hold overnight" label
-  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.closedOthers = deckClosedOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.orb2 = orb2Out(r); out.ocs = ocsOut(r); out.gpf = gpfOut(r); out.gfd = gfdOut(r); out.auto2 = auto2Out(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.sscv = { ssc2: sscOut(SSCP2), ssc3: sscOut(SSCP3), ssc3q: sscOut(SSCP3Q) }; out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'orb2k', 'ocsk', 'gpfk', 'gfdk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
+  if (!cfg.guest) { out.cd = { on: !(r && r.cskOff), master: CSK_ON }; out.others = deckOthers(r); out.closedOthers = deckClosedOthers(r); out.books = bookOut(r); out.exps = nextExps(); out.auto = autoOut(r); out.csk = cskOut(r); out.orb = orbOut(r); out.orb2 = orb2Out(r); out.ocs = ocsOut(r); out.gpf = gpfOut(r); out.gfd = gfdOut(r); out.exh = exhOut(r); out.auto2 = auto2Out(r); out.cdr = cdrOut(r); out.ssc = sscOut(); out.sscv = { ssc2: sscOut(SSCP2), ssc3: sscOut(SSCP3), ssc3q: sscOut(SSCP3Q) }; out.wheel = wheelOut(); out.dayAll = r ? Math.round(['orbk', 'orbnk', 'orb2k', 'ocsk', 'gpfk', 'gfdk', 'csk', 'x9k', 'fpk', 'cdrk', 'mank', 'autok'].reduce((a, k) => a + ((r[k] && r[k].pnl) || 0), r.pnl || 0) * 100) / 100 : 0; } // dayAll: every book's realized P&L today, shown as one line so the manual-book tiles are not mistaken for the whole day
   if (!cfg.guest) out.ords = ((r && r.mank && r.mank.orders) || []).map(o => ({ id: o.id, sym: o.sym, type: o.pk.type, strike: o.pk.strike, qty: o.qty, limit: o.limit, t: o.t, st: o.st, fillPx: o.fillPx || null, why: o.why || '', bid: o.lb, ask: o.la })); // James's limit buys today, display only
   if (!cfg.guest) { out.al = manAlertsSafe(r && r.mank); } // display only: the manual-trade alerts for the top board
   return out;

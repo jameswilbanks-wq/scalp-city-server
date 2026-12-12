@@ -22,7 +22,7 @@ t('page card: totals, open, closed, win rate, note, open-trade line; no payload 
   assert.ok(/Last note: skipped: x/.test(e.a2Note.textContent)); assert.ok(/SPY 700C x1: in at \$1\.50, bid \$1\.80, \+\$30/.test(e.a2List.textContent) && /bid waiting, --/.test(e.a2List.textContent)); assert.strictEqual(page({}).auto2Score.style.display, 'none');
 });
 t('wiring: James-only payload, card markup, call on the James-only branch, Books-page card, no order or save code in either function', () => {
-  assert.ok(/if\(!GUEST\)\{autoScore\(\);cskScore\(\);orbScore\(\);orb2Score\(\);gfdScore\(\);auto2Score\(\);runTotals\(\)\}/.test(HTML)); assert.ok(/id="auto2Score"/.test(HTML) && ['a2Total', 'a2Open', 'a2Real', 'a2Win', 'a2Note', 'a2List', 'a2State'].every(i => HTML.includes('id="' + i + '"')));
+  assert.ok(/if\(!GUEST\)\{autoScore\(\);cskScore\(\);orbScore\(\);orb2Score\(\);gfdScore\(\);exhScore\(\);auto2Score\(\);runTotals\(\)\}/.test(HTML)); assert.ok(/id="auto2Score"/.test(HTML) && ['a2Total', 'a2Open', 'a2Real', 'a2Win', 'a2Note', 'a2List', 'a2State'].every(i => HTML.includes('id="' + i + '"')));
   assert.ok(/if \(!cfg\.guest\) \{[^\n]*out\.auto2 = auto2Out\(r\)/.test(SRV)); assert.ok(/\['t3V2','v2','AUTO v2',B\.v2/.test(HTML)); assert.ok(/v2: one\('auto2k'\)/.test(SRV));
   for (const f of [cut(SRV, 'auto2Out'), cut(HTML, 'auto2Score')]) assert.ok(!/saveRec|kset|apTrade|alpacaBuy|alpacaSell|\.push\(|closePaper|exitReason|fetch\(/.test(f), 'display only');
 });

@@ -46,7 +46,7 @@ t('page card: empty day, a trade still waiting for a price, no payload hides the
 });
 t('wiring and display-only guards: James-only payload and history, card markup and call on James-only branch, no order, save or fetch code in either function', () => {
   assert.ok(/if \(!cfg\.guest\) \{ out\.cd = [^\n]*out\.csk = cskOut\(r\); out\.orb = orbOut\(r\);/.test(SRV), 'deckOut, not for guests'); assert.ok(/orb: await histOut\('orbk'\)/.test(SRV));
-  assert.ok(/if\(!GUEST\)\{autoScore\(\);cskScore\(\);orbScore\(\);orb2Score\(\);gfdScore\(\);auto2Score\(\);runTotals\(\)\}/.test(HTML)); assert.ok(/id="orbScore"/.test(HTML) && ['oTotal', 'oOpen', 'oReal', 'oWin', 'oState', 'oSyms', 'oList'].every(i => HTML.includes('id="' + i + '"')));
+  assert.ok(/if\(!GUEST\)\{autoScore\(\);cskScore\(\);orbScore\(\);orb2Score\(\);gfdScore\(\);exhScore\(\);auto2Score\(\);runTotals\(\)\}/.test(HTML)); assert.ok(/id="orbScore"/.test(HTML) && ['oTotal', 'oOpen', 'oReal', 'oWin', 'oState', 'oSyms', 'oList'].every(i => HTML.includes('id="' + i + '"')));
   const srv = cut(SRV, 'orbOut'), pg = cut(HTML, 'orbScore'); assert.ok(!/saveRec|kset|apTrade|alpacaBuy|alpacaSell|\.push\(|closePaper|exitReason|logSignal|\bfetch\(/.test(srv), 'server side only reads'); assert.ok(!/fetch|call\(|POST|innerHTML|localStorage/.test(pg), 'page side is text only');
 });
 (async () => { let pass = 0; for (const [n, f] of tests) { try { await f(); pass++; console.log('ok   ' + n.slice(0, 150)); } catch (e) { console.log('FAIL ' + n.slice(0, 150) + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } } console.log(pass + '/' + tests.length + ' passed'); })();
