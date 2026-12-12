@@ -67,7 +67,9 @@ function create(d) { // d: { now, load() -> state|null, save(state), bars(sym) -
     try {
       const now = d.now(); if (!st) st = (await d.load()) || fresh(); st.v = 1; let dirty = false; rollDay(st, now);
       for (const sym of SYMS) {
-        const bars = await d.bars(sym); if (!bars || bars.length < 2) continue; const last = bars[bars.length - 1], q = d.quote(sym), qOk = q && q.bid > 0 && q.ask > 0 && now - q.t <= K.QUOTE_MS;
+        const bars = await d.bars(sym); if (!bars || bars.length < 2) continue; const last = bars[bars.length - 1];
+        if (now - (last.t + K.BAR_MS) > 2 * K.BAR_MS) { st.st[sym] = { t: now, bar: last.t, ok: false, why: 'bars are stale (last closed bar ' + new Date(last.t).toISOString().slice(0, 16) + 'Z)' }; note(st, now, sym + ': data is stale, not trading'); continue; } // never act on old bars
+        const q = d.quote(sym), qOk = q && q.bid > 0 && q.ask > 0 && now - q.t <= K.QUOTE_MS;
         const pos = st.open.find(p => p.sym === sym);
         if (pos && qOk) {
           pos.live = { bid: q.bid, ask: q.ask, t: now }; pos.peak = Math.max(pos.peak || 0, q.bid);

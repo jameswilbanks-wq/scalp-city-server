@@ -52,6 +52,10 @@ t('book: late bar, wide spread and a halt are logged as rejected, not traded', a
   h = harness(bars.slice(0, 60)); await h.b.tick(); h.bars.cur = bars; h.clock.now = NOW(bars); h.quote.v = { bid: 100, ask: 108, t: h.clock.now }; await h.b.tick(); assert.ok(/spread/.test(h.b.state().rejected.slice(-1)[0].why));
   h = harness(bars.slice(0, 60)); await h.b.tick(); h.b.state().halted = 'test halt'; h.bars.cur = bars; h.clock.now = NOW(bars); h.quote.v = { bid: 107.9, ask: 108, t: h.clock.now }; await h.b.tick(); assert.strictEqual(h.b.state().open.length, 0); assert.ok(/halted/.test(h.b.state().rejected.slice(-1)[0].why));
 });
+t('book: bars older than two bar-lengths are refused (a stale feed never trades or marks a bar seen)', async () => {
+  const old = mk(60, true), h = harness(old); h.clock.now = NOW(old) + 3 * H; h.quote.v = { bid: 107.9, ask: 108, t: h.clock.now }; await h.b.tick(); const st = h.b.state();
+  assert.strictEqual(st.open.length, 0); assert.ok(!st.seen['BTC/USD'], 'not marked seen'); assert.ok(/stale/.test(st.st['BTC/USD'].why));
+});
 t('source guard: no order placement, no secrets, no network in the rules module', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'cry.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/fetch\(|require\(|process\.env|apTrade|alpacaBuy|alpacaSell|place_order|api[_-]?key|secret/i.test(src), 'pure and paper');

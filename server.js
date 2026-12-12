@@ -2087,10 +2087,14 @@ async function exhLoop() { // 2 s
 const CRY_ON = process.env.CRY !== '0';
 const cryCache = { bars: {}, q: { t: 0, v: {} }, savedAt: 0, sig: '' };
 let cryErr = '', cryBusy = false;
-async function cryBars(sym) { // closed 4-hour bars only; the data call is the server's timed ap() helper
+async function cryBars(sym) { // closed 4-hour bars only, oldest first. Alpaca answers 42 bars a page, so follow the page token (a week-old last bar was seen in the first deploy)
   const c = cryCache.bars[sym], now = Date.now(); if (c && now - c.t < 60000) return c.v;
-  const j = await ap('/v1beta3/crypto/us/bars', { symbols: sym, timeframe: '4Hour', start: new Date(now - 14 * 864e5).toISOString(), limit: 200, sort: 'asc' });
-  const v = ((j.bars || {})[sym] || []).map(b => ({ t: Date.parse(b.t), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v })).filter(b => b.t + Cry.K.BAR_MS <= now);
+  const raw = []; let tok = '';
+  for (let pg = 0; pg < 12; pg++) {
+    const j = await ap('/v1beta3/crypto/us/bars', Object.assign({ symbols: sym, timeframe: '4Hour', start: new Date(now - 14 * 864e5).toISOString(), limit: 1000, sort: 'asc' }, tok ? { page_token: tok } : {}));
+    raw.push(...((j.bars || {})[sym] || [])); tok = j.next_page_token || ''; if (!tok) break;
+  }
+  const v = raw.map(b => ({ t: Date.parse(b.t), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v })).filter(b => b.t + Cry.K.BAR_MS <= now);
   cryCache.bars[sym] = { t: now, v }; return v;
 }
 async function cryQuotes() {
